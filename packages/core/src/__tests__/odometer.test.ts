@@ -1,5 +1,12 @@
 import { describe, it, expect } from 'vitest';
-import { deriveDistances, findOdometerViolations, previousReading, type OdometerEntry } from '../index.js';
+import {
+  deriveDistances,
+  findOdometerViolations,
+  nextReading,
+  previousReading,
+  validateOdometerReading,
+  type OdometerEntry,
+} from '../index.js';
 
 /** Small deterministic PRNG so the property tests are reproducible. */
 function rng(seed: number) {
@@ -45,7 +52,7 @@ describe('odometer rules (property tests)', () => {
   });
 });
 
-describe('previousReading', () => {
+describe('previousReading & nextReading', () => {
   const h: OdometerEntry[] = [
     { id: 'a', at: 100, odometerKm: 1000 },
     { id: 'b', at: 300, odometerKm: 1600 },
@@ -55,10 +62,97 @@ describe('previousReading', () => {
   it('uses the reading just before the fill-up time (back-dating safe)', () => {
     expect(previousReading(h, 250)).toBe(1000);
     expect(previousReading(h, 400)).toBe(1600);
+    expect(previousReading(h, 300)).toBe(1000);
   });
 
   it('returns null when nothing is earlier', () => {
+    expect(previousReading(h, 100)).toBeNull();
     expect(previousReading(h, 50)).toBeNull();
+  });
+
+  it('supports excludeId and tie-breaking on previousReading', () => {
+    expect(previousReading(h, 400, 'b')).toBe(1000);
+    const tied: OdometerEntry[] = [
+      { id: 'x', at: 100, odometerKm: 1000 },
+      { id: 'y', at: 100, odometerKm: 1200 },
+    ];
+    expect(previousReading(tied, 200)).toBe(1200);
+    expect(previousReading(tied, 200, 'y')).toBe(1000);
+  });
+
+  it('finds the reading strictly after at with nextReading', () => {
+    expect(nextReading(h, 50)).toBe(1000);
+    expect(nextReading(h, 100)).toBe(1600);
+    expect(nextReading(h, 250)).toBe(1600);
+    expect(nextReading(h, 300)).toBeNull();
+    expect(nextReading(h, 50, 'a')).toBe(1600);
+
+    const tied: OdometerEntry[] = [
+      { id: 'y', at: 100, odometerKm: 1200 },
+      { id: 'x', at: 100, odometerKm: 1000 },
+    ];
+    expect(nextReading(tied, 50)).toBe(1000);
+    expect(nextReading(tied, 50, 'x')).toBe(1200);
+  });
+});
+
+describe('validateOdometerReading', () => {
+  const h: OdometerEntry[] = [
+    { id: 'a', at: 100, odometerKm: 1000 },
+    { id: 'b', at: 200 }, // no reading
+    { id: 'c', at: 300, odometerKm: 1500 },
+    { id: 'd', at: 500, odometerKm: 2000 },
+  ];
+
+  it('accepts any reading on empty history or open ends', () => {
+    expect(validateOdometerReading([], 100, 500)).toEqual({ ok: true, prev: null, next: null });
+    expect(validateOdometerReading(h, 50, 900)).toEqual({ ok: true, prev: null, next: 1000 });
+    expect(validateOdometerReading(h, 600, 2200)).toEqual({ ok: true, prev: 2000, next: null });
+  });
+
+  it('accepts readings strictly between prev and next', () => {
+    expect(validateOdometerReading(h, 200, 1250)).toEqual({ ok: true, prev: 1000, next: 1500 });
+  });
+
+  it('rejects readings not strictly above previous', () => {
+    expect(validateOdometerReading(h, 200, 1000)).toEqual({
+      ok: false, reason: 'not_above_previous', bound: 1000, prev: 1000, next: 1500,
+    });
+    expect(validateOdometerReading(h, 200, 950)).toEqual({
+      ok: false, reason: 'not_above_previous', bound: 1000, prev: 1000, next: 1500,
+    });
+  });
+
+  it('rejects readings not strictly below next', () => {
+    expect(validateOdometerReading(h, 200, 1500)).toEqual({
+      ok: false, reason: 'not_below_next', bound: 1500, prev: 1000, next: 1500,
+    });
+    expect(validateOdometerReading(h, 200, 1600)).toEqual({
+      ok: false, reason: 'not_below_next', bound: 1500, prev: 1000, next: 1500,
+    });
+  });
+
+  it('respects excludeId when editing an existing reading and blocks duplicate timestamps otherwise', () => {
+    // Editing log 'c' at at=300 allows keeping 1500 or changing within (1000, 2000)
+    expect(validateOdometerReading(h, 300, 1500, 'c')).toEqual({ ok: true, prev: 1000, next: 2000 });
+    expect(validateOdometerReading(h, 300, 1800, 'c')).toEqual({ ok: true, prev: 1000, next: 2000 });
+    // Without excludeId, another log at at=300 conflicts with 'c' (1500)
+    expect(validateOdometerReading(h, 300, 1500)).toEqual({
+      ok: false, reason: 'not_above_previous', bound: 1500, prev: 1500, next: 1500,
+    });
+    expect(validateOdometerReading(h, 300, 1600)).toEqual({
+      ok: false, reason: 'not_below_next', bound: 1500, prev: 1500, next: 1500,
+    });
+  });
+
+  it('uses max of earlier readings and min of later readings even if history has an existing inversion', () => {
+    const inverted: OdometerEntry[] = [
+      { id: 'a', at: 100, odometerKm: 1500 },
+      { id: 'b', at: 200, odometerKm: 1200 },
+    ];
+    expect(validateOdometerReading(inverted, 300, 1400)).toEqual({
+      ok: false, reason: 'not_above_previous', bound: 1500, prev: 1500, next: null,
+    });
   });
 });
 

@@ -18,6 +18,9 @@ export interface ServerLog {
   receiptUrl?: string;
   odometerKm?: number;
   stationId?: string;
+  homeCurrency?: string;
+  fillType?: 'full' | 'partial';
+  missedPrevious?: boolean;
 }
 
 export interface ServerVehicle {
@@ -46,6 +49,7 @@ export interface AnalyticsSummary {
     kml: number | null;
     l100km: number | null;
     mpg: number | null;
+    mpgUS: number | null;
   };
   averageCostPerLiter: number | null;
   dateRange: { from: string | null; to: string | null };
@@ -70,5 +74,6 @@ export interface VehicleStats {
   totalDistanceKm: number;
   avgEfficiencyKml: number | null;
   avgMpg: number | null;
+  avgMpgUS: number | null;
   avgCostPerLiter: number | null;
 }

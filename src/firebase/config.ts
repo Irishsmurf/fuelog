@@ -95,8 +95,10 @@ try {
 // Firestore emulators and expose a tiny test hook. The flag is a build-time
 // constant, so production bundles contain none of this.
 if (import.meta.env.VITE_USE_EMULATORS === 'true') {
-  connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
-  connectFirestoreEmulator(db, '127.0.0.1', 8080);
+  const authPort = Number(import.meta.env.VITE_AUTH_EMULATOR_PORT) || 9099;
+  const firestorePort = Number(import.meta.env.VITE_FIRESTORE_EMULATOR_PORT) || 8080;
+  connectAuthEmulator(auth, `http://127.0.0.1:${authPort}`, { disableWarnings: true });
+  connectFirestoreEmulator(db, '127.0.0.1', firestorePort);
   import('./e2eHooks').then(m => m.installE2EHooks(auth, db));
 }
 

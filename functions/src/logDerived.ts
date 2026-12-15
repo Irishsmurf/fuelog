@@ -52,6 +52,8 @@ export interface DerivedLog {
     stationId?: string;
     pricePerLitre?: number;
     kmPerLitre?: number;
+    fillType?: 'full' | 'partial';
+    missedPrevious?: boolean;
     /** The fill-up's local calendar date (YYYY-MM-DD), when the writer knows it. */
     localDate?: string;
 }
@@ -61,14 +63,14 @@ export type DerivedPatch = Partial<{
     distanceKm: number;
     pricePerLitre: number | null;
     kmPerLitre: number | null;
-    stationId: string;
+    stationId: string | null;
     cost: number;
     exchangeRate: number;
 }>;
 
 export const LOG_FIELDS = [
     'userId', 'vehicleId', 'timestamp', 'odometerKm', 'distanceKm', 'cost', 'fuelAmountLiters',
-    'pricePerLitre', 'kmPerLitre',
+    'pricePerLitre', 'kmPerLitre', 'fillType', 'missedPrevious',
 ] as const;
 
 /**
@@ -103,7 +105,9 @@ export function valuePatch(log: DerivedLog, distanceKm = log.distanceKm, cost = 
     const patch: DerivedPatch = {};
     const litres = log.fuelAmountLiters;
     const ppl = num(cost) && num(litres) ? pricePerLitre(cost, litres) : null;
-    const kml = num(distanceKm) && num(litres) ? kmPerLitre(distanceKm, litres) : null;
+    const kml = log.fillType === 'partial' || log.missedPrevious === true
+        ? null
+        : num(distanceKm) && num(litres) ? kmPerLitre(distanceKm, litres) : null;
     const nextPpl = ppl === null ? null : round6(ppl);
     const nextKml = kml === null ? null : round6(kml);
     if (!sameNumber(log.pricePerLitre, nextPpl)) patch.pricePerLitre = nextPpl;
@@ -214,9 +218,19 @@ export const defaultLookups: Lookups = {
 
 const hasCoords = (log: DerivedLog) => num(log.latitude) && num(log.longitude);
 
-/** Whether a write should trigger a station lookup (new coordinates, no station). */
+/** Whether an edit changed coordinates without the writer changing `stationId`. */
+export function coordsChanged(before: DerivedLog | undefined, afterLog: DerivedLog): boolean {
+    return !!before
+        && hasCoords(afterLog)
+        && (before.latitude !== afterLog.latitude || before.longitude !== afterLog.longitude)
+        && afterLog.stationId === before.stationId;
+}
+
+/** Whether a write should trigger a station lookup (new or moved coordinates). */
 export function needsStationLookup(before: DerivedLog | undefined, afterLog: DerivedLog): boolean {
-    if (afterLog.stationId || !hasCoords(afterLog)) return false;
+    if (!hasCoords(afterLog)) return false;
+    if (coordsChanged(before, afterLog)) return true;
+    if (afterLog.stationId) return false;
     // Only when the coordinates are new, so a log with no station nearby (or
     // a failed lookup) isn't looked up again on every unrelated edit.
     return !before || before.latitude !== afterLog.latitude || before.longitude !== afterLog.longitude;
@@ -276,7 +290,8 @@ export async function planOwnFields(
 
     if (needsStationLookup(before, afterLog)) {
         const stationId = await resolveStation(db, lookups, afterLog.latitude!, afterLog.longitude!);
-        if (stationId) patch.stationId = stationId;
+        if (coordsChanged(before, afterLog)) patch.stationId = stationId ?? null;
+        else if (stationId) patch.stationId = stationId;
     }
 
     return { ...patch, ...valuePatch(afterLog, patch.distanceKm ?? afterLog.distanceKm, patch.cost ?? afterLog.cost) };
@@ -296,17 +311,21 @@ export async function loadUserLogs(db: Firestore, userId: string): Promise<Group
  */
 export function inputsOf(log: DerivedLog | undefined, full = true): string {
     if (!log) return 'deleted';
-    const base = [log.userId, log.vehicleId, atOf(log), log.odometerKm, log.cost, log.fuelAmountLiters];
+    const base = [
+        log.userId, log.vehicleId, atOf(log), log.odometerKm, log.cost, log.fuelAmountLiters,
+        log.fillType, log.missedPrevious,
+    ];
     return JSON.stringify(full ? [...base, log.latitude, log.longitude, log.originalCost, log.currency] : base);
 }
 
 /** Only the patch fields whose value differs from `current`. */
-export function changedFields(current: DerivedLog, patch: DerivedPatch): Record<string, unknown> {
+export function changedFields(current: DerivedLog, patch: DerivedPatch, replaceStation = false): Record<string, unknown> {
     const out: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(patch)) {
         const cur = (current as Record<string, unknown>)[k];
-        // Fill-only fields: never replace a station or cost a writer has set since.
-        if (k === 'stationId' && current.stationId) continue;
+        // Fill-only fields: never replace a station or cost a writer has set since,
+        // unless coordinates changed and we are re-linking/clearing a stale station.
+        if (k === 'stationId' && !replaceStation && current.stationId) continue;
         if ((k === 'cost' || k === 'exchangeRate') && num(current.cost)) continue;
         if (v === null) {
             if (cur !== undefined && cur !== null) out[k] = FieldValue.delete();
@@ -331,9 +350,9 @@ export async function handleLogDerivedWrite(
     afterLog: DerivedLog | undefined,
     lookups: Lookups = defaultLookups,
 ): Promise<HandleResult> {
-    const plans = new Map<string, { patch: DerivedPatch; full: boolean; inputs: string }>();
-    const add = (id: string, patch: DerivedPatch, full: boolean, inputs: string) => {
-        if (Object.keys(patch).length > 0) plans.set(id, { patch, full, inputs });
+    const plans = new Map<string, { patch: DerivedPatch; full: boolean; inputs: string; replaceStation?: boolean }>();
+    const add = (id: string, patch: DerivedPatch, full: boolean, inputs: string, replaceStation = false) => {
+        if (Object.keys(patch).length > 0) plans.set(id, { patch, full, inputs, replaceStation });
     };
 
     let ownDistanceKm: number | undefined;
@@ -347,7 +366,15 @@ export async function handleLogDerivedWrite(
         }
     }
 
-    if (afterLog) add(logId, await planOwnFields(db, lookups, before, afterLog, ownDistanceKm), true, inputsOf(afterLog));
+    if (afterLog) {
+        add(
+            logId,
+            await planOwnFields(db, lookups, before, afterLog, ownDistanceKm),
+            true,
+            inputsOf(afterLog),
+            coordsChanged(before, afterLog),
+        );
+    }
 
     if (plans.size === 0) return 'skipped';
 
@@ -362,7 +389,7 @@ export async function handleLogDerivedWrite(
             const current = snap.data() as DerivedLog;
             const plan = plans.get(ids[i])!;
             if (inputsOf(current, plan.full) !== plan.inputs) return; // Changed since; its own event recomputes it.
-            const update = changedFields(current, plan.patch);
+            const update = changedFields(current, plan.patch, plan.replaceStation);
             if (Object.keys(update).length > 0) tx.update(refs[i], update);
         });
         // expireAt lets a Firestore TTL policy prune old markers.

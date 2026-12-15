@@ -31,25 +31,32 @@ service cloud.firestore {
     // remain editable.
     function validLogFields(d) {
       return d.userId is string
-        && optNumber(d, 'cost')
-        && optNumber(d, 'distanceKm')
-        && optNumber(d, 'fuelAmountLiters')
-        && optNumber(d, 'odometerKm')
-        && optNumber(d, 'originalCost')
-        && optNumber(d, 'exchangeRate')
-        && optNumber(d, 'latitude')
-        && optNumber(d, 'longitude')
+        && optNumber(d, 'cost') && d.get('cost', 0) >= 0
+        && optNumber(d, 'distanceKm') && d.get('distanceKm', 0) >= 0
+        && (!d.keys().hasAny(['fuelAmountLiters']) || (d.fuelAmountLiters is number && d.fuelAmountLiters > 0))
+        && (!d.keys().hasAny(['odometerKm']) || (d.odometerKm is number && d.odometerKm >= 0))
+        && (!d.keys().hasAny(['originalCost']) || (d.originalCost is number && d.originalCost > 0))
+        && (!d.keys().hasAny(['exchangeRate']) || (d.exchangeRate is number && d.exchangeRate > 0))
+        && (!d.keys().hasAny(['latitude']) || (d.latitude is number && d.latitude >= -90 && d.latitude <= 90))
+        && (!d.keys().hasAny(['longitude']) || (d.longitude is number && d.longitude >= -180 && d.longitude <= 180))
         && optNumber(d, 'locationAccuracy')
         && optString(d, 'vehicleId')
         && optString(d, 'stationId')
         && optString(d, 'brand')
         && optString(d, 'currency')
+        && optString(d, 'homeCurrency')
         && optString(d, 'receiptUrl')
+        && optString(d, 'receiptThumbUrl')
         && (!d.keys().hasAny(['source']) || d.source in ['app', 'import', 'api', 'mcp'])
         && optNumber(d, 'schemaVersion')
         && (!d.keys().hasAny(['fillType']) || d.fillType in ['full', 'partial'])
         && (!d.keys().hasAny(['missedPrevious']) || d.missedPrevious is bool)
         && (!d.keys().hasAny(['timestamp']) || d.timestamp is timestamp);
+    }
+
+    function validUserProfileFields(d) {
+      return (!d.keys().hasAny(['efficiencyUnit']) || d.efficiencyUnit in ['L/100km', 'mpg_uk', 'mpg_us', 'km/L'])
+        && (!d.keys().hasAny(['distanceUnit']) || d.distanceUnit in ['km', 'mi']);
     }
 
     // Fuel logs: users can only read/write their own entries
@@ -62,6 +69,7 @@ service cloud.firestore {
         && request.resource.data.userId == request.auth.uid
         && validLogFields(request.resource.data)
         && request.resource.data.cost is number
+        && request.resource.data.cost > 0
         && request.resource.data.distanceKm is number
         && request.resource.data.fuelAmountLiters is number
         && request.resource.data.timestamp is timestamp;
@@ -78,7 +86,9 @@ service cloud.firestore {
 
     // User profiles: each user owns their own profile document (doc ID == uid)
     match /userProfiles/{userId} {
-      allow read, write: if isOwner(userId);
+      allow read, delete: if isOwner(userId);
+      allow create, update: if isOwner(userId)
+        && validUserProfileFields(request.resource.data);
     }
 
     // API tokens: users can manage their own tokens.

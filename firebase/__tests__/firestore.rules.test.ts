@@ -168,6 +168,52 @@ describe('fuelLogs', () => {
     await assertFails(deleteDoc(doc(asUser(BOB), 'fuelLogs/l1')));
     await assertFails(getDoc(doc(anon(), 'fuelLogs/l1')));
   });
+
+  it('enforces numeric bounds and optional string fields on fuelLogs', async () => {
+    const db = asUser(ALICE);
+    await assertFails(setDoc(doc(db, 'fuelLogs/zeroCost'), { ...validLog(ALICE), cost: 0 }));
+    await assertFails(setDoc(doc(db, 'fuelLogs/negDist'), { ...validLog(ALICE), distanceKm: -1 }));
+    await assertFails(setDoc(doc(db, 'fuelLogs/zeroFuel'), { ...validLog(ALICE), fuelAmountLiters: 0 }));
+    await assertFails(setDoc(doc(db, 'fuelLogs/negOdo'), { ...validLog(ALICE), odometerKm: -1 }));
+    await assertFails(setDoc(doc(db, 'fuelLogs/zeroOrig'), { ...validLog(ALICE), originalCost: 0 }));
+    await assertFails(setDoc(doc(db, 'fuelLogs/zeroRate'), { ...validLog(ALICE), exchangeRate: 0 }));
+    await assertFails(setDoc(doc(db, 'fuelLogs/badLat'), { ...validLog(ALICE), latitude: 90.1 }));
+    await assertFails(setDoc(doc(db, 'fuelLogs/badLon'), { ...validLog(ALICE), longitude: -180.1 }));
+    await assertFails(setDoc(doc(db, 'fuelLogs/badHomeCur'), { ...validLog(ALICE), homeCurrency: 123 }));
+    await assertFails(setDoc(doc(db, 'fuelLogs/badThumb'), { ...validLog(ALICE), receiptThumbUrl: 123 }));
+
+    await assertSucceeds(setDoc(doc(db, 'fuelLogs/okBounds'), {
+      ...validLog(ALICE),
+      distanceKm: 0,
+      odometerKm: 0,
+      originalCost: 1,
+      exchangeRate: 1,
+      latitude: -90,
+      longitude: 180,
+      homeCurrency: 'EUR',
+      receiptThumbUrl: 'https://example.com/thumb.webp',
+    }));
+    await assertSucceeds(updateDoc(doc(db, 'fuelLogs/okBounds'), { cost: 0 }));
+    await assertFails(updateDoc(doc(db, 'fuelLogs/okBounds'), { cost: -0.01 }));
+  });
+});
+
+describe('userProfiles', () => {
+  it('validates efficiencyUnit and distanceUnit on create and update', async () => {
+    const db = asUser(ALICE);
+    await assertSucceeds(setDoc(doc(db, `userProfiles/${ALICE}`), {
+      homeCurrency: 'EUR',
+      efficiencyUnit: 'mpg_us',
+      distanceUnit: 'mi',
+    }));
+    await assertSucceeds(updateDoc(doc(db, `userProfiles/${ALICE}`), {
+      efficiencyUnit: 'L/100km',
+      distanceUnit: 'km',
+    }));
+    await assertFails(updateDoc(doc(db, `userProfiles/${ALICE}`), { efficiencyUnit: 'furlongs' }));
+    await assertFails(updateDoc(doc(db, `userProfiles/${ALICE}`), { distanceUnit: 'yards' }));
+    await assertFails(setDoc(doc(asUser(BOB), `userProfiles/${ALICE}`), { homeCurrency: 'EUR' }));
+  });
 });
 
 describe('vehicles', () => {

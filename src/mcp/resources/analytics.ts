@@ -1,7 +1,25 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { getAdminDb } from '../firebase-admin.js';
-import { mpgUK, kmPerLitre, litresPer100km, pricePerLitre } from '../../../packages/core/src/index.js';
+import {
+  aggregateIntervalEfficiency,
+  computeLogEfficiencies,
+  kmPerLitre,
+  pricePerLitre,
+  type IntervalLogInput,
+} from '../../../packages/core/src/index.js';
 import type { ServerLog, AnalyticsSummary, MonthlyDataPoint, VehicleStats } from '../types.js';
+
+function toIntervalInputs(logs: ServerLog[]): IntervalLogInput[] {
+  return logs.map((l) => ({
+    id: l.id,
+    at: l.timestamp?.toMillis?.() ?? l.timestamp?.toDate?.()?.getTime?.() ?? 0,
+    vehicleId: l.vehicleId,
+    distanceKm: l.distanceKm ?? 0,
+    fuelAmountLiters: l.fuelAmountLiters ?? 0,
+    fillType: l.fillType,
+    missedPrevious: l.missedPrevious,
+  }));
+}
 
 async function fetchAllLogs(userId: string): Promise<ServerLog[]> {
   const db = getAdminDb();
@@ -17,7 +35,7 @@ function computeSummary(logs: ServerLog[], homeCurrency: string): AnalyticsSumma
   if (logs.length === 0) {
     return {
       totalLogs: 0, totalSpent: 0, homeCurrency, totalFuelLiters: 0, totalDistanceKm: 0,
-      averageEfficiency: { kml: null, l100km: null, mpg: null },
+      averageEfficiency: { kml: null, l100km: null, mpg: null, mpgUS: null },
       averageCostPerLiter: null,
       dateRange: { from: null, to: null },
     };
@@ -25,6 +43,7 @@ function computeSummary(logs: ServerLog[], homeCurrency: string): AnalyticsSumma
   const totalSpent = logs.reduce((s, l) => s + (l.cost ?? 0), 0);
   const totalFuelLiters = logs.reduce((s, l) => s + (l.fuelAmountLiters ?? 0), 0);
   const totalDistanceKm = logs.reduce((s, l) => s + (l.distanceKm ?? 0), 0);
+  const eff = aggregateIntervalEfficiency(toIntervalInputs(logs));
   const sorted = [...logs].sort((a, b) => a.timestamp?.toMillis?.() - b.timestamp?.toMillis?.());
   return {
     totalLogs: logs.length,
@@ -33,9 +52,10 @@ function computeSummary(logs: ServerLog[], homeCurrency: string): AnalyticsSumma
     totalFuelLiters: Math.round(totalFuelLiters * 100) / 100,
     totalDistanceKm: Math.round(totalDistanceKm * 100) / 100,
     averageEfficiency: {
-      kml: kmPerLitre(totalDistanceKm, totalFuelLiters),
-      l100km: litresPer100km(totalDistanceKm, totalFuelLiters),
-      mpg: mpgUK(totalDistanceKm, totalFuelLiters),
+      kml: eff.kmPerLitre,
+      l100km: eff.litresPer100km,
+      mpg: eff.mpgUK,
+      mpgUS: eff.mpgUS,
     },
     averageCostPerLiter: pricePerLitre(totalSpent, totalFuelLiters),
     dateRange: {
@@ -46,6 +66,7 @@ function computeSummary(logs: ServerLog[], homeCurrency: string): AnalyticsSumma
 }
 
 function computeMonthly(logs: ServerLog[]): MonthlyDataPoint[] {
+  const perLog = computeLogEfficiencies(toIntervalInputs(logs));
   const byMonth = new Map<string, ServerLog[]>();
   for (const log of logs) {
     const date = log.timestamp?.toDate?.();
@@ -60,13 +81,22 @@ function computeMonthly(logs: ServerLog[]): MonthlyDataPoint[] {
       const totalSpent = monthLogs.reduce((s, l) => s + (l.cost ?? 0), 0);
       const totalLiters = monthLogs.reduce((s, l) => s + (l.fuelAmountLiters ?? 0), 0);
       const totalDistanceKm = monthLogs.reduce((s, l) => s + (l.distanceKm ?? 0), 0);
+      let effDist = 0;
+      let effLitres = 0;
+      for (const l of monthLogs) {
+        const eff = perLog.get(l.id);
+        if (eff) {
+          effDist += eff.effectiveDistanceKm;
+          effLitres += eff.effectiveLitres;
+        }
+      }
       return {
         month,
         totalSpent: Math.round(totalSpent * 100) / 100,
         totalLiters: Math.round(totalLiters * 100) / 100,
         totalDistanceKm: Math.round(totalDistanceKm * 100) / 100,
         logCount: monthLogs.length,
-        avgEfficiencyKml: kmPerLitre(totalDistanceKm, totalLiters),
+        avgEfficiencyKml: kmPerLitre(effDist, effLitres),
         avgCostPerLiter: pricePerLitre(totalSpent, totalLiters),
       };
     });
@@ -83,6 +113,7 @@ function computeVehicleStats(logs: ServerLog[], vehicleMap: Map<string, string>)
     const totalSpent = vLogs.reduce((s, l) => s + (l.cost ?? 0), 0);
     const totalLiters = vLogs.reduce((s, l) => s + (l.fuelAmountLiters ?? 0), 0);
     const totalDistanceKm = vLogs.reduce((s, l) => s + (l.distanceKm ?? 0), 0);
+    const eff = aggregateIntervalEfficiency(toIntervalInputs(vLogs));
     return {
       vehicleId,
       vehicleName: vehicleMap.get(vehicleId) ?? (vehicleId === '__unknown__' ? 'Unknown vehicle' : vehicleId),
@@ -90,8 +121,9 @@ function computeVehicleStats(logs: ServerLog[], vehicleMap: Map<string, string>)
       totalSpent: Math.round(totalSpent * 100) / 100,
       totalLiters: Math.round(totalLiters * 100) / 100,
       totalDistanceKm: Math.round(totalDistanceKm * 100) / 100,
-      avgEfficiencyKml: kmPerLitre(totalDistanceKm, totalLiters),
-      avgMpg: mpgUK(totalDistanceKm, totalLiters),
+      avgEfficiencyKml: eff.kmPerLitre,
+      avgMpg: eff.mpgUK,
+      avgMpgUS: eff.mpgUS,
       avgCostPerLiter: pricePerLitre(totalSpent, totalLiters),
     };
   });

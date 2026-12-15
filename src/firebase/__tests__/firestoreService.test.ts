@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { CollectionReference, Query, QueryConstraint, QuerySnapshot, QueryFieldFilterConstraint, QueryOrderByConstraint, QueryLimitConstraint } from 'firebase/firestore';
 import { collection, query, where, getDocs, orderBy, limit, doc, getDoc, Timestamp } from 'firebase/firestore';
 import { auth, db } from '../config'; // Mocked config for auth and db
-import { fetchFuelLogsByStationId, fetchStationById } from '../firestoreService';
+import { fetchFuelLogsByStationId, fetchStationById, getNextOdometerReading } from '../firestoreService';
 import { Log } from '../../utils/types';
 
 // Mock Firebase
@@ -168,6 +168,67 @@ describe('firestoreService', () => {
             const result = await fetchStationById(mockStationId);
 
             expect(result).toBeNull();
+        });
+    });
+
+    describe('getNextOdometerReading', () => {
+        const makeLogDoc = (id: string, iso: string, odometerKm?: number) => ({
+            id,
+            data: () => ({
+                userId: mockUserId,
+                vehicleId: 'v1',
+                timestamp: Timestamp.fromDate(new Date(iso)),
+                brand: 'Circle K',
+                cost: 50,
+                distanceKm: 400,
+                fuelAmountLiters: 35,
+                ...(odometerKm !== undefined && { odometerKm }),
+            }),
+        });
+
+        it('returns the closest strictly later reading and skips logs without odometerKm', async () => {
+            const afterDate = new Date('2026-11-10T00:00:00Z');
+            vi.mocked(getDocs).mockResolvedValueOnce({
+                empty: false,
+                docs: [
+                    makeLogDoc('l3', '2026-11-20T10:00:00Z', 13000),
+                    makeLogDoc('l2', '2026-11-12T10:00:00Z'), // no reading
+                    makeLogDoc('l1', '2026-11-11T10:00:00Z', 12400),
+                ],
+            } as unknown as QuerySnapshot);
+
+            const result = await getNextOdometerReading('v1', afterDate);
+
+            expect(where).toHaveBeenCalledWith('userId', '==', mockUserId);
+            expect(where).toHaveBeenCalledWith('vehicleId', '==', 'v1');
+            expect(where).toHaveBeenCalledWith('timestamp', '>', expect.anything());
+            expect(orderBy).toHaveBeenCalledWith('timestamp', 'desc');
+            expect(limit).toHaveBeenCalledWith(50);
+            expect(result).toBe(12400);
+        });
+
+        it('excludes excludeLogId when computing the next reading', async () => {
+            const afterDate = new Date('2026-11-10T00:00:00Z');
+            vi.mocked(getDocs).mockResolvedValueOnce({
+                empty: false,
+                docs: [
+                    makeLogDoc('l2', '2026-11-20T10:00:00Z', 13000),
+                    makeLogDoc('l1', '2026-11-11T10:00:00Z', 12400),
+                ],
+            } as unknown as QuerySnapshot);
+
+            const result = await getNextOdometerReading('v1', afterDate, 'l1');
+            expect(result).toBe(13000);
+        });
+
+        it('returns null when no later logs exist', async () => {
+            vi.mocked(getDocs).mockResolvedValueOnce({ empty: true, docs: [] } as unknown as QuerySnapshot);
+            await expect(getNextOdometerReading('v1', new Date())).resolves.toBeNull();
+        });
+
+        it('throws if no user is logged in', async () => {
+            mockCurrentUser = null;
+            await expect(getNextOdometerReading('v1', new Date())).rejects.toThrow('No user logged in');
         });
     });
 });

@@ -117,6 +117,29 @@ describe('handleLogWrite', () => {
         await handleLogWrite(db, 'e1', undefined, log({ stationId: 'missing' }));
         expect(store.has('stations/missing')).toBe(false);
     });
+
+    it('updates the log-stamped homeCurrency bucket on edit/delete even after profile homeCurrency changes', async () => {
+        const { db, store } = fakeDb(base());
+        const eurLog = log({ homeCurrency: 'EUR', cost: 60, fuelAmountLiters: 40 });
+        await handleLogWrite(db, 'e1', undefined, eurLog);
+        expect((store.get('stations/s1')!.priceStats as PriceStats).EUR).toMatchObject({ count: 1, avgPrice: 1.5 });
+
+        // User switches profile currency to GBP.
+        store.set('userProfiles/u1', { homeCurrency: 'GBP' });
+
+        // Edit the EUR-stamped log -> updates EUR, does not touch GBP.
+        const editedEurLog = log({ homeCurrency: 'EUR', cost: 64, fuelAmountLiters: 40 });
+        await handleLogWrite(db, 'e2', eurLog, editedEurLog);
+        const afterEdit = store.get('stations/s1')!.priceStats as PriceStats;
+        expect(afterEdit.EUR).toMatchObject({ count: 1, avgPrice: 1.6 });
+        expect(afterEdit.GBP).toBeUndefined();
+
+        // Delete the EUR-stamped log -> removes from EUR, does not touch GBP.
+        await handleLogWrite(db, 'e3', editedEurLog, undefined);
+        const afterDelete = store.get('stations/s1')!.priceStats as PriceStats;
+        expect(afterDelete.EUR).toMatchObject({ count: 0, avgPrice: 0, lastPrice: null });
+        expect(afterDelete.GBP).toBeUndefined();
+    });
 });
 
 describe('planStationStats (rebuild script planner)', () => {

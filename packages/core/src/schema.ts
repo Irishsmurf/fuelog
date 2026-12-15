@@ -24,6 +24,12 @@ export type FillType = (typeof FILL_TYPES)[number];
 export const LOG_SOURCES = ['app', 'import', 'api', 'mcp'] as const;
 export type LogSource = (typeof LOG_SOURCES)[number];
 
+export const EFFICIENCY_UNITS = ['L/100km', 'mpg_uk', 'mpg_us', 'km/L'] as const;
+export type EfficiencyUnit = (typeof EFFICIENCY_UNITS)[number];
+
+export const DISTANCE_UNITS = ['km', 'mi'] as const;
+export type DistanceUnit = (typeof DISTANCE_UNITS)[number];
+
 const finite = z.number().finite();
 
 export const createFuelLogSchema = <TS extends z.ZodType>(timestamp: TS) =>
@@ -40,11 +46,13 @@ export const createFuelLogSchema = <TS extends z.ZodType>(timestamp: TS) =>
     locationAccuracy: finite.optional(),
     odometerKm: finite.optional(),
     currency: z.string().optional(),
+    homeCurrency: z.string().optional(),
     originalCost: finite.optional(),
     /** 1 unit of `currency` = `exchangeRate` units of home currency. */
     exchangeRate: finite.optional(),
     vehicleId: z.string().optional(),
     receiptUrl: z.string().optional(),
+    receiptThumbUrl: z.string().optional(),
     stationId: z.string().optional(),
     // Written by the onLogWrite Cloud Function (absent until a log is derived).
     /** Home-currency cost per litre. */
@@ -93,6 +101,8 @@ export const stationSchema = z.object({
 
 export const userProfileSchema = z.object({
   homeCurrency: z.string().default('EUR'),
+  efficiencyUnit: z.enum(EFFICIENCY_UNITS).optional(),
+  distanceUnit: z.enum(DISTANCE_UNITS).optional(),
   tester_group: z.boolean().default(false),
   monthlyBudget: finite.optional(),
   notificationsEnabled: z.boolean().optional(),

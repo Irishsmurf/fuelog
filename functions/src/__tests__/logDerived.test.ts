@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import {
-    handleLogDerivedWrite, nextReadingAfter, odometerInputsChanged, planDistanceUpdates, rateDate, valuePatch,
+    handleLogDerivedWrite, inputsOf, nextReadingAfter, odometerInputsChanged, planDistanceUpdates, rateDate, valuePatch,
     type DerivedLog, type GroupLog, type Lookups,
 } from '../logDerived';
 import { fakeFirestore, ts, DAY } from './fakeFirestore';
@@ -289,6 +289,27 @@ describe('handleLogDerivedWrite: station', () => {
         await write(f, 'b', { ...doc(f, 'b'), latitude: 54, longitude: -7, stationId: 'custom_station' }, 'e2', lookups);
         expect(doc(f, 'b').stationId).toBe('custom_station');
         expect(lookups.findStation).toHaveBeenCalledTimes(1);
+    });
+
+    it('includes stationId in full inputsOf and skips stale lookup write when stationId changes concurrently', async () => {
+        const a = strip(log('b', 1, undefined, { latitude: 53, longitude: -6, stationId: 'node_1' }));
+        expect(inputsOf(a, true)).not.toBe(inputsOf({ ...a, stationId: 'custom' }, true));
+        expect(inputsOf(a, false)).toBe(inputsOf({ ...a, stationId: 'custom' }, false));
+
+        const f = seed([]);
+        const before = { ...a };
+        const afterLog = { ...a, latitude: 54, longitude: -7 };
+        f.store.set('fuelLogs/b', { ...afterLog } as Record<string, unknown>);
+        const lookups = {
+            ...noLookups(),
+            findStation: vi.fn(async () => {
+                // Simulate a concurrent user edit to stationId while Overpass lookup is in flight.
+                f.store.set('fuelLogs/b', { ...afterLog, stationId: 'concurrent_station' } as Record<string, unknown>);
+                return { id: 'node/2', osmId: 'node/2', name: 'Esso', brand: 'Esso', latitude: 54, longitude: -7 };
+            }),
+        };
+        await handleLogDerivedWrite(f.db, 'e1', 'b', before, afterLog, lookups);
+        expect(doc(f, 'b').stationId).toBe('concurrent_station');
     });
 });
 

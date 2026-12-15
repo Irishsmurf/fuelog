@@ -314,7 +314,7 @@ describe('REST API input validation', () => {
       return { db, addedLogs, updatedDocs, batchUpdates, batchCommit };
     }
 
-    it('stamps homeCurrency from userProfiles on POST /api/rest?type=logs', async () => {
+    it('stamps homeCurrency from userProfiles on POST /api/rest?type=logs and falls back to EUR when empty', async () => {
       const { getAdminDb } = await import('../../src/mcp/firebase-admin.js');
       const { db, addedLogs } = setupFakeDb({ profile: { homeCurrency: 'GBP' } });
       vi.mocked(getAdminDb).mockReturnValue(db as never);
@@ -323,6 +323,13 @@ describe('REST API input validation', () => {
       await handler(makeReq('POST', '/api/rest?type=logs', { brand: 'Shell', cost: 50, distanceKm: 400, fuelAmountLiters: 35 }), res);
       expect(res.writeHead).toHaveBeenCalledWith(201, expect.anything());
       expect(addedLogs[0]).toMatchObject({ homeCurrency: 'GBP', userId: 'user123' });
+
+      const blank = setupFakeDb({ profile: { homeCurrency: '   ' } });
+      vi.mocked(getAdminDb).mockReturnValue(blank.db as never);
+      const resBlank = makeRes();
+      await handler(makeReq('POST', '/api/rest?type=logs', { brand: 'Shell', cost: 50, distanceKm: 400, fuelAmountLiters: 35 }), resBlank);
+      expect(resBlank.writeHead).toHaveBeenCalledWith(201, expect.anything());
+      expect(blank.addedLogs[0]).toMatchObject({ homeCurrency: 'EUR', userId: 'user123' });
     });
 
     it('rejects POST/PUT with missing or foreign vehicleId (400)', async () => {
@@ -416,6 +423,33 @@ describe('REST API input validation', () => {
       expect(batchUpdates).toEqual([
         { path: 'vehicles/v1', data: { isArchived: true, isDefault: false } },
         { path: 'vehicles/v3', data: { isDefault: true } },
+      ]);
+      expect(batchCommit).toHaveBeenCalledTimes(1);
+    });
+
+    it('rejects setting an archived vehicle as default via PUT unless unarchived in the same request', async () => {
+      const { getAdminDb } = await import('../../src/mcp/firebase-admin.js');
+      const { db, updatedDocs, batchUpdates, batchCommit } = setupFakeDb({
+        vehicles: {
+          v1: { userId: 'user123', isDefault: true, isArchived: false },
+          v2: { userId: 'user123', isDefault: false, isArchived: true },
+        },
+      });
+      vi.mocked(getAdminDb).mockReturnValue(db as never);
+
+      const resBlocked = makeRes();
+      await handler(makeReq('PUT', '/api/rest?type=vehicles&id=v2', { isDefault: true }), resBlocked);
+      expect(resBlocked.writeHead).toHaveBeenCalledWith(400, expect.anything());
+      expect(resBlocked.end).toHaveBeenCalledWith(expect.stringContaining('Archived vehicles cannot be set as default'));
+      expect(updatedDocs).toHaveLength(0);
+      expect(batchUpdates).toHaveLength(0);
+
+      const resUnarchive = makeRes();
+      await handler(makeReq('PUT', '/api/rest?type=vehicles&id=v2', { isArchived: false, isDefault: true }), resUnarchive);
+      expect(resUnarchive.writeHead).toHaveBeenCalledWith(200, expect.anything());
+      expect(batchUpdates).toEqual([
+        { path: 'vehicles/v1', data: { isDefault: false } },
+        { path: 'vehicles/v2', data: { isArchived: false, isDefault: true } },
       ]);
       expect(batchCommit).toHaveBeenCalledTimes(1);
     });

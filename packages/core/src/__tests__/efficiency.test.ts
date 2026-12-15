@@ -108,16 +108,16 @@ describe('computeLogEfficiencies', () => {
       { id: 'b', at: 100, distanceKm: 300, fuelAmountLiters: 25, fillType: 'full' },
       { id: 'a', at: 100, distanceKm: 200, fuelAmountLiters: 15, fillType: 'partial' },
       { id: 'v2-1', at: 100, vehicleId: 'v2', distanceKm: 400, fuelAmountLiters: 30, fillType: 'partial' },
-      { id: 'v2-2', at: 200, vehicleId: 'v2', distanceKm: 0, fuelAmountLiters: 0, fillType: 'full' },
+      { id: 'v2-2', at: 200, vehicleId: 'v2', distanceKm: 100, fuelAmountLiters: 10, fillType: 'full' },
     ];
 
     const map = computeLogEfficiencies(logs);
     // Unassigned group: 'a' sorts before 'b', so 'a' partial accumulates into 'b' full
     expect(map.get('a')).toBeNull();
     expect(map.get('b')).toMatchObject({ effectiveDistanceKm: 500, effectiveLitres: 40 });
-    // Vehicle v2: 'v2-1' partial + 'v2-2' full (0, 0) -> (400, 30)
+    // Vehicle v2: 'v2-1' partial + 'v2-2' full -> (500, 40)
     expect(map.get('v2-1')).toBeNull();
-    expect(map.get('v2-2')).toMatchObject({ effectiveDistanceKm: 400, effectiveLitres: 30 });
+    expect(map.get('v2-2')).toMatchObject({ effectiveDistanceKm: 500, effectiveLitres: 40 });
   });
 
   it('returns null for a full fill with non-positive distance or fuel and does not leak into next fill', () => {
@@ -128,6 +128,44 @@ describe('computeLogEfficiencies', () => {
     const map = computeLogEfficiencies(logs);
     expect(map.get('l1')).toBeNull();
     expect(map.get('l2')).toMatchObject({ effectiveDistanceKm: 400, effectiveLitres: 32 });
+  });
+
+  it('taints open partial chain when a partial fill has invalid distance or non-positive fuel', () => {
+    const logs: IntervalLogInput[] = [
+      { id: 'p1', at: 100, vehicleId: 'v1', distanceKm: 200, fuelAmountLiters: 15, fillType: 'partial' },
+      { id: 'p2', at: 200, vehicleId: 'v1', distanceKm: 150, fuelAmountLiters: 0, fillType: 'partial' },
+      { id: 'f1', at: 300, vehicleId: 'v1', distanceKm: 100, fuelAmountLiters: 10, fillType: 'full' },
+      { id: 'p3', at: 400, vehicleId: 'v1', distanceKm: -50, fuelAmountLiters: 10, fillType: 'partial' },
+      { id: 'f2', at: 500, vehicleId: 'v1', distanceKm: 300, fuelAmountLiters: 24, fillType: 'full' },
+      { id: 'f3', at: 600, vehicleId: 'v1', distanceKm: 400, fuelAmountLiters: 32, fillType: 'full' },
+    ];
+    const map = computeLogEfficiencies(logs);
+    expect(map.get('p1')).toBeNull();
+    expect(map.get('p2')).toBeNull();
+    expect(map.get('f1')).toBeNull();
+    expect(map.get('p3')).toBeNull();
+    expect(map.get('f2')).toBeNull();
+    expect(map.get('f3')).toMatchObject({ effectiveDistanceKm: 400, effectiveLitres: 32, kmPerLitre: 12.5 });
+  });
+
+  it('rejects closing full fills with non-positive fuel or negative/NaN distance and resets accumulator', () => {
+    const logs: IntervalLogInput[] = [
+      { id: 'p1', at: 100, vehicleId: 'v1', distanceKm: 400, fuelAmountLiters: 30, fillType: 'partial' },
+      { id: 'f1', at: 200, vehicleId: 'v1', distanceKm: 0, fuelAmountLiters: 0, fillType: 'full' },
+      { id: 'p2', at: 300, vehicleId: 'v1', distanceKm: 200, fuelAmountLiters: 15, fillType: 'partial' },
+      { id: 'f2', at: 400, vehicleId: 'v1', distanceKm: -10, fuelAmountLiters: 20, fillType: 'full' },
+      { id: 'p3', at: 500, vehicleId: 'v1', distanceKm: 200, fuelAmountLiters: 15, fillType: 'partial' },
+      { id: 'f3', at: 600, vehicleId: 'v1', distanceKm: Number.NaN, fuelAmountLiters: 20, fillType: 'full' },
+      { id: 'f4', at: 700, vehicleId: 'v1', distanceKm: 300, fuelAmountLiters: 24, fillType: 'full' },
+      { id: 'p4', at: 800, vehicleId: 'v1', distanceKm: 250, fuelAmountLiters: 20, fillType: 'partial' },
+      { id: 'f5', at: 900, vehicleId: 'v1', distanceKm: 0, fuelAmountLiters: 5, fillType: 'full' },
+    ];
+    const map = computeLogEfficiencies(logs);
+    expect(map.get('f1')).toBeNull();
+    expect(map.get('f2')).toBeNull();
+    expect(map.get('f3')).toBeNull();
+    expect(map.get('f4')).toMatchObject({ effectiveDistanceKm: 300, effectiveLitres: 24, kmPerLitre: 12.5 });
+    expect(map.get('f5')).toMatchObject({ effectiveDistanceKm: 250, effectiveLitres: 25, kmPerLitre: 10 });
   });
 });
 

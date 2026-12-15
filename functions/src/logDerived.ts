@@ -315,7 +315,7 @@ export function inputsOf(log: DerivedLog | undefined, full = true): string {
         log.userId, log.vehicleId, atOf(log), log.odometerKm, log.cost, log.fuelAmountLiters,
         log.fillType, log.missedPrevious,
     ];
-    return JSON.stringify(full ? [...base, log.latitude, log.longitude, log.originalCost, log.currency] : base);
+    return JSON.stringify(full ? [...base, log.latitude, log.longitude, log.originalCost, log.currency, log.stationId] : base);
 }
 
 /** Only the patch fields whose value differs from `current`. */

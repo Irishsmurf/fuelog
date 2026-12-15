@@ -104,7 +104,7 @@ export const getNextOdometerReading = async (
         where('userId', '==', auth.currentUser.uid),
         where('vehicleId', '==', vehicleId),
         where('timestamp', '>', Timestamp.fromDate(after)),
-        orderBy('timestamp', 'desc'),
+        orderBy('timestamp', 'asc'),
         limit(NEXT_ODOMETER_LOOKAHEAD)
     );
 

@@ -94,6 +94,8 @@ export function registerVehicleTools(server: McpServer, userId: string, identity
       }
     } else if (filtered.isArchived === true && filtered.isDefault) {
       filtered.isDefault = false;
+    } else if (Boolean(doc.data()?.isArchived) && filtered.isArchived !== false && filtered.isDefault) {
+      return { content: [{ type: 'text' as const, text: 'Error: archived vehicles cannot be set as default.' }], isError: true };
     } else if (filtered.isDefault) {
       // If setting as default, unset existing defaults atomically.
       const existingSnapshot = await db.collection('vehicles')

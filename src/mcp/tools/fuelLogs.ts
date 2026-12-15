@@ -110,7 +110,7 @@ export function registerFuelLogTools(server: McpServer, userId: string, identity
       currency: z.string().optional().describe('Transaction currency code if different from home currency (e.g. GBP)'),
       originalCost: z.number().positive().optional().describe('Cost in transaction currency (if currency differs from home)'),
       exchangeRate: z.number().positive().optional().describe('Exchange rate: 1 transaction currency = X home currency'),
-      vehicleId: z.string().optional().describe('Vehicle ID to associate this log with'),
+      vehicleId: z.string().min(1).optional().describe('Vehicle ID to associate this log with'),
       odometerKm: z.number().nonnegative().optional().describe('Vehicle odometer reading at fill-up in kilometres'),
       timestamp: z.string().optional().describe('ISO 8601 datetime for the entry (defaults to now)'),
       latitude: z.number().optional().describe('GPS latitude'),
@@ -122,12 +122,22 @@ export function registerFuelLogTools(server: McpServer, userId: string, identity
     if (!hasScope(identity, 'write:logs')) return UNAUTHORIZED;
     const db = getAdminDb();
 
-    if (args.vehicleId) {
+    if (args.vehicleId !== undefined) {
+      if (!args.vehicleId) return textErr('Error: vehicleId must not be empty.');
       const vehicleErr = await ensureVehicleOwned(db, userId, args.vehicleId);
       if (vehicleErr) return textErr(vehicleErr);
     }
 
-    const ts = args.timestamp ? Timestamp.fromDate(new Date(args.timestamp)) : Timestamp.now();
+    let ts: Timestamp;
+    if (args.timestamp !== undefined) {
+      const parsedDate = new Date(args.timestamp);
+      if (Number.isNaN(parsedDate.getTime())) {
+        return textErr('Error: invalid ISO 8601 timestamp.');
+      }
+      ts = Timestamp.fromDate(parsedDate);
+    } else {
+      ts = Timestamp.now();
+    }
     if (args.odometerKm !== undefined && args.vehicleId) {
       const odoErr = await checkVehicleOdometer(db, userId, args.vehicleId, ts.toMillis(), args.odometerKm);
       if (odoErr) return textErr(odoErr);
@@ -138,7 +148,8 @@ export function registerFuelLogTools(server: McpServer, userId: string, identity
     if (typeof profilesCol.doc === 'function') {
       const profileDoc = await profilesCol.doc(userId).get();
       if (profileDoc.exists) {
-        homeCurrency = (profileDoc.data()?.homeCurrency as string | undefined) ?? 'EUR';
+        const raw = profileDoc.data()?.homeCurrency;
+        homeCurrency = (typeof raw === 'string' ? raw.trim() : '') || 'EUR';
       }
     }
 
@@ -177,7 +188,7 @@ export function registerFuelLogTools(server: McpServer, userId: string, identity
       currency: z.string().optional(),
       originalCost: z.number().positive().optional(),
       exchangeRate: z.number().positive().optional(),
-      vehicleId: z.string().optional(),
+      vehicleId: z.string().min(1).optional(),
       odometerKm: z.number().nonnegative().optional(),
       fillType: z.enum(['full', 'partial']).optional(),
       missedPrevious: z.boolean().optional(),
@@ -191,7 +202,8 @@ export function registerFuelLogTools(server: McpServer, userId: string, identity
       return textErr(`Error: log ${logId} not found.`);
     }
 
-    if (updates.vehicleId) {
+    if (updates.vehicleId !== undefined) {
+      if (!updates.vehicleId) return textErr('Error: vehicleId must not be empty.');
       const vehicleErr = await ensureVehicleOwned(db, userId, updates.vehicleId);
       if (vehicleErr) return textErr(vehicleErr);
     }

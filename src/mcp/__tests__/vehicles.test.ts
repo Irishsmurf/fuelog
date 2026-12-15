@@ -107,6 +107,23 @@ describe('MCP vehicle tools', () => {
     expect(state.updated).toEqual([{ id: 'v1', data: { isArchived: true, isDefault: false } }]);
   });
 
+  it('update_vehicle rejects setting an archived vehicle as default unless unarchived in the same call', async () => {
+    const tools = captureVehicleTools();
+    const blocked = await tools.update_vehicle.fn({ vehicleId: 'v2', isDefault: true });
+    expect(blocked.isError).toBe(true);
+    expect(blocked.content[0].text).toContain('archived vehicles cannot be set as default');
+    expect(state.updated).toHaveLength(0);
+    expect(state.batchUpdates).toHaveLength(0);
+
+    const unarchived = await tools.update_vehicle.fn({ vehicleId: 'v2', isArchived: false, isDefault: true });
+    expect(unarchived.isError).toBeUndefined();
+    expect(state.batchUpdates).toEqual([
+      { id: 'v1', data: { isDefault: false } },
+      { id: 'v2', data: { isArchived: false, isDefault: true } },
+    ]);
+    expect(state.batchCommits).toBe(1);
+  });
+
   it('delete_vehicle requires write:vehicles scope and ownership', async () => {
     const readOnly = captureVehicleTools(['read:vehicles']);
     const unauth = await readOnly.delete_vehicle.fn({ vehicleId: 'v1', confirm: true });

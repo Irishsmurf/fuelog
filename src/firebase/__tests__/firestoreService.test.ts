@@ -191,9 +191,9 @@ describe('firestoreService', () => {
             vi.mocked(getDocs).mockResolvedValueOnce({
                 empty: false,
                 docs: [
-                    makeLogDoc('l3', '2026-11-20T10:00:00Z', 13000),
-                    makeLogDoc('l2', '2026-11-12T10:00:00Z'), // no reading
                     makeLogDoc('l1', '2026-11-11T10:00:00Z', 12400),
+                    makeLogDoc('l2', '2026-11-12T10:00:00Z'), // no reading
+                    makeLogDoc('l3', '2026-11-20T10:00:00Z', 13000),
                 ],
             } as unknown as QuerySnapshot);
 
@@ -202,7 +202,7 @@ describe('firestoreService', () => {
             expect(where).toHaveBeenCalledWith('userId', '==', mockUserId);
             expect(where).toHaveBeenCalledWith('vehicleId', '==', 'v1');
             expect(where).toHaveBeenCalledWith('timestamp', '>', expect.anything());
-            expect(orderBy).toHaveBeenCalledWith('timestamp', 'desc');
+            expect(orderBy).toHaveBeenCalledWith('timestamp', 'asc');
             expect(limit).toHaveBeenCalledWith(50);
             expect(result).toBe(12400);
         });
@@ -212,8 +212,8 @@ describe('firestoreService', () => {
             vi.mocked(getDocs).mockResolvedValueOnce({
                 empty: false,
                 docs: [
-                    makeLogDoc('l2', '2026-11-20T10:00:00Z', 13000),
                     makeLogDoc('l1', '2026-11-11T10:00:00Z', 12400),
+                    makeLogDoc('l2', '2026-11-20T10:00:00Z', 13000),
                 ],
             } as unknown as QuerySnapshot);
 

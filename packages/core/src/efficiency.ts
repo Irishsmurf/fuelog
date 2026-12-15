@@ -95,8 +95,13 @@ export interface AggregateIntervalEfficiency {
   mpgUS: number | null;
 }
 
-const nonNegativeFinite = (n: number): number =>
-  typeof n === 'number' && Number.isFinite(n) && n > 0 ? n : 0;
+const isValidIntervalInputs = (log: IntervalLogInput): boolean =>
+  typeof log.distanceKm === 'number'
+  && Number.isFinite(log.distanceKm)
+  && log.distanceKm >= 0
+  && typeof log.fuelAmountLiters === 'number'
+  && Number.isFinite(log.fuelAmountLiters)
+  && log.fuelAmountLiters > 0;
 
 /**
  * Computes per-log efficiency across exact full-to-full tank intervals.
@@ -136,8 +141,15 @@ export function computeLogEfficiencies(
       } else if (ft === 'partial') {
         result.set(log.id, null);
         if (!tainted) {
-          accDist += nonNegativeFinite(log.distanceKm);
-          accLitres += nonNegativeFinite(log.fuelAmountLiters);
+          if (isValidIntervalInputs(log)) {
+            accDist += log.distanceKm;
+            accLitres += log.fuelAmountLiters;
+          } else {
+            // Corrupt partial fill (e.g. zero/missing fuel or negative distance) taints the chain
+            tainted = true;
+            accDist = 0;
+            accLitres = 0;
+          }
         }
       } else {
         if (tainted) {
@@ -146,17 +158,21 @@ export function computeLogEfficiencies(
           accLitres = 0;
           tainted = false;
         } else {
-          const d = accDist + log.distanceKm;
-          const l = accLitres + log.fuelAmountLiters;
-          if (Number.isFinite(d) && Number.isFinite(l) && d > 0 && l > 0) {
-            result.set(log.id, {
-              effectiveDistanceKm: d,
-              effectiveLitres: l,
-              kmPerLitre: kmPerLitre(d, l),
-              litresPer100km: litresPer100km(d, l),
-              mpgUK: mpgUK(d, l),
-              mpgUS: mpgUS(d, l),
-            });
+          if (isValidIntervalInputs(log)) {
+            const d = accDist + log.distanceKm;
+            const l = accLitres + log.fuelAmountLiters;
+            if (Number.isFinite(d) && Number.isFinite(l) && d > 0 && l > 0) {
+              result.set(log.id, {
+                effectiveDistanceKm: d,
+                effectiveLitres: l,
+                kmPerLitre: kmPerLitre(d, l),
+                litresPer100km: litresPer100km(d, l),
+                mpgUK: mpgUK(d, l),
+                mpgUS: mpgUS(d, l),
+              });
+            } else {
+              result.set(log.id, null);
+            }
           } else {
             result.set(log.id, null);
           }

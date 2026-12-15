@@ -112,6 +112,11 @@ async function checkOdometerOrder(
     : `odometerKm (${odometerKm}) must be less than next reading (${check.bound})`;
 }
 
+function readHomeCurrency(profileDoc: { exists: boolean; data(): Record<string, unknown> | undefined }): string {
+  const raw = profileDoc.exists ? profileDoc.data()?.homeCurrency : undefined;
+  return (typeof raw === 'string' ? raw.trim() : '') || 'EUR';
+}
+
 function sendResponse(res: ServerResponse, statusCode: number, data: unknown) {
   res.writeHead(statusCode, { 'Content-Type': 'application/json' });
   res.end(JSON.stringify(data));
@@ -190,7 +195,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
           if (odoErr) return sendResponse(res, 400, { error: odoErr });
         }
         const profileDoc = await db.collection('userProfiles').doc(userId).get();
-        const homeCurrency = profileDoc.exists ? (profileDoc.data()?.homeCurrency ?? 'EUR') : 'EUR';
+        const homeCurrency = readHomeCurrency(profileDoc);
         const data = {
           ...definedOnly(fields),
           userId,
@@ -327,6 +332,8 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
              }
            } else if (updates.isArchived === true && updates.isDefault) {
              updates.isDefault = false;
+           } else if (Boolean(doc.data()?.isArchived) && updates.isArchived !== false && updates.isDefault) {
+             return sendResponse(res, 400, { error: 'Archived vehicles cannot be set as default' });
            } else if (updates.isDefault) {
              const existingSnapshot = await db.collection('vehicles')
                .where('userId', '==', userId)
@@ -383,7 +390,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
              db.collection('userProfiles').doc(userId).get(),
           ]);
 
-          const homeCurrency = profileDoc.exists ? (profileDoc.data()?.homeCurrency ?? 'EUR') : 'EUR';
+          const homeCurrency = readHomeCurrency(profileDoc);
           const logs = logsSnap.docs.map((d) => ({ id: d.id, ...d.data() } as ServerLog));
 
           const totalSpent = logs.reduce((s, l) => s + (l.cost ?? 0), 0);

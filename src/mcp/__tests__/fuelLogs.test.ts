@@ -101,6 +101,42 @@ describe('MCP log_fuel', () => {
     await tools.log_fuel({ brand: 'Esso', cost: 30, distanceKm: 200, fuelAmountLiters: 20, fillType: 'partial', missedPrevious: true });
     expect(added[0]).toMatchObject({ fillType: 'partial', missedPrevious: true });
   });
+
+  it('rejects empty vehicleId in schema and invalid timestamp in log_fuel', async () => {
+    added.length = 0;
+    const defs: Record<string, { inputSchema: Record<string, { safeParse: (v: unknown) => { success: boolean } }> }> = {};
+    const tools: Record<string, (args: Record<string, unknown>) => Promise<{ content: { text: string }[]; isError?: boolean }>> = {};
+    const server = {
+      registerTool: (name: string, def: typeof defs[string], fn: typeof tools[string]) => {
+        defs[name] = def;
+        tools[name] = fn;
+      },
+    };
+    registerFuelLogTools(server as unknown as McpServer, 'u1', { userId: 'u1', scopes: ['write:logs'], tokenId: 't' });
+
+    expect(defs.log_fuel.inputSchema.vehicleId.safeParse('').success).toBe(false);
+    expect(defs.edit_fuel_log.inputSchema.vehicleId.safeParse('').success).toBe(false);
+    expect(defs.log_fuel.inputSchema.vehicleId.safeParse('v1').success).toBe(true);
+    expect(defs.log_fuel.inputSchema.vehicleId.safeParse(undefined).success).toBe(true);
+
+    const badTs = await tools.log_fuel({
+      brand: 'Esso', cost: 40, distanceKm: 200, fuelAmountLiters: 25, timestamp: 'not-a-date',
+    });
+    expect(badTs.isError).toBe(true);
+    expect(badTs.content[0].text).toContain('invalid ISO 8601 timestamp');
+
+    const emptyTs = await tools.log_fuel({
+      brand: 'Esso', cost: 40, distanceKm: 200, fuelAmountLiters: 25, timestamp: '',
+    });
+    expect(emptyTs.isError).toBe(true);
+    expect(emptyTs.content[0].text).toContain('invalid ISO 8601 timestamp');
+
+    const emptyVehicle = await tools.log_fuel({
+      brand: 'Esso', cost: 40, distanceKm: 200, fuelAmountLiters: 25, vehicleId: '',
+    });
+    expect(emptyVehicle.isError).toBe(true);
+    expect(added).toHaveLength(0);
+  });
 });
 
 describe('MCP log_fuel and edit_fuel_log with full DB mock (vehicleId, odometerKm, homeCurrency)', () => {
@@ -116,7 +152,7 @@ describe('MCP log_fuel and edit_fuel_log with full DB mock (vehicleId, odometerK
         doc: (id: string) => ({
           get: async () => {
             if (col === 'userProfiles') {
-              return opts.homeCurrency
+              return opts.homeCurrency !== undefined
                 ? { exists: true, id, data: () => ({ homeCurrency: opts.homeCurrency }) }
                 : { exists: false, id, data: () => undefined };
             }
@@ -229,6 +265,23 @@ describe('MCP log_fuel and edit_fuel_log with full DB mock (vehicleId, odometerK
       expect(updatedDocs).toEqual([
         { id: 'l2', data: { odometerKm: 1350, fillType: 'partial', missedPrevious: true } },
       ]);
+
+      const emptyVehicle = await tools.edit_fuel_log({ logId: 'l2', vehicleId: '' });
+      expect(emptyVehicle.isError).toBe(true);
+    } finally {
+      customDb.current = null;
+    }
+  });
+
+  it('falls back to EUR when profile homeCurrency is empty or whitespace', async () => {
+    const { addedDocs } = setupFullDb({ homeCurrency: '   ' });
+    try {
+      const tools = makeWriteTools();
+      const res = await tools.log_fuel({
+        brand: 'Esso', cost: 40, distanceKm: 250, fuelAmountLiters: 25,
+      });
+      expect(res.isError).toBeUndefined();
+      expect(addedDocs[0]).toMatchObject({ homeCurrency: 'EUR' });
     } finally {
       customDb.current = null;
     }

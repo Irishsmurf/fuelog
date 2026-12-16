@@ -5,7 +5,8 @@
     "map": "Karta",
     "profile": "Profil",
     "stations": "Stationer",
-    "dashboard": "Översikt"
+    "dashboard": "Översikt",
+    "places": "Platser"
   },
   "login": {
     "tagline": "Precision i bränsleuppföljning",
@@ -155,6 +156,7 @@
     },
     "charts": {
       "mpgOverTime": "MPG (UK) över tid (filtrerat)",
+      "efficiencyOverTime": "Effektivitet över tid (filtrerad)",
       "costPerLitreOverTime": "Bränslekostnad per liter över tid (filtrerat)",
       "needMoreData": "Behöver minst två loggar i det filtrerade intervallet för att visa trender.",
       "vehicleComparison": "Fordonsjämförelse",
@@ -283,6 +285,10 @@
     "monthlyBudgetPlaceholder": "Ingen budget angiven",
     "measurementUnits": "Måttenheter",
     "measurementUnitsSoon": "Kommer snart: Växla mellan metrisk (Km/L) och imperisk (MPG) standard.",
+    "efficiencyUnit": "Effektivitetsenhet",
+    "efficiencyUnitDesc": "Välj önskad enhet för diagram och mätvärden för bränsleeffektivitet.",
+    "distanceUnit": "Avståndsenhet",
+    "distanceUnitDesc": "Välj om sträckor ska visas i kilometer eller miles.",
     "dataImport": {
       "heading": "Dataimport",
       "description": "Spårar du redan bränsle någon annanstans? Importera dina tidigare loggar från en CSV-fil.",
@@ -473,6 +479,7 @@
     "optional": "Valfritt",
     "user": "Användare",
     "signOut": "Logga ut",
+    "signOutConfirm": "Är du säker på att du vill logga ut?",
     "offlineMode": "Offlineläge",
     "syncingData": "Synkroniserar data...",
     "somethingWentWrong": "Något gick fel",
@@ -551,5 +558,13 @@
     "useCurrentLocation": "Använd min plats",
     "coords": "{{lat}}, {{lng}} – tryck eller dra nålen för att justera",
     "tapToPlace": "Tryck på kartan för att placera en nål där du tankade."
+  },
+  "units": {
+    "lPer100km": "L/100km (Metrisk)",
+    "mpgUk": "MPG (UK)",
+    "mpgUs": "MPG (US)",
+    "kmPerL": "km/L",
+    "km": "Kilometer (km)",
+    "mi": "Miles (mi)"
   }
 }

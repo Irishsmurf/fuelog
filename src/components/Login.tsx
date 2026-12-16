@@ -25,13 +25,12 @@ function Login(): JSX.Element {
   };
 
   return (
-    // Always dark — the forecourt at night
-    <div className="min-h-screen flex flex-col items-center justify-center bg-[#0A0F1E] px-6 relative overflow-hidden">
-      {/* Ambient light: a faint amber radial bloom behind the wordmark */}
+    <div className="min-h-screen flex flex-col items-center justify-center bg-gray-50 dark:bg-brand-dark-surface text-gray-900 dark:text-gray-100 px-6 relative overflow-hidden transition-colors duration-300">
+      {/* Ambient light: subtle Nocturne accent radial bloom behind the card */}
       <div
         className="absolute inset-0 pointer-events-none"
         style={{
-          background: 'radial-gradient(ellipse 60% 40% at 50% 45%, rgba(217,119,6,0.07) 0%, transparent 70%)',
+          background: 'radial-gradient(ellipse 60% 40% at 50% 45%, color-mix(in srgb, var(--color-brand-primary) 10%, transparent) 0%, transparent 70%)',
         }}
         aria-hidden="true"
       />
@@ -41,35 +40,35 @@ function Login(): JSX.Element {
         <ThemeToggle />
       </div>
 
-      <div className="relative max-w-xs w-full space-y-10">
+      <div className="relative max-w-sm w-full nocturne-card p-8 space-y-8">
         {/* Wordmark block */}
         <div className="space-y-4">
           <h1
-            className="text-[5.5rem] leading-none font-bold tracking-tighter font-display"
+            className="text-[4.5rem] sm:text-[5rem] leading-none font-bold tracking-tighter font-display"
             style={{ letterSpacing: '-0.04em' }}
           >
-            <span className="text-amber-500">fuel</span>
-            <span className="text-gray-700">og</span>
+            <span className="text-brand-primary-hover dark:text-brand-primary">fuel</span>
+            <span className="text-gray-800 dark:text-gray-200">og</span>
           </h1>
 
-          {/* Amber rule — the length of the wordmark, extending brand presence */}
-          <div className="h-px bg-gradient-to-r from-amber-500/60 via-amber-400/30 to-transparent" />
+          {/* Accent rule — extending brand presence */}
+          <div className="h-px bg-gradient-to-r from-brand-primary/60 via-brand-primary-glow/30 to-transparent" />
 
-          <p className="font-mono text-[10px] text-gray-500 uppercase tracking-[0.22em]">
+          <p className="font-mono text-[10px] text-gray-700 dark:text-gray-400 uppercase tracking-[0.22em]">
             {t('login.tagline')}
           </p>
         </div>
 
         {/* Sign-in block */}
         <div className="space-y-5">
-          <p className="text-gray-400 text-sm leading-relaxed">
+          <p className="text-gray-700 dark:text-gray-400 text-sm leading-relaxed">
             {t('login.description')}
           </p>
 
           <button
             onClick={handleLoginClick}
             disabled={isLoggingIn}
-            className="w-full flex justify-center items-center gap-3 py-4 px-6 rounded-xl text-sm font-bold text-gray-950 bg-amber-500 hover:bg-amber-400 focus:outline-none focus:ring-2 focus:ring-amber-400 focus:ring-offset-2 focus:ring-offset-[#0A0F1E] disabled:opacity-40 transition-all duration-150 active:scale-[0.98]"
+            className="w-full flex justify-center items-center gap-3 py-4 px-6 rounded-xl text-sm font-semibold text-gray-950 bg-brand-primary hover:bg-brand-primary-glow focus:outline-none focus:ring-2 focus:ring-brand-primary focus:ring-offset-2 focus:ring-offset-gray-50 dark:focus:ring-offset-brand-dark-surface disabled:opacity-40 transition-all duration-150 active:scale-[0.98] shadow-sm"
           >
             {/* Google G mark */}
             <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
@@ -82,7 +81,7 @@ function Login(): JSX.Element {
           </button>
 
           {error && (
-            <p className="text-center text-xs text-red-400 font-mono">{error}</p>
+            <p className="text-center text-xs text-red-600 dark:text-red-400 font-mono">{error}</p>
           )}
         </div>
       </div>

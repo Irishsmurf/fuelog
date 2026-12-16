@@ -7,7 +7,7 @@ import { useVehicles } from '../data/vehicleHooks';
 import { useLogsSince } from '../data/logHooks';
 import { useLifetimeStats, useVehicleComparison } from '../data/statsHooks';
 import { buildTrendChartData, windowStart } from '../data/stats';
-import { COMMON_CURRENCIES } from '../utils/currencyApi';
+import { useUnits } from '../hooks/useUnits';
 import MonthSummary from '../components/dashboard/MonthSummary';
 import LifetimeStatsCards from '../components/dashboard/LifetimeStatsCards';
 import TrendCharts from '../components/dashboard/TrendCharts';
@@ -19,13 +19,12 @@ const NO_LOGS: Log[] = [];
 const NO_VEHICLES: Vehicle[] = [];
 
 function DashboardPage(): JSX.Element {
-    const { user, profile } = useAuth();
+    const { user } = useAuth();
     const { theme } = useTheme();
     const { t } = useTranslation();
     const uid = user?.uid;
 
-    const homeCurrency = profile?.homeCurrency || 'EUR';
-    const currencySymbol = COMMON_CURRENCIES.find(c => c.code === homeCurrency)?.symbol || homeCurrency;
+    const { currencySymbol, efficiencyUnit, efficiencyLabel, distanceUnit } = useUnits();
 
     const [selectedVehicleId, setSelectedVehicleId] = useState<string>('');
     // Fixed for the page's lifetime so the query key stays stable.
@@ -38,7 +37,7 @@ function DashboardPage(): JSX.Element {
     const comparisonQuery = useVehicleComparison(uid, vehicles);
 
     const logs = logsQuery.data ?? NO_LOGS;
-    const trendChartData = useMemo(() => buildTrendChartData(logs), [logs]);
+    const trendChartData = useMemo(() => buildTrendChartData(logs, efficiencyUnit), [logs, efficiencyUnit]);
     const comparison = vehicles.length >= 2 ? comparisonQuery.data ?? [] : [];
 
     if (!!uid && logsQuery.isPending) {
@@ -93,9 +92,9 @@ function DashboardPage(): JSX.Element {
             ) : (
                 <>
                     <MonthSummary logs={logs} monthsBack={MONTHS_BACK} currencySymbol={currencySymbol} theme={theme} />
-                    {lifetimeQuery.data && <LifetimeStatsCards stats={lifetimeQuery.data} currencySymbol={currencySymbol} />}
-                    {trendChartData.length > 1 && <TrendCharts data={trendChartData} currencySymbol={currencySymbol} theme={theme} />}
-                    {comparison.length >= 2 && <VehicleComparisonChart data={comparison} currencySymbol={currencySymbol} theme={theme} />}
+                    {lifetimeQuery.data && <LifetimeStatsCards stats={lifetimeQuery.data} currencySymbol={currencySymbol} distanceUnit={distanceUnit} />}
+                    {trendChartData.length > 1 && <TrendCharts data={trendChartData} currencySymbol={currencySymbol} theme={theme} efficiencyLabel={efficiencyLabel} />}
+                    {comparison.length >= 2 && <VehicleComparisonChart data={comparison} currencySymbol={currencySymbol} theme={theme} efficiencyUnit={efficiencyUnit} efficiencyLabel={efficiencyLabel} />}
                 </>
             )}
         </div>

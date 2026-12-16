@@ -5,7 +5,8 @@
     "map": "Kart",
     "profile": "Profil",
     "stations": "Stasjoner",
-    "dashboard": "Oversikt"
+    "dashboard": "Oversikt",
+    "places": "Steder"
   },
   "login": {
     "tagline": "Presisjon i drivstoffsporing",
@@ -155,6 +156,7 @@
     },
     "charts": {
       "mpgOverTime": "MPG (UK) over tid (filtrert)",
+      "efficiencyOverTime": "Effektivitet over tid (filtrert)",
       "costPerLitreOverTime": "Drivstoffkostnad per liter over tid (filtrert)",
       "needMoreData": "Trenger minst to logger i det filtrerte området for å vise trender.",
       "vehicleComparison": "Kjøretøysammenligning",
@@ -283,6 +285,10 @@
     "monthlyBudgetPlaceholder": "Ingen budsjett angitt",
     "measurementUnits": "Måleenheter",
     "measurementUnitsSoon": "Kommer snart: Bytt mellom metrisk (Km/L) og imperisk (MPG) standard.",
+    "efficiencyUnit": "Effektivitetsenhet",
+    "efficiencyUnitDesc": "Velg foretrukket enhet for diagrammer og nøkkeltall for drivstoffeffektivitet.",
+    "distanceUnit": "Distanseenhet",
+    "distanceUnitDesc": "Velg om distanser skal vises i kilometer eller miles.",
     "dataImport": {
       "heading": "Dataimport",
       "description": "Sporer du allerede drivstoff et annet sted? Importer dine tidligere logger fra en CSV-fil.",
@@ -473,6 +479,7 @@
     "optional": "Valgfritt",
     "user": "Bruker",
     "signOut": "Logg ut",
+    "signOutConfirm": "Er du sikker på at du vil logge ut?",
     "offlineMode": "Frakoblet modus",
     "syncingData": "Synkroniserer data...",
     "somethingWentWrong": "Noe gikk feil",
@@ -551,5 +558,13 @@
     "useCurrentLocation": "Bruk min posisjon",
     "coords": "{{lat}}, {{lng}} – trykk eller dra nålen for å justere",
     "tapToPlace": "Trykk på kartet for å plassere en nål der du fylte."
+  },
+  "units": {
+    "lPer100km": "L/100km (Metrisk)",
+    "mpgUk": "MPG (UK)",
+    "mpgUs": "MPG (US)",
+    "kmPerL": "km/L",
+    "km": "Kilometer (km)",
+    "mi": "Miles (mi)"
   }
 }

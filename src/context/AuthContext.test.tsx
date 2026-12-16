@@ -89,6 +89,50 @@ describe('AuthContext', () => {
         expect(screen.getByTestId('profile').textContent).toBe('USD');
     });
 
+    it('renders children while loading and resolves loading immediately upon auth before async profile snapshot arrives', async () => {
+        let emitAuth: (u: User | null) => void = () => {};
+        let emitSnap: (snap: { id: string; exists: () => boolean; data: () => unknown }) => void = () => {};
+
+        vi.mocked(onAuthStateChanged).mockImplementation((_auth, callback) => {
+            emitAuth = callback as (u: User | null) => void;
+            return vi.fn();
+        });
+
+        vi.mocked(onSnapshot).mockImplementation((_ref, onNext) => {
+            emitSnap = onNext as typeof emitSnap;
+            return vi.fn();
+        });
+
+        render(
+            <AuthProvider>
+                <TestComponent />
+            </AuthProvider>
+        );
+
+        // Children render immediately even while initial auth loading is true.
+        expect(screen.getByTestId('loading')).toBeInTheDocument();
+
+        // Auth emits a user, but Firestore onSnapshot has not responded yet.
+        emitAuth({ uid: 'user-async' } as User);
+
+        await waitFor(() => {
+            expect(screen.getByTestId('content')).toBeInTheDocument();
+        });
+        expect(screen.getByTestId('user').textContent).toBe('user-async');
+        expect(screen.getByTestId('profile').textContent).toBe('none');
+
+        // Async snapshot later delivers the profile.
+        emitSnap({
+            id: 'user-async',
+            exists: () => true,
+            data: () => ({ homeCurrency: 'GBP', efficiencyUnit: 'mpg_uk', distanceUnit: 'mi', tester_group: false }),
+        });
+
+        await waitFor(() => {
+            expect(screen.getByTestId('profile').textContent).toBe('GBP');
+        });
+    });
+
     it('clears the user and profile, and stops loading, when signed out', async () => {
         vi.mocked(onAuthStateChanged).mockImplementation((_auth, callback) => {
             (callback as (user: User | null) => void)(null);
@@ -193,7 +237,9 @@ describe('AuthContext', () => {
             return vi.fn();
         });
         const unsubs: ReturnType<typeof vi.fn>[] = [];
-        vi.mocked(onSnapshot).mockImplementation(() => {
+        const emitSnaps: Array<(snap: { id: string; exists: () => boolean; data: () => unknown }) => void> = [];
+        vi.mocked(onSnapshot).mockImplementation((_ref, onNext) => {
+            emitSnaps.push(onNext as typeof emitSnaps[number]);
             const u = vi.fn();
             unsubs.push(u);
             return u;
@@ -201,11 +247,22 @@ describe('AuthContext', () => {
 
         render(<AuthProvider><TestComponent /></AuthProvider>);
         emitAuth({ uid: 'user-a' } as User);
+        await waitFor(() => expect(emitSnaps).toHaveLength(1));
+
+        emitSnaps[0]({
+            id: 'user-a',
+            exists: () => true,
+            data: () => ({ homeCurrency: 'EUR', tester_group: false }),
+        });
+        await waitFor(() => expect(screen.getByTestId('profile').textContent).toBe('EUR'));
+
         emitAuth({ uid: 'user-b' } as User);
 
         await waitFor(() => expect(unsubs).toHaveLength(2));
         expect(unsubs[0]).toHaveBeenCalledTimes(1); // A's listener is gone
         expect(unsubs[1]).not.toHaveBeenCalled();    // B's is live
+        expect(screen.getByTestId('user').textContent).toBe('user-b');
+        expect(screen.getByTestId('profile').textContent).toBe('none');
     });
 
     it('updateProfile merges only the changed fields', async () => {

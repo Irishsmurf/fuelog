@@ -5,7 +5,8 @@
     "map": "Map",
     "profile": "Profile",
     "stations": "Stations",
-    "dashboard": "Dashboard"
+    "dashboard": "Dashboard",
+    "places": "Places"
   },
   "login": {
     "tagline": "Precision Fuel Tracking",
@@ -155,6 +156,7 @@
     },
     "charts": {
       "mpgOverTime": "MPG (UK) Over Time (Filtered)",
+      "efficiencyOverTime": "Efficiency Over Time (Filtered)",
       "costPerLitreOverTime": "Fuel Cost Per Litre Over Time (Filtered)",
       "needMoreData": "Need at least two logs in the filtered range to show trends.",
       "vehicleComparison": "Vehicle Comparison",
@@ -283,6 +285,10 @@
     "monthlyBudgetPlaceholder": "No budget set",
     "measurementUnits": "Measurement Units",
     "measurementUnitsSoon": "Coming soon: Toggle between Metric (Km/L) and Imperial (MPG) defaults.",
+    "efficiencyUnit": "Efficiency Unit",
+    "efficiencyUnitDesc": "Choose your preferred unit for fuel efficiency charts and metrics.",
+    "distanceUnit": "Distance Unit",
+    "distanceUnitDesc": "Choose whether distances are shown in kilometres or miles.",
     "dataImport": {
       "heading": "Data Import",
       "description": "Already tracking fuel elsewhere? Import your past logs from a CSV file.",
@@ -473,6 +479,7 @@
     "optional": "Optional",
     "user": "User",
     "signOut": "Sign Out",
+    "signOutConfirm": "Are you sure you want to sign out?",
     "offlineMode": "Offline Mode",
     "syncingData": "Syncing Data...",
     "somethingWentWrong": "Something went wrong",
@@ -551,5 +558,13 @@
     "useCurrentLocation": "Use my location",
     "coords": "{{lat}}, {{lng}} — tap or drag the pin to adjust",
     "tapToPlace": "Tap the map to drop a pin where you fuelled."
+  },
+  "units": {
+    "lPer100km": "L/100km (Metric)",
+    "mpgUk": "MPG (UK)",
+    "mpgUs": "MPG (US)",
+    "kmPerL": "km/L",
+    "km": "Kilometres (km)",
+    "mi": "Miles (mi)"
   }
 }

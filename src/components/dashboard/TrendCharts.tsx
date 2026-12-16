@@ -1,5 +1,5 @@
-// MPG / price trend and cost-per-litre trend line charts.
-import { JSX, useState } from 'react';
+// Efficiency / price trend and cost-per-litre trend line charts.
+import { JSX, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 import type { ChartDataPoint } from '../../utils/types';
@@ -9,9 +9,10 @@ interface Props {
   data: ChartDataPoint[];
   currencySymbol: string;
   theme: string;
+  efficiencyLabel?: string;
 }
 
-export default function TrendCharts({ data, currencySymbol, theme }: Props): JSX.Element {
+export default function TrendCharts({ data, currencySymbol, theme, efficiencyLabel = 'L/100km' }: Props): JSX.Element {
   const { t } = useTranslation();
   const styles = chartStyles(theme);
   const [hidden, setHidden] = useState<Set<string>>(new Set());
@@ -22,18 +23,22 @@ export default function TrendCharts({ data, currencySymbol, theme }: Props): JSX
       return next;
     });
   };
+  const chartData = useMemo(
+    () => data.map((d) => ({ ...d, efficiency: d.efficiency !== undefined ? d.efficiency : d.mpg })),
+    [data],
+  );
   const axisLabelStyle = { fontSize: '12px', fill: styles.tickFill };
   const priceLabel = t('history.charts.pricePerLitre');
 
   return (
     <>
       <div className="nocturne-card p-4 sm:p-6">
-        <h3 className="text-base font-medium text-gray-800 dark:text-gray-200 mb-4">{t('history.charts.mpgOverTime')}</h3>
+        <h3 className="text-base font-medium text-gray-800 dark:text-gray-200 mb-4">{t('history.charts.efficiencyOverTime')}</h3>
         <ResponsiveContainer width="100%" height={300}>
-          <LineChart data={data} margin={{ top: 5, right: 20, left: -10, bottom: 5 }}>
+          <LineChart data={chartData} margin={{ top: 5, right: 20, left: -10, bottom: 5 }}>
             <CartesianGrid strokeDasharray="3 3" stroke={styles.gridStroke} />
             <XAxis dataKey="date" tick={styles.tick} angle={-30} textAnchor="end" height={50} interval="preserveStartEnd" />
-            <YAxis yAxisId="left" tick={styles.tick} domain={['auto', 'auto']} label={{ value: 'MPG (UK)', angle: -90, position: 'insideLeft', offset: 10, style: axisLabelStyle }} />
+            <YAxis yAxisId="left" tick={styles.tick} domain={['auto', 'auto']} label={{ value: efficiencyLabel, angle: -90, position: 'insideLeft', offset: 10, style: axisLabelStyle }} />
             <YAxis
               yAxisId="right"
               orientation="right"
@@ -49,7 +54,7 @@ export default function TrendCharts({ data, currencySymbol, theme }: Props): JSX
                 : fmtNum(value, 2)}
             />
             <Legend wrapperStyle={{ ...styles.legend, cursor: 'pointer' }} onClick={(e) => toggleSeries(e.dataKey as string)} />
-            <Line yAxisId="left" type="monotone" dataKey="mpg" name="MPG (UK)" stroke="var(--color-brand-primary)" strokeWidth={2.5} activeDot={{ r: 6 }} connectNulls hide={hidden.has('mpg')} />
+            <Line yAxisId="left" type="monotone" dataKey="efficiency" name={efficiencyLabel} stroke="var(--color-brand-primary)" strokeWidth={2.5} activeDot={{ r: 6 }} connectNulls hide={hidden.has('efficiency')} />
             <Line yAxisId="right" type="monotone" dataKey="fuelPrice" name={priceLabel} stroke="var(--color-gray-500)" strokeWidth={2} activeDot={{ r: 6 }} connectNulls hide={hidden.has('fuelPrice')} />
           </LineChart>
         </ResponsiveContainer>
@@ -58,18 +63,18 @@ export default function TrendCharts({ data, currencySymbol, theme }: Props): JSX
       <div className="nocturne-card p-4 sm:p-6">
         <h3 className="text-base font-medium text-gray-800 dark:text-gray-200 mb-4">{t('history.charts.costPerLitreOverTime')}</h3>
         <ResponsiveContainer width="100%" height={300}>
-          <LineChart data={data} margin={{ top: 5, right: 20, left: -10, bottom: 5 }}>
+          <LineChart data={chartData} margin={{ top: 5, right: 20, left: -10, bottom: 5 }}>
             <CartesianGrid strokeDasharray="3 3" stroke={styles.gridStroke} />
             <XAxis dataKey="date" tick={styles.tick} angle={-30} textAnchor="end" height={50} interval="preserveStartEnd" />
             <YAxis
               tick={styles.tick}
               domain={['auto', 'auto']}
-              label={{ value: 'Cost Per Litre (€)', angle: -90, position: 'insideLeft', offset: 10, style: axisLabelStyle }}
+              label={{ value: `${priceLabel} (${currencySymbol})`, angle: -90, position: 'insideLeft', offset: 10, style: axisLabelStyle }}
               tickFormatter={(value) => value.toFixed(3)}
             />
             <Tooltip contentStyle={styles.tooltip} formatter={(value) => `${currencySymbol}${fmtNum(value, 3)}`} />
             <Legend wrapperStyle={styles.legend} />
-            <Line type="monotone" dataKey="fuelPrice" name="Cost Per Litre" stroke="var(--color-brand-primary)" strokeWidth={2.5} activeDot={{ r: 6 }} connectNulls />
+            <Line type="monotone" dataKey="fuelPrice" name={priceLabel} stroke="var(--color-brand-primary)" strokeWidth={2.5} activeDot={{ r: 6 }} connectNulls />
           </LineChart>
         </ResponsiveContainer>
       </div>

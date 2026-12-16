@@ -5,7 +5,8 @@
     "map": "Mapa",
     "profile": "Perfil",
     "stations": "Gasolineras",
-    "dashboard": "Panel"
+    "dashboard": "Panel",
+    "places": "Lugares"
   },
   "login": {
     "tagline": "Seguimiento de Combustible Preciso",
@@ -155,6 +156,7 @@
     },
     "charts": {
       "mpgOverTime": "MPG (UK) a lo Largo del Tiempo (Filtrado)",
+      "efficiencyOverTime": "Eficiencia a lo Largo del Tiempo (Filtrada)",
       "costPerLitreOverTime": "Coste de Combustible por Litro a lo Largo del Tiempo (Filtrado)",
       "needMoreData": "Se necesitan al menos dos registros en el rango filtrado para mostrar tendencias.",
       "vehicleComparison": "Comparación de vehículos",
@@ -283,6 +285,10 @@
     "monthlyBudgetPlaceholder": "Sin presupuesto",
     "measurementUnits": "Unidades de Medida",
     "measurementUnitsSoon": "Próximamente: Cambio entre Métrico (Km/L) e Imperial (MPG).",
+    "efficiencyUnit": "Unidad de eficiencia",
+    "efficiencyUnitDesc": "Elige tu unidad preferida para los gráficos y métricas de eficiencia del combustible.",
+    "distanceUnit": "Unidad de distancia",
+    "distanceUnitDesc": "Elige si las distancias se muestran en kilómetros o millas.",
     "dataImport": {
       "heading": "Importación de Datos",
       "description": "¿Ya llevas un registro de combustible en otro lugar? Importa tus registros anteriores desde un archivo CSV.",
@@ -473,6 +479,7 @@
     "optional": "Opcional",
     "user": "Usuario",
     "signOut": "Cerrar sesión",
+    "signOutConfirm": "¿Estás seguro de que quieres cerrar sesión?",
     "offlineMode": "Modo sin conexión",
     "syncingData": "Sincronizando datos...",
     "somethingWentWrong": "Algo salió mal",
@@ -551,5 +558,13 @@
     "useCurrentLocation": "Usar mi ubicación",
     "coords": "{{lat}}, {{lng}}: toca o arrastra el pin para ajustar",
     "tapToPlace": "Toca el mapa para colocar un pin donde repostaste."
+  },
+  "units": {
+    "lPer100km": "L/100km (Métrico)",
+    "mpgUk": "MPG (UK)",
+    "mpgUs": "MPG (US)",
+    "kmPerL": "km/L",
+    "km": "Kilómetros (km)",
+    "mi": "Millas (mi)"
   }
 }

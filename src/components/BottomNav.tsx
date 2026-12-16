@@ -1,7 +1,16 @@
 import { JSX } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { History, Map as MapIcon, User, PlusCircle, Fuel, LayoutDashboard } from 'lucide-react';
+import { History, LayoutDashboard, MapPin, PlusCircle, type LucideIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+
+interface NavItem {
+  path: string;
+  label: string;
+  icon: LucideIcon;
+  matches?: string[];
+}
+
+const normalizePath = (p: string): string => (p.length > 1 ? p.replace(/\/+$/, '') || '/' : p);
 
 /**
  * Mobile-first bottom navigation component.
@@ -10,14 +19,13 @@ import { useTranslation } from 'react-i18next';
 const BottomNav = (): JSX.Element => {
   const location = useLocation();
   const { t } = useTranslation();
+  const currentPath = normalizePath(location.pathname);
 
-  const navItems = [
+  const navItems: NavItem[] = [
     { path: '/', label: t('nav.log'), icon: PlusCircle },
     { path: '/dashboard', label: t('nav.dashboard'), icon: LayoutDashboard },
     { path: '/history', label: t('nav.history'), icon: History },
-    { path: '/map', label: t('nav.map'), icon: MapIcon },
-    { path: '/stations', label: t('nav.stations'), icon: Fuel },
-    { path: '/profile', label: t('nav.profile'), icon: User },
+    { path: '/places', label: t('nav.places'), icon: MapPin, matches: ['/places', '/map', '/stations'] },
   ];
 
 
@@ -26,7 +34,9 @@ const BottomNav = (): JSX.Element => {
       <div className="grid items-center h-16" style={{ gridTemplateColumns: "repeat(" + navItems.length + ", minmax(0, 1fr))" }}>
         {navItems.map((item) => {
           const Icon = item.icon;
-          const isActive = location.pathname === item.path;
+          const isActive = item.matches
+            ? item.matches.includes(currentPath)
+            : currentPath === item.path;
           return (
             <Link
               key={item.path}
@@ -38,7 +48,7 @@ const BottomNav = (): JSX.Element => {
               }`}
             >
               <Icon size={18} strokeWidth={isActive ? 2.5 : 2} />
-              <span className="text-[8px] px-1 w-full text-center uppercase font-bold tracking-wider truncate">
+              <span className="text-[11px] px-1 w-full text-center font-semibold tracking-wide truncate">
                 {item.label}
               </span>
             </Link>

@@ -34,6 +34,7 @@ interface ChartDataPoint {
     date: string;
     timestampValue: number;
     mpg: number | null;
+    efficiency?: number | null;
     cost: number | null;
     fuelPrice: number | null;
 }

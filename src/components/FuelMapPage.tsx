@@ -4,8 +4,9 @@ import { createPortal } from 'react-dom';
 import { localizeStation } from '@fuelog/core';
 import type { FeatureCollection } from 'geojson';
 import type { GeoJSONSource, MapLayerMouseEvent, Map as MapLibreMap, Marker as MapLibreMarker, Popup as MapLibrePopup } from 'maplibre-gl';
+import { Link, useInRouterContext } from 'react-router-dom';
 import { useHomeCurrency } from '../hooks/useHomeCurrency';
-import { MapPin, Navigation, AlertCircle, Loader, Layers, Activity } from 'lucide-react'; // Icons
+import { MapPin, Navigation, AlertCircle, Loader, Layers, Activity, Map as MapIcon, Fuel } from 'lucide-react'; // Icons
 import maplibregl from './map/maplibre';
 import { useMapLibre } from './map/useMapLibre';
 import { STATION_IMAGE, UNASSIGNED_STATION_IMAGE, addStationImages, findStyleFont } from './map/styleHelpers';
@@ -67,7 +68,7 @@ const StationPopup: React.FC<{ group: StationGroup; currencySymbol: string }> = 
               <div key={log.id} className="text-xs border-b border-gray-100 dark:border-gray-800/60 pb-2 last:border-0 last:pb-0">
                   <p className="flex justify-between items-center font-medium mb-0.5">
                       <span className="text-gray-600 dark:text-gray-300">{formatDate(log.timestamp.toDate())}</span>
-                      <span className="text-brand-success font-bold fuel-numeral">€{log.cost.toFixed(2)}</span>
+                      <span className="text-brand-success font-bold fuel-numeral">{currencySymbol}{log.cost.toFixed(2)}</span>
                   </p>
                   <p className="text-[11px] text-gray-500 dark:text-gray-400 flex justify-between">
                       <span className="fuel-numeral">{log.fuelAmountLiters.toFixed(2)}L</span>
@@ -395,6 +396,7 @@ const FuelMap: React.FC<FuelMapProps> = ({ groups, points, viewMode, currencySym
 
 const FuelMapPage: React.FC = () => {
   const { t } = useTranslation();
+  const inRouter = useInRouterContext();
   const { code: homeCurrency, symbol: currencySymbol } = useHomeCurrency();
   const [locations, setLocations] = useState<Log[]>([]);
   const [stations, setStations] = useState<Station[]>([]);
@@ -469,28 +471,59 @@ const FuelMapPage: React.FC = () => {
     <div className="fixed inset-x-0 top-0 bottom-16 sm:bottom-0 z-0 overflow-hidden">
        <FuelMap groups={stationGroups} points={validLocations} viewMode={viewMode} currencySymbol={currencySymbol} />
 
-       {validLocations.length === 0 && (
-           <div className="absolute top-20 left-1/2 transform -translate-x-1/2 z-[1000] bg-white/90 dark:bg-gray-800/90 backdrop-blur px-4 py-2 rounded-full shadow-md border border-gray-200 dark:border-gray-700 flex items-center">
-               <AlertCircle className="w-4 h-4 mr-2 text-yellow-500" />
-               <span className="text-sm text-gray-700 dark:text-gray-300">No fuel logs with location data found.</span>
+       <div className="absolute top-20 inset-x-4 z-[1000] flex flex-col gap-2 pointer-events-none">
+         <div className="flex flex-wrap items-center justify-between gap-2">
+           <div className="pointer-events-auto bg-white/90 dark:bg-gray-800/90 backdrop-blur rounded-lg shadow-md border border-gray-200 dark:border-gray-700/60 flex overflow-hidden">
+             <span
+               aria-current="page"
+               className="px-3 py-1.5 text-sm font-medium flex items-center text-amber-700 dark:text-brand-primary shadow-[inset_0_0_0_1px_var(--color-brand-primary)]"
+             >
+               <MapIcon className="w-4 h-4 mr-1.5" aria-hidden="true" />
+               {t('nav.map')}
+             </span>
+             {inRouter ? (
+               <Link
+                 to="/stations"
+                 className="px-3 py-1.5 text-sm font-medium flex items-center text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+               >
+                 <Fuel className="w-4 h-4 mr-1.5" aria-hidden="true" />
+                 {t('nav.stations')}
+               </Link>
+             ) : (
+               <a
+                 href="/stations"
+                 className="px-3 py-1.5 text-sm font-medium flex items-center text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+               >
+                 <Fuel className="w-4 h-4 mr-1.5" aria-hidden="true" />
+                 {t('nav.stations')}
+               </a>
+             )}
            </div>
-       )}
 
-       <div className="absolute top-20 right-4 z-[1000] bg-white/90 dark:bg-gray-800/90 backdrop-blur rounded-lg shadow-md border border-gray-200 dark:border-gray-700/60 flex overflow-hidden">
-         <button
-           onClick={() => setViewMode('cluster')}
-           className={`px-3 py-1.5 text-sm font-medium flex items-center ${viewMode === 'cluster' ? 'text-brand-primary-hover dark:text-brand-primary shadow-[inset_0_0_0_1px_var(--color-brand-primary)]' : 'text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700'}`}
-         >
-           <Layers className="w-4 h-4 mr-1.5" />
-           {t('map.clusters', 'Clusters')}
-         </button>
-         <button
-           onClick={() => setViewMode('heatmap')}
-           className={`px-3 py-1.5 text-sm font-medium flex items-center ${viewMode === 'heatmap' ? 'text-brand-primary-hover dark:text-brand-primary shadow-[inset_0_0_0_1px_var(--color-brand-primary)]' : 'text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700'}`}
-         >
-           <Activity className="w-4 h-4 mr-1.5" />
-           {t('map.heatmap', 'Heatmap')}
-         </button>
+           <div className="pointer-events-auto bg-white/90 dark:bg-gray-800/90 backdrop-blur rounded-lg shadow-md border border-gray-200 dark:border-gray-700/60 flex overflow-hidden">
+             <button
+               onClick={() => setViewMode('cluster')}
+               className={`px-3 py-1.5 text-sm font-medium flex items-center ${viewMode === 'cluster' ? 'text-brand-primary-hover dark:text-brand-primary shadow-[inset_0_0_0_1px_var(--color-brand-primary)]' : 'text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700'}`}
+             >
+               <Layers className="w-4 h-4 mr-1.5" />
+               {t('map.clusters', 'Clusters')}
+             </button>
+             <button
+               onClick={() => setViewMode('heatmap')}
+               className={`px-3 py-1.5 text-sm font-medium flex items-center ${viewMode === 'heatmap' ? 'text-brand-primary-hover dark:text-brand-primary shadow-[inset_0_0_0_1px_var(--color-brand-primary)]' : 'text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700'}`}
+             >
+               <Activity className="w-4 h-4 mr-1.5" />
+               {t('map.heatmap', 'Heatmap')}
+             </button>
+           </div>
+         </div>
+
+         {validLocations.length === 0 && (
+           <div className="self-center pointer-events-auto bg-white/90 dark:bg-gray-800/90 backdrop-blur px-4 py-2 rounded-full shadow-md border border-gray-200 dark:border-gray-700 flex items-center">
+             <AlertCircle className="w-4 h-4 mr-2 text-yellow-500 shrink-0" />
+             <span className="text-sm text-gray-700 dark:text-gray-300">No fuel logs with location data found.</span>
+           </div>
+         )}
        </div>
     </div>
   );

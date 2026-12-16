@@ -1,5 +1,6 @@
 // src/pages/__tests__/StationsPage.test.tsx
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import StationsPage from '../StationsPage';
 import { Station } from '../../utils/types';
@@ -168,5 +169,25 @@ describe('StationsPage', () => {
     await waitFor(() => {
       expect(screen.getByTestId('station-table')).toHaveAttribute('data-origin', '50,60');
     });
+  });
+
+  it('shows active Stations indicator and links to /places both standalone and inside a router', async () => {
+    vi.mocked(fetchUserStations).mockResolvedValue(mockStations);
+
+    const { unmount } = render(<StationsPage />);
+    await waitFor(() => expect(screen.getByText('Fuel Stations')).toBeInTheDocument());
+
+    expect(screen.getByText('nav.stations').closest('[aria-current="page"]')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'nav.map' })).toHaveAttribute('href', '/places');
+
+    unmount();
+
+    render(
+      <MemoryRouter initialEntries={['/stations']}>
+        <StationsPage />
+      </MemoryRouter>
+    );
+    await waitFor(() => expect(screen.getByText('Fuel Stations')).toBeInTheDocument());
+    expect(screen.getByRole('link', { name: 'nav.map' })).toHaveAttribute('href', '/places');
   });
 });

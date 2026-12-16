@@ -1,7 +1,8 @@
 // src/pages/StationsPage.tsx
 import React, { useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Loader, AlertCircle } from 'lucide-react';
+import { Link, useInRouterContext } from 'react-router-dom';
+import { Loader, AlertCircle, Map as MapIcon, Fuel } from 'lucide-react';
 
 import { fetchFuelLocations, fetchUserStations } from '../firebase/firestoreService';
 import { Station } from '../utils/types';
@@ -11,6 +12,7 @@ import StationDetail from '../components/StationDetail'; // Will create this com
 
 const StationsPage: React.FC = () => {
     const { t } = useTranslation();
+    const inRouter = useInRouterContext();
     const [stations, setStations] = useState<Station[]>([]);
     const [loading, setLoading] = useState<boolean>(true);
     const [error, setError] = useState<string | null>(null);
@@ -80,7 +82,35 @@ const StationsPage: React.FC = () => {
 
     return (
         <div className="p-4 sm:p-6 lg:p-8">
-            <h1 className="text-2xl sm:text-3xl font-medium tracking-tight text-gray-900 dark:text-gray-100 mb-6">{t('stations.title')}</h1>
+            <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
+                <h1 className="text-2xl sm:text-3xl font-medium tracking-tight text-gray-900 dark:text-gray-100">{t('stations.title')}</h1>
+                <div className="bg-white/90 dark:bg-gray-800/90 backdrop-blur rounded-lg shadow-sm border border-gray-200 dark:border-gray-700/60 flex overflow-hidden">
+                    {inRouter ? (
+                        <Link
+                            to="/places"
+                            className="px-3 py-1.5 text-sm font-medium flex items-center text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+                        >
+                            <MapIcon className="w-4 h-4 mr-1.5" aria-hidden="true" />
+                            {t('nav.map')}
+                        </Link>
+                    ) : (
+                        <a
+                            href="/places"
+                            className="px-3 py-1.5 text-sm font-medium flex items-center text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+                        >
+                            <MapIcon className="w-4 h-4 mr-1.5" aria-hidden="true" />
+                            {t('nav.map')}
+                        </a>
+                    )}
+                    <span
+                        aria-current="page"
+                        className="px-3 py-1.5 text-sm font-medium flex items-center text-amber-700 dark:text-brand-primary shadow-[inset_0_0_0_1px_var(--color-brand-primary)]"
+                    >
+                        <Fuel className="w-4 h-4 mr-1.5" aria-hidden="true" />
+                        {t('nav.stations')}
+                    </span>
+                </div>
+            </div>
             
             {stations.length === 0 ? (
                 <div className="nocturne-card p-6 text-center text-gray-600 dark:text-gray-300">

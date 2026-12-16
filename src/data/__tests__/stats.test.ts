@@ -82,4 +82,22 @@ describe('buildTrendChartData', () => {
   it('is empty for no logs', () => {
     expect(buildTrendChartData([])).toEqual([]);
   });
+
+  it('defaults efficiencyUnit to L/100km', () => {
+    const [point] = buildTrendChartData([log(1000, 50, 400, 25)]);
+    expect(point.efficiency).toBeCloseTo(6.25, 4);
+  });
+
+  it('computes efficiency in the requested unit while preserving mpg', () => {
+    // 400 km on 25 L: 6.25 L/100km, 16 km/L
+    const [l100] = buildTrendChartData([log(1000, 50, 400, 25)], 'L/100km');
+    expect(l100.efficiency).toBeCloseTo(6.25, 4);
+    expect(l100.mpg).toBeCloseTo((400 / 1.60934) / (25 / 4.54609), 4);
+
+    const [mpgUs] = buildTrendChartData([log(1000, 50, 400, 25)], 'mpg_us');
+    expect(mpgUs.efficiency).toBeCloseTo((400 / 1.60934) / (25 / 3.785411784), 4);
+
+    const [kmL] = buildTrendChartData([log(1000, 50, 400, 25)], 'km/L');
+    expect(kmL.efficiency).toBeCloseTo(16, 4);
+  });
 });

@@ -1,8 +1,9 @@
 // Home currency, monthly budget and language preferences.
 import { JSX, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Coins, Settings, Wallet } from 'lucide-react';
-import { useAuth } from '../../context/AuthContext';
+import { Coins, Gauge, Route, Settings, Wallet } from 'lucide-react';
+import type { DistanceUnit, EfficiencyUnit } from '@fuelog/core';
+import { useAuth, type UserProfile } from '../../context/AuthContext';
 import { COMMON_CURRENCIES } from '../../utils/currencyApi';
 import LanguageSelector from '../LanguageSelector';
 
@@ -19,18 +20,24 @@ export default function AppPreferencesSection(): JSX.Element {
     setBudgetInput(savedBudget ? String(savedBudget) : '');
   }
 
+  const savePreference = (updates: Partial<UserProfile>) => {
+    void Promise.resolve(updateProfile(updates)).catch((err) => {
+      console.error('Failed to update preference:', err);
+    });
+  };
+
   const handleBudgetBlur = () => {
     const parsed = parseFloat(budgetInput);
     const monthlyBudget = !isNaN(parsed) && parsed > 0 ? parsed : 0;
     if (monthlyBudget !== (profile?.monthlyBudget ?? 0)) {
-      updateProfile({ monthlyBudget });
+      savePreference({ monthlyBudget });
     }
   };
 
   return (
     <div className="nocturne-card rounded-2xl p-6 sm:p-8">
       <div className="flex items-center space-x-3 mb-8">
-        <div className="bg-brand-primary/10 p-2 rounded-lg text-brand-primary">
+        <div className="bg-brand-primary/10 p-2 rounded-lg text-amber-700 dark:text-brand-primary">
           <Settings size={20} />
         </div>
         <h3 className="text-xl font-medium tracking-tight">{t('profile.appPreferences')}</h3>
@@ -38,16 +45,16 @@ export default function AppPreferencesSection(): JSX.Element {
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
         <div className="space-y-4">
-          <div className="flex items-center space-x-2 text-brand-primary">
+          <div className="flex items-center space-x-2 text-amber-700 dark:text-brand-primary">
             <Coins size={18} />
             <h4 className="text-xs font-medium uppercase tracking-wider">{t('profile.homeCurrency')}</h4>
           </div>
-          <p className="text-xs text-gray-500 font-medium leading-relaxed">
+          <p className="text-xs text-gray-700 dark:text-gray-400 font-medium leading-relaxed">
             {t('profile.homeCurrencyDesc')}
           </p>
           <select
             value={profile?.homeCurrency || 'EUR'}
-            onChange={(e) => updateProfile({ homeCurrency: e.target.value })}
+            onChange={(e) => savePreference({ homeCurrency: e.target.value })}
             className="nocturne-input"
           >
             {COMMON_CURRENCIES.map((curr) => (
@@ -59,11 +66,11 @@ export default function AppPreferencesSection(): JSX.Element {
         </div>
 
         <div className="space-y-4">
-          <div className="flex items-center space-x-2 text-brand-primary">
+          <div className="flex items-center space-x-2 text-amber-700 dark:text-brand-primary">
             <Wallet size={18} />
             <h4 className="text-xs font-medium uppercase tracking-wider">{t('profile.monthlyBudget')}</h4>
           </div>
-          <p className="text-xs text-gray-500 font-medium leading-relaxed">
+          <p className="text-xs text-gray-700 dark:text-gray-400 font-medium leading-relaxed">
             {t('profile.monthlyBudgetDesc')}
           </p>
           <input
@@ -80,11 +87,11 @@ export default function AppPreferencesSection(): JSX.Element {
         </div>
 
         <div className="space-y-4">
-          <div className="flex items-center space-x-2 text-brand-primary">
+          <div className="flex items-center space-x-2 text-amber-700 dark:text-brand-primary">
             <Settings size={18} />
             <h4 className="text-xs font-medium uppercase tracking-wider">{t('language.label')}</h4>
           </div>
-          <p className="text-xs text-gray-500 font-medium leading-relaxed">
+          <p className="text-xs text-gray-700 dark:text-gray-400 font-medium leading-relaxed">
             {t('language.en')} / {t('language.ga')}
           </p>
           <div className="px-4 py-3 bg-gray-50 dark:bg-gray-900 rounded-xl">
@@ -93,12 +100,46 @@ export default function AppPreferencesSection(): JSX.Element {
         </div>
       </div>
 
-      <div className="mt-8 opacity-40 grayscale pointer-events-none">
-        <div className="flex items-center space-x-2 text-gray-400">
-          <Settings size={18} />
-          <h4 className="text-xs font-medium uppercase tracking-wider">{t('profile.measurementUnits')}</h4>
+      <div className="mt-8 pt-8 border-t border-gray-200 dark:border-gray-700/60 grid grid-cols-1 md:grid-cols-2 gap-8">
+        <div className="space-y-4">
+          <div className="flex items-center space-x-2 text-amber-700 dark:text-brand-primary">
+            <Gauge size={18} />
+            <h4 className="text-xs font-medium uppercase tracking-wider">{t('profile.efficiencyUnit')}</h4>
+          </div>
+          <p className="text-xs text-gray-700 dark:text-gray-400 font-medium leading-relaxed">
+            {t('profile.efficiencyUnitDesc')}
+          </p>
+          <select
+            aria-label={t('profile.efficiencyUnit')}
+            value={profile?.efficiencyUnit ?? 'L/100km'}
+            onChange={(e) => savePreference({ efficiencyUnit: e.target.value as EfficiencyUnit })}
+            className="nocturne-input"
+          >
+            <option value="L/100km">{t('units.lPer100km')}</option>
+            <option value="mpg_uk">{t('units.mpgUk')}</option>
+            <option value="mpg_us">{t('units.mpgUs')}</option>
+            <option value="km/L">{t('units.kmPerL')}</option>
+          </select>
         </div>
-        <p className="text-xs text-gray-400 font-medium mt-4 italic">{t('profile.measurementUnitsSoon')}</p>
+
+        <div className="space-y-4">
+          <div className="flex items-center space-x-2 text-amber-700 dark:text-brand-primary">
+            <Route size={18} />
+            <h4 className="text-xs font-medium uppercase tracking-wider">{t('profile.distanceUnit')}</h4>
+          </div>
+          <p className="text-xs text-gray-700 dark:text-gray-400 font-medium leading-relaxed">
+            {t('profile.distanceUnitDesc')}
+          </p>
+          <select
+            aria-label={t('profile.distanceUnit')}
+            value={profile?.distanceUnit ?? 'km'}
+            onChange={(e) => savePreference({ distanceUnit: e.target.value as DistanceUnit })}
+            className="nocturne-input"
+          >
+            <option value="km">{t('units.km')}</option>
+            <option value="mi">{t('units.mi')}</option>
+          </select>
+        </div>
       </div>
     </div>
   );

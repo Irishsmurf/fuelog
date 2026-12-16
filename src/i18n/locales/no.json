@@ -151,7 +151,9 @@
       "startDate": "Startdato",
       "endDate": "Sluttdato",
       "brand": "Merke",
-      "allBrands": "Alle merker"
+      "allBrands": "Alle merker",
+      "stationActive": "Stasjonsfilter: {{station}}",
+      "clearStation": "Fjern stasjonsfilter"
     },
     "viewToggle": {
       "viewCards": "Vis kort",
@@ -204,7 +206,11 @@
       "editLog": "Rediger logg",
       "deleteLog": "Slett logg",
       "edit": "Rediger",
-      "delete": "Slett"
+      "delete": "Slett",
+      "efficiency": "Effektivitet ({{unit}})",
+      "costPerDist": "Kostnad/{{unit}}",
+      "distanceUnit": "Distanse ({{unit}})",
+      "odometerUnit": "Kilometerstand ({{unit}})"
     },
     "viewMode": {
       "list": "Liste",
@@ -249,7 +255,15 @@
       "dateTime": "Dato og tid",
       "location": "Sted",
       "invalidDate": "Skriv inn en gyldig dato og tid.",
-      "futureDate": "Dato/tid kan ikke være i fremtiden."
+      "futureDate": "Dato/tid kan ikke være i fremtiden.",
+      "close": "Lukk",
+      "latitude": "Breddegrad",
+      "longitude": "Lengdegrad",
+      "advancedCoords": "Manuelle koordinater (avansert)",
+      "requiredFieldsError": "Kostnad, distanse og drivstoffmengde kan ikke være tomme.",
+      "positiveNumbersError": "Kostnad, distanse og drivstoffmengde må være gyldige positive tall.",
+      "invalidLatitudeError": "Breddegraden må være et tall mellom -90 og 90.",
+      "invalidLongitudeError": "Lengdegraden må være et tall mellom -180 og 180."
     },
     "delete": {
       "confirm": "Slett denne loggoppføringen? Denne handlingen kan ikke angres."
@@ -268,6 +282,14 @@
     "pagination": {
       "loadMore": "Load More",
       "loading": "Loading..."
+    },
+    "offlineError": "Du er offline. Kontroller tilkoblingen og prøv igjen.",
+    "summaryStrip": {
+      "loaded": "Lastet ({{count}}):",
+      "totalSpent": "{{symbol}}{{amount}} brukt",
+      "totalFuel": "{{amount}} L",
+      "avgPrice": "{{symbol}}{{price}}/L",
+      "fullInsights": "Fullstendige totaler og trender i Innsikt"
     }
   },
   "imageUpload": {
@@ -285,7 +307,10 @@
     "unknownStation": "Ukjent stasjon",
     "editEntry": "Rediger oppføring",
     "deleteEntry": "Slett oppføring",
-    "closeReceipt": "Lukk"
+    "closeReceipt": "Lukk",
+    "missedBadge": "Glemt",
+    "costPerDistance": "Kostnad/{{unit}}",
+    "odometer": "Kilometerstand"
   },
   "profile": {
     "appPreferences": "App-innstillinger",
@@ -380,12 +405,14 @@
     "noVehicles": {
       "heading": "Ingen aktive kjøretøy funnet.",
       "subtext": "Du trenger et aktivt kjøretøy for å importere logger.",
-      "cta": "Gå til profil"
+      "cta": "Gå til profil",
+      "addInline": "Legg til ditt første kjøretøy nedenfor for å begynne å importere:"
     },
     "fields": {
       "targetVehicle": "Målkjøretøy",
       "targetVehicleDesc": "Alle logger i filen vil bli knyttet til dette kjøretøyet.",
-      "tsvFile": "TSV-fil"
+      "tsvFile": "TSV-fil",
+      "dataFile": "CSV- eller TSV-fil"
     },
     "description": "Velg en tabulatorseparert (.tsv eller .txt) fil. Sørg for at overskriftene inkluderer: Date, Litres, Total Cost, Garage og Distance since fueled (i Km).",
     "submit": {
@@ -410,7 +437,19 @@
       "invalidCost": "Rad {{row}}: Ugyldig kostnad \"{{value}}\".",
       "invalidDistance": "Rad {{row}}: Ugyldig distanse \"{{value}}\".",
       "insufficientColumns": "Rad {{row}}: Utilstrekkelige kolonner.",
-      "foundErrors": "Fant {{count}} feil under analyse. Første få: {{errors}}"
+      "foundErrors": "Fant {{count}} feil under analyse. Første få: {{errors}}",
+      "missingDistanceOrOdometer": "Mangler obligatorisk kolonne for distanse eller kilometerstand (\"Distance\" / \"Odometer\").",
+      "derivedFromOdometer": "Rad {{row}}: Kunne ikke beregne distanse fra kilometerstanden.",
+      "skippedNotice": "Importerte {{imported}} logger ({{skipped}} rader hoppet over)."
+    },
+    "descriptionCsvTsv": "Velg en CSV-fil (.csv) eller tabulatorseparert fil (.tsv / .txt). Obligatoriske kolonner: Date, Litres, Total Cost og Distance eller Odometer (samt valgfrie Brand/Garage og Currency).",
+    "preview": {
+      "heading": "Forhåndsvisning (testkjøring)",
+      "validCount": "{{count}} gyldige rader klare til import",
+      "skippedCount": "{{count}} rader hoppet over",
+      "moreErrors": "+ {{count}} flere feil",
+      "showingFirst": "Viser de første {{shown}} av {{total}} gyldige rader:",
+      "confirmCta": "Importer {{count}} logger"
     }
   },
   "importOnboarding": {

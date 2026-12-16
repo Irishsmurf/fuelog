@@ -151,7 +151,9 @@
       "startDate": "Alkupäivä",
       "endDate": "Loppupäivä",
       "brand": "Merkki",
-      "allBrands": "Kaikki merkit"
+      "allBrands": "Kaikki merkit",
+      "stationActive": "Asemasuodatin: {{station}}",
+      "clearStation": "Tyhjennä asemasuodatin"
     },
     "viewToggle": {
       "viewCards": "Näytä kortit",
@@ -204,7 +206,11 @@
       "editLog": "Muokkaa lokia",
       "deleteLog": "Poista loki",
       "edit": "Muokkaa",
-      "delete": "Poista"
+      "delete": "Poista",
+      "efficiency": "Tehokkuus ({{unit}})",
+      "costPerDist": "Kulu/{{unit}}",
+      "distanceUnit": "Matka ({{unit}})",
+      "odometerUnit": "Matkamittari ({{unit}})"
     },
     "viewMode": {
       "list": "Lista",
@@ -249,7 +255,15 @@
       "dateTime": "Päivä ja aika",
       "location": "Sijainti",
       "invalidDate": "Anna kelvollinen päivämäärä ja aika.",
-      "futureDate": "Päivä/aika ei voi olla tulevaisuudessa."
+      "futureDate": "Päivä/aika ei voi olla tulevaisuudessa.",
+      "close": "Sulje",
+      "latitude": "Leveysaste",
+      "longitude": "Pituusaste",
+      "advancedCoords": "Manuaaliset koordinaatit (lisäasetukset)",
+      "requiredFieldsError": "Kustannus, matka ja polttoainemäärä eivät voi olla tyhjiä.",
+      "positiveNumbersError": "Kustannuksen, matkan ja polttoainemäärän on oltava kelvollisia positiivisia lukuja.",
+      "invalidLatitudeError": "Leveysasteen on oltava luku väliltä -90 ja 90.",
+      "invalidLongitudeError": "Pituusasteen on oltava luku väliltä -180 ja 180."
     },
     "delete": {
       "confirm": "Poistetaanko tämä merkintä? Toimintoa ei voi peruuttaa."
@@ -268,6 +282,14 @@
     "pagination": {
       "loadMore": "Load More",
       "loading": "Loading..."
+    },
+    "offlineError": "Olet offline-tilassa. Tarkista yhteytesi ja yritä uudelleen.",
+    "summaryStrip": {
+      "loaded": "Ladattu ({{count}}):",
+      "totalSpent": "{{symbol}}{{amount}} käytetty",
+      "totalFuel": "{{amount}} L",
+      "avgPrice": "{{symbol}}{{price}}/L",
+      "fullInsights": "Täydelliset summat ja trendit Tilastoissa"
     }
   },
   "imageUpload": {
@@ -285,7 +307,10 @@
     "unknownStation": "Tuntematon asema",
     "editEntry": "Muokkaa",
     "deleteEntry": "Poista",
-    "closeReceipt": "Sulje"
+    "closeReceipt": "Sulje",
+    "missedBadge": "Puuttuva",
+    "costPerDistance": "Kulu/{{unit}}",
+    "odometer": "Matkamittari"
   },
   "profile": {
     "appPreferences": "Sovelluksen asetukset",
@@ -380,12 +405,14 @@
     "noVehicles": {
       "heading": "Ei aktiivisia ajoneuvoja.",
       "subtext": "Tarvitset aktiivisen ajoneuvon tuodaksesi lokeja.",
-      "cta": "Siirry profiiliin"
+      "cta": "Siirry profiiliin",
+      "addInline": "Lisää ensimmäinen ajoneuvosi alle aloittaaksesi tuonnin:"
     },
     "fields": {
       "targetVehicle": "Kohdeajoneuvo",
       "targetVehicleDesc": "Kaikki tiedoston lokit liitetään tähän ajoneuvoon.",
-      "tsvFile": "TSV-tiedosto"
+      "tsvFile": "TSV-tiedosto",
+      "dataFile": "CSV- tai TSV-tiedosto"
     },
     "description": "Valitse sarkaineroteltu (.tsv tai .txt) tiedosto. Varmista, että otsikot sisältävät: Date, Litres, Total Cost, Garage ja Distance since fueled (Km).",
     "submit": {
@@ -410,7 +437,19 @@
       "invalidCost": "Rivi {{row}}: Virheelliset kustannukset \"{{value}}\".",
       "invalidDistance": "Rivi {{row}}: Virheellinen matka \"{{value}}\".",
       "insufficientColumns": "Rivi {{row}}: Liian vähän sarakkeita.",
-      "foundErrors": "Löytyi {{count}} virhettä jäsennyksen aikana. Ensimmäiset: {{errors}}"
+      "foundErrors": "Löytyi {{count}} virhettä jäsennyksen aikana. Ensimmäiset: {{errors}}",
+      "missingDistanceOrOdometer": "Pakollinen matka- tai matkamittarisarake puuttuu (\"Distance\" / \"Odometer\").",
+      "derivedFromOdometer": "Rivi {{row}}: Matkaa ei voitu laskea matkamittarin lukemasta.",
+      "skippedNotice": "Tuotiin {{imported}} lokia ({{skipped}} riviä ohitettu)."
+    },
+    "descriptionCsvTsv": "Valitse CSV- (.csv) tai sarkaineroteltu (.tsv / .txt) tiedosto. Pakolliset sarakkeet: Date, Litres, Total Cost sekä Distance tai Odometer (lisäksi valinnaiset Brand/Garage ja Currency).",
+    "preview": {
+      "heading": "Testiajon esikatselu",
+      "validCount": "{{count}} kelvollista riviä valmiina tuotavaksi",
+      "skippedCount": "{{count}} ohitettua riviä",
+      "moreErrors": "+ {{count}} muuta virhettä",
+      "showingFirst": "Näytetään ensimmäiset {{shown}} / {{total}} kelvollisesta rivistä:",
+      "confirmCta": "Tuo {{count}} lokia"
     }
   },
   "importOnboarding": {

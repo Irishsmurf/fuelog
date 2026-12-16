@@ -65,8 +65,14 @@ describe('fetchVehicleComparison', () => {
 
 describe('buildTrendChartData', () => {
   const at = (ms: number) => ({ toDate: () => new Date(ms), toMillis: () => ms });
-  const log = (ms: number, cost: number, distanceKm: number, fuelAmountLiters: number) =>
-    ({ id: String(ms), timestamp: at(ms), cost, distanceKm, fuelAmountLiters }) as unknown as Log;
+  const log = (
+    ms: number,
+    cost: number,
+    distanceKm: number,
+    fuelAmountLiters: number,
+    extra: Partial<Log> = {},
+  ) =>
+    ({ id: String(ms), timestamp: at(ms), cost, distanceKm, fuelAmountLiters, ...extra }) as unknown as Log;
 
   it('sorts oldest first and derives price per litre', () => {
     const data = buildTrendChartData([log(2000, 60, 300, 30), log(1000, 50, 400, 25)]);
@@ -99,5 +105,36 @@ describe('buildTrendChartData', () => {
 
     const [kmL] = buildTrendChartData([log(1000, 50, 400, 25)], 'km/L');
     expect(kmL.efficiency).toBeCloseTo(16, 4);
+  });
+
+  it('accumulates partial fills into the closing full fill and sets partial points to null', () => {
+    const partial = log(1000, 30, 200, 15, { vehicleId: 'v1', fillType: 'partial' });
+    const closingFull = log(2000, 40, 300, 25, { vehicleId: 'v1', fillType: 'full' });
+    const data = buildTrendChartData([closingFull, partial], 'L/100km');
+
+    expect(data[0].mpg).toBeNull();
+    expect(data[0].efficiency).toBeNull();
+    // Effective interval: 500 km / 40 L = 8.0 L/100km
+    expect(data[1].efficiency).toBeCloseTo(8.0, 4);
+    expect(data[1].mpg).toBeCloseTo((500 / 1.60934) / (40 / 4.54609), 4);
+  });
+
+  it('sets mpg and efficiency to null on missedPrevious and taints open partial chains until a full fill', () => {
+    const partial = log(1000, 20, 150, 10, { vehicleId: 'v1', fillType: 'partial' });
+    const missedPartial = log(2000, 30, 200, 15, { vehicleId: 'v1', fillType: 'partial', missedPrevious: true });
+    const taintedFull = log(3000, 40, 250, 20, { vehicleId: 'v1', fillType: 'full' });
+    const cleanFull = log(4000, 50, 400, 25, { vehicleId: 'v1', fillType: 'full' });
+    const data = buildTrendChartData([partial, missedPartial, taintedFull, cleanFull], 'km/L');
+
+    expect(data[0].mpg).toBeNull();
+    expect(data[0].efficiency).toBeNull();
+    expect(data[1].mpg).toBeNull();
+    expect(data[1].efficiency).toBeNull();
+    // Tainted closing full fill cannot compute an exact interval
+    expect(data[2].mpg).toBeNull();
+    expect(data[2].efficiency).toBeNull();
+    // Next full fill after clean full baseline computes normally: 400 / 25 = 16 km/L
+    expect(data[3].efficiency).toBeCloseTo(16, 4);
+    expect(data[3].mpg).not.toBeNull();
   });
 });

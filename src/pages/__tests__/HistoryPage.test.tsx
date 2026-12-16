@@ -1,21 +1,42 @@
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter } from 'react-router-dom';
 import HistoryPage from '../HistoryPage';
 import { fetchLogsPage, fetchAllLogs, updateLog } from '../../data/logs';
+import {
+  fetchUserStations,
+  fetchVehicles,
+  fetchStationById,
+  getLastOdometerReading,
+  getNextOdometerReading,
+} from '../../firebase/firestoreService';
 import { exportLogsToPDF } from '../../utils/pdfExport';
 import type { Log } from '../../utils/types';
 
-const mockT = (key: string, opts?: Record<string, unknown>) =>
-  (opts && 'defaultValue' in opts ? (opts.defaultValue as string) : key);
+const mockT = vi.hoisted(() =>
+  vi.fn((key: string, opts?: Record<string, unknown>) =>
+    opts && 'defaultValue' in opts ? (opts.defaultValue as string) : key,
+  ),
+);
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: mockT }) }));
-const auth = vi.hoisted(() => ({ user: { uid: 'u1', email: 'a@b.c' }, profile: { homeCurrency: 'EUR' } }));
+const auth = vi.hoisted(() => ({
+  user: { uid: 'u1', email: 'a@b.c' },
+  profile: { homeCurrency: 'EUR' } as {
+    homeCurrency: string;
+    efficiencyUnit?: 'L/100km' | 'mpg_uk' | 'mpg_us' | 'km/L';
+    distanceUnit?: 'km' | 'mi';
+  },
+}));
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => auth }));
 vi.mock('../../context/ThemeContext', () => ({ useTheme: () => ({ theme: 'light' }) }));
 vi.mock('../../firebase/config', () => ({ db: {} }));
 vi.mock('../../firebase/firestoreService', () => ({
   fetchUserStations: vi.fn().mockResolvedValue([]),
   fetchVehicles: vi.fn().mockResolvedValue([]),
+  fetchStationById: vi.fn().mockResolvedValue(null),
+  getLastOdometerReading: vi.fn().mockResolvedValue(null),
+  getNextOdometerReading: vi.fn().mockResolvedValue(null),
 }));
 vi.mock('../../utils/pdfExport', () => ({ exportLogsToPDF: vi.fn() }));
 vi.mock('../../components/LogCard', () => ({ default: () => <div data-testid="log-card" /> }));
@@ -27,9 +48,17 @@ vi.mock('../../data/logs', async (importOriginal) => {
   return { ...actual, fetchLogsPage: vi.fn(), fetchAllLogs: vi.fn(), updateLog: vi.fn().mockResolvedValue(undefined) };
 });
 
-const ts = (d: string) => ({ toDate: () => new Date(d), toMillis: () => new Date(d).getTime() });
-const log = (id: string, brand = 'Esso') => ({
-  id, userId: 'u1', timestamp: ts('2026-11-01T10:00:00Z'), brand, cost: 50, distanceKm: 400, fuelAmountLiters: 30,
+const ts = (d: string) =>
+  ({ toDate: () => new Date(d), toMillis: () => new Date(d).getTime() }) as unknown as Log['timestamp'];
+const log = (id: string, brand = 'Esso', extra: Partial<Log> = {}) => ({
+  id,
+  userId: 'u1',
+  timestamp: ts('2026-11-01T10:00:00Z'),
+  brand,
+  cost: 50,
+  distanceKm: 400,
+  fuelAmountLiters: 30,
+  ...extra,
 }) as unknown as Log;
 const cursor = { id: 'cursor-1' };
 
@@ -40,14 +69,27 @@ async function enabledExportButton() {
   return button;
 }
 
-function renderPage() {
+function renderPage(initialEntry?: string) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(<QueryClientProvider client={client}><HistoryPage /></QueryClientProvider>);
+  const content = initialEntry ? (
+    <MemoryRouter initialEntries={[initialEntry]}>
+      <HistoryPage />
+    </MemoryRouter>
+  ) : (
+    <HistoryPage />
+  );
+  return render(<QueryClientProvider client={client}>{content}</QueryClientProvider>);
 }
 
 describe('HistoryPage (data layer)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    auth.profile = { homeCurrency: 'EUR' };
+    vi.mocked(fetchUserStations).mockResolvedValue([]);
+    vi.mocked(fetchVehicles).mockResolvedValue([]);
+    vi.mocked(fetchStationById).mockResolvedValue(null);
+    vi.mocked(getLastOdometerReading).mockResolvedValue(null);
+    vi.mocked(getNextOdometerReading).mockResolvedValue(null);
     Object.defineProperty(window, 'innerWidth', { value: 1200, configurable: true });
   });
 
@@ -148,6 +190,396 @@ describe('HistoryPage (data layer)', () => {
         fireEvent.click(screen.getByRole('checkbox', { name: 'quickLog.fields.missedPrevious' }));
       });
       expect(updates).toMatchObject({ fillType: 'partial', missedPrevious: true });
+    });
+  });
+
+  describe('stationId query sync and summary strip', () => {
+    it('syncs ?stationId= from router search params, shows station pill, and clears it on click', async () => {
+      vi.mocked(fetchLogsPage).mockImplementation(async (_uid, filters) =>
+        filters.stationId === 'st-1'
+          ? { logs: [log('a', 'Circle K', { stationId: 'st-1' })], nextCursor: null, brands: ['Circle K'] }
+          : { logs: [log('a', 'Circle K', { stationId: 'st-1' }), log('b', 'Esso')], nextCursor: null, brands: ['Circle K', 'Esso'] },
+      );
+      vi.mocked(fetchUserStations).mockResolvedValue([
+        { id: 'st-1', osmId: '1', name: 'Circle K M50', latitude: 53.3, longitude: -6.2, logCount: 1 },
+      ]);
+
+      renderPage('/history?stationId=st-1');
+
+      await waitFor(() =>
+        expect(fetchLogsPage).toHaveBeenCalledWith(
+          'u1',
+          expect.objectContaining({ stationId: 'st-1' }),
+          null,
+          25,
+        ),
+      );
+      const pill = await screen.findByTestId('active-station-filter');
+      expect(pill).toBeInTheDocument();
+      await waitFor(() =>
+        expect(mockT).toHaveBeenCalledWith('history.filters.stationActive', { station: 'Circle K M50' }),
+      );
+
+      fireEvent.click(screen.getByRole('button', { name: 'history.filters.clearStation' }));
+
+      await waitFor(() =>
+        expect(fetchLogsPage).toHaveBeenLastCalledWith(
+          'u1',
+          expect.objectContaining({ stationId: undefined }),
+          null,
+          25,
+        ),
+      );
+      expect(screen.queryByTestId('active-station-filter')).not.toBeInTheDocument();
+    });
+
+    it('renders the compact summary strip with a /dashboard link inside and outside Router', async () => {
+      vi.mocked(fetchLogsPage).mockResolvedValue({
+        logs: [log('a', 'Esso', { cost: 60, fuelAmountLiters: 30 })],
+        nextCursor: null,
+        brands: ['Esso'],
+      });
+
+      const { unmount } = renderPage();
+      const strip = await screen.findByTestId('history-summary-strip');
+      expect(strip).toBeInTheDocument();
+      const anchor = screen.getByRole('link', { name: 'history.summaryStrip.fullInsights' });
+      expect(anchor).toHaveAttribute('href', '/dashboard');
+      expect(mockT).toHaveBeenCalledWith('history.summaryStrip.totalSpent', { symbol: '€', amount: '60.00' });
+      expect(mockT).toHaveBeenCalledWith('history.summaryStrip.totalFuel', { amount: '30.00' });
+      unmount();
+
+      renderPage('/history');
+      await screen.findByTestId('history-summary-strip');
+      expect(screen.getByRole('link', { name: 'history.summaryStrip.fullInsights' })).toHaveAttribute(
+        'href',
+        '/dashboard',
+      );
+    });
+  });
+
+  describe('interval efficiency, units, thumbnails, and PDF options', () => {
+    it('shows "-" + badge on partial/missed fills and interval efficiency on closing full fill', async () => {
+      auth.profile = { homeCurrency: 'EUR', efficiencyUnit: 'L/100km', distanceUnit: 'km' };
+      const logs = [
+        log('missed', 'Shell', {
+          timestamp: ts('2026-11-03T10:00:00Z'),
+          vehicleId: 'v1',
+          distanceKm: 100,
+          fuelAmountLiters: 10,
+          missedPrevious: true,
+        }),
+        log('full2', 'Esso', {
+          timestamp: ts('2026-11-02T10:00:00Z'),
+          vehicleId: 'v1',
+          distanceKm: 300,
+          fuelAmountLiters: 25,
+          fillType: 'full',
+        }),
+        log('partial1', 'Esso', {
+          timestamp: ts('2026-11-01T10:00:00Z'),
+          vehicleId: 'v1',
+          distanceKm: 200,
+          fuelAmountLiters: 15,
+          fillType: 'partial',
+        }),
+      ];
+      vi.mocked(fetchLogsPage).mockResolvedValue({ logs, nextCursor: null, brands: ['Esso', 'Shell'] });
+
+      renderPage();
+
+      // Closing full fill: (15 + 25) L / (200 + 300) km * 100 = 8.00 L/100km
+      expect(await screen.findByText('8.00')).toBeInTheDocument();
+      expect(screen.getByText('quickLog.fields.fillType_partial')).toBeInTheDocument();
+      expect(screen.getByText('logCard.missedBadge')).toBeInTheDocument();
+    });
+
+    it('uses receiptThumbUrl for table thumbnail and passes user units to exportLogsToPDF', async () => {
+      auth.profile = { homeCurrency: 'USD', efficiencyUnit: 'mpg_us', distanceUnit: 'mi' };
+      vi.mocked(fetchLogsPage).mockResolvedValue({
+        logs: [
+          log('a', 'Esso', {
+            receiptUrl: 'https://example.com/full.jpg',
+            receiptThumbUrl: 'https://example.com/thumb.jpg',
+          }),
+        ],
+        nextCursor: null,
+        brands: ['Esso'],
+      });
+
+      renderPage();
+
+      const thumb = await screen.findByAltText('history.table.receipt');
+      expect(thumb).toHaveAttribute('src', 'https://example.com/thumb.jpg');
+
+      fireEvent.click(await enabledExportButton());
+      await waitFor(() => expect(exportLogsToPDF).toHaveBeenCalled());
+      expect(vi.mocked(exportLogsToPDF).mock.calls[0][6]).toEqual({
+        efficiencyUnit: 'mpg_us',
+        distanceUnit: 'mi',
+      });
+    });
+  });
+
+  describe('EditLogSheet drawer, collapsed coords, and odometer validation', () => {
+    it('closes on Escape and keeps lat/lng inside collapsed details', async () => {
+      vi.mocked(fetchLogsPage).mockResolvedValue({ logs: [log('a')], nextCursor: null, brands: ['Esso'] });
+      renderPage();
+
+      fireEvent.click(await screen.findByTitle('history.table.editLog'));
+      const dialog = screen.getByRole('dialog');
+      expect(dialog).toBeInTheDocument();
+
+      const details = screen.getByText('history.edit.advancedCoords').closest('details');
+      expect(details).not.toBeNull();
+      expect(details).not.toHaveAttribute('open');
+
+      fireEvent.keyDown(window, { key: 'Escape' });
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    it('derives distance from earlier odometer and blocks out-of-range odometer readings', async () => {
+      vi.mocked(fetchVehicles).mockResolvedValue([
+        { id: 'v1', userId: 'u1', name: 'Polo', make: 'VW', model: 'Polo', year: '2020', fuelType: 'Petrol', isDefault: true },
+      ]);
+      const earlier = log('l1', 'Esso', {
+        timestamp: ts('2026-11-01T10:00:00Z'),
+        vehicleId: 'v1',
+        odometerKm: 10000,
+      });
+      const target = log('l2', 'Shell', {
+        timestamp: ts('2026-11-05T10:00:00Z'),
+        vehicleId: 'v1',
+        odometerKm: 10500,
+        distanceKm: 500,
+      });
+      vi.mocked(fetchLogsPage).mockResolvedValue({ logs: [target, earlier], nextCursor: null, brands: ['Esso', 'Shell'] });
+      vi.mocked(getLastOdometerReading).mockResolvedValue(10000);
+      vi.mocked(getNextOdometerReading).mockResolvedValue(11000);
+
+      renderPage();
+
+      const editButtons = await screen.findAllByTitle('history.table.editLog');
+      fireEvent.click(editButtons[0]);
+
+      await waitFor(() => expect(getNextOdometerReading).toHaveBeenCalled());
+
+      const odoInput = screen.getByLabelText('history.edit.odometer') as HTMLInputElement;
+      const distInput = screen.getByLabelText('history.edit.distance') as HTMLInputElement;
+
+      // Updating odometer derives distance from 10000
+      fireEvent.change(odoInput, { target: { value: '10650' } });
+      expect(distInput.value).toBe('650.0');
+
+      // Lower-bound violation blocks submit
+      fireEvent.change(odoInput, { target: { value: '9900' } });
+      fireEvent.click(screen.getByRole('button', { name: 'history.edit.save' }));
+      expect(await screen.findByRole('alert')).toHaveTextContent('quickLog.fields.odometerErrorLower');
+      expect(updateLog).not.toHaveBeenCalled();
+
+      // Upper-bound violation blocks submit
+      fireEvent.change(odoInput, { target: { value: '11200' } });
+      fireEvent.click(screen.getByRole('button', { name: 'history.edit.save' }));
+      expect(await screen.findByRole('alert')).toHaveTextContent('quickLog.fields.odometerErrorHigher');
+      expect(updateLog).not.toHaveBeenCalled();
+    });
+
+    it('renders EditLogSheet above BottomNav and allows editing a baseline log with distanceKm 0', async () => {
+      const baseline = log('base', 'Circle K', {
+        timestamp: ts('2026-11-01T10:00:00Z'),
+        vehicleId: 'v1',
+        distanceKm: 0,
+        odometerKm: 10000,
+      });
+      vi.mocked(fetchLogsPage).mockResolvedValue({ logs: [baseline], nextCursor: null, brands: ['Circle K'] });
+
+      renderPage();
+
+      fireEvent.click(await screen.findByTitle('history.table.editLog'));
+      const dialog = screen.getByRole('dialog');
+      expect(dialog).toHaveClass('z-[1200]');
+
+      const distInput = screen.getByLabelText('history.edit.distance') as HTMLInputElement;
+      expect(distInput.value).toBe('0');
+      expect(distInput).toHaveAttribute('min', '0');
+
+      fireEvent.change(screen.getByLabelText('history.edit.brand'), { target: { value: 'Maxol' } });
+      fireEvent.click(screen.getByRole('button', { name: 'history.edit.save' }));
+
+      await waitFor(() => expect(updateLog).toHaveBeenCalledTimes(1));
+      expect(vi.mocked(updateLog).mock.calls[0][1]).toMatchObject({
+        brand: 'Maxol',
+        distanceKm: 0,
+        odometerKm: 10000,
+      });
+    });
+
+    it('allows setting distanceKm to 0 on the first odometer baseline log (prev === null) but rejects 0 when a prior odometer reading exists', async () => {
+      vi.mocked(fetchVehicles).mockResolvedValue([
+        { id: 'v1', userId: 'u1', name: 'Polo', make: 'VW', model: 'Polo', year: '2020', fuelType: 'Petrol', isDefault: true },
+      ]);
+
+      // 1) First odometer baseline log (prev === null): saving distanceKm = 0 succeeds
+      const firstBaseline = log('first', 'Circle K', {
+        timestamp: ts('2026-11-01T10:00:00Z'),
+        vehicleId: 'v1',
+        distanceKm: 400,
+        odometerKm: 10000,
+      });
+      vi.mocked(fetchLogsPage).mockResolvedValueOnce({
+        logs: [firstBaseline],
+        nextCursor: null,
+        brands: ['Circle K'],
+      });
+      vi.mocked(getLastOdometerReading).mockResolvedValue(null);
+
+      const { unmount } = renderPage();
+
+      fireEvent.click(await screen.findByTitle('history.table.editLog'));
+      await screen.findByText('quickLog.fields.odometerHintBaseline');
+
+      const distInput1 = screen.getByLabelText('history.edit.distance') as HTMLInputElement;
+      expect(distInput1).toHaveAttribute('min', '0');
+      fireEvent.change(distInput1, { target: { value: '0' } });
+      fireEvent.click(screen.getByRole('button', { name: 'history.edit.save' }));
+
+      await waitFor(() => expect(updateLog).toHaveBeenCalledTimes(1));
+      expect(vi.mocked(updateLog).mock.calls[0][1]).toMatchObject({
+        distanceKm: 0,
+        odometerKm: 10000,
+      });
+      unmount();
+
+      // 2) Subsequent log with prior odometer reading (getLastOdometerReading -> 10000): saving distanceKm = 0 is rejected
+      vi.clearAllMocks();
+      vi.mocked(fetchVehicles).mockResolvedValue([
+        { id: 'v1', userId: 'u1', name: 'Polo', make: 'VW', model: 'Polo', year: '2020', fuelType: 'Petrol', isDefault: true },
+      ]);
+      const laterLog = log('later', 'Shell', {
+        timestamp: ts('2026-11-05T10:00:00Z'),
+        vehicleId: 'v1',
+        distanceKm: 500,
+        odometerKm: 10500,
+      });
+      vi.mocked(fetchLogsPage).mockResolvedValueOnce({
+        logs: [laterLog],
+        nextCursor: null,
+        brands: ['Shell'],
+      });
+      vi.mocked(getLastOdometerReading).mockResolvedValue(10000);
+
+      renderPage();
+
+      fireEvent.click(await screen.findByTitle('history.table.editLog'));
+      await screen.findByText('quickLog.fields.odometerHintCalculating');
+
+      const distInput2 = screen.getByLabelText('history.edit.distance') as HTMLInputElement;
+      expect(distInput2).toHaveAttribute('min', '0.1');
+      fireEvent.change(distInput2, { target: { value: '0' } });
+      fireEvent.click(screen.getByRole('button', { name: 'history.edit.save' }));
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('history.edit.positiveNumbersError');
+      expect(updateLog).not.toHaveBeenCalled();
+    });
+
+    it('passes editingLog.id to getLastOdometerReading and enforces remote prev when loggedAt moves forward', async () => {
+      vi.mocked(fetchVehicles).mockResolvedValue([
+        { id: 'v1', userId: 'u1', name: 'Polo', make: 'VW', model: 'Polo', year: '2020', fuelType: 'Petrol', isDefault: true },
+      ]);
+      const target = log('l2', 'Shell', {
+        timestamp: ts('2026-11-05T10:00:00Z'),
+        vehicleId: 'v1',
+        odometerKm: 10000,
+        distanceKm: 500,
+      });
+      vi.mocked(fetchLogsPage).mockResolvedValue({ logs: [target], nextCursor: null, brands: ['Shell'] });
+      vi.mocked(getLastOdometerReading).mockResolvedValue(10000);
+
+      renderPage();
+
+      fireEvent.click(await screen.findByTitle('history.table.editLog'));
+      await waitFor(() =>
+        expect(getLastOdometerReading).toHaveBeenCalledWith('v1', expect.any(Date), 'l2'),
+      );
+
+      fireEvent.change(screen.getByLabelText('history.edit.dateTime'), {
+        target: { value: '2026-11-10T12:00' },
+      });
+
+      await waitFor(() =>
+        expect(getLastOdometerReading).toHaveBeenLastCalledWith(
+          'v1',
+          new Date('2026-11-10T12:00'),
+          'l2',
+        ),
+      );
+
+      const odoInput = screen.getByLabelText('history.edit.odometer') as HTMLInputElement;
+      const distInput = screen.getByLabelText('history.edit.distance') as HTMLInputElement;
+
+      fireEvent.change(odoInput, { target: { value: '10600' } });
+      expect(distInput.value).toBe('600.0');
+
+      fireEvent.change(odoInput, { target: { value: '9900' } });
+      fireEvent.click(screen.getByRole('button', { name: 'history.edit.save' }));
+      expect(await screen.findByRole('alert')).toHaveTextContent('quickLog.fields.odometerErrorLower');
+      expect(updateLog).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('foreign originalCost guard and odometer unit conversion', () => {
+    it('omits originalCost when missing on a foreign-currency log and guards missing exchangeRate title', async () => {
+      auth.profile = { homeCurrency: 'EUR' };
+      vi.mocked(fetchLogsPage).mockResolvedValue({
+        logs: [
+          log('foreign-no-orig', 'Esso', { currency: 'USD' }),
+          log('foreign-no-rate', 'Shell', { currency: 'USD', originalCost: 54.5 }),
+        ],
+        nextCursor: null,
+        brands: ['Esso', 'Shell'],
+      });
+
+      renderPage();
+
+      expect(await screen.findByText('54.50 USD')).toBeInTheDocument();
+      expect(screen.queryByText(/undefined/i)).not.toBeInTheDocument();
+      expect(screen.getByText('54.50 USD')).not.toHaveAttribute('title');
+    });
+
+    it('converts odometerKm to miles in the desktop table and TSV export when distanceUnit is mi', async () => {
+      auth.profile = { homeCurrency: 'EUR', efficiencyUnit: 'mpg_uk', distanceUnit: 'mi' };
+      const writeText = vi.fn().mockResolvedValue(undefined);
+      Object.defineProperty(navigator, 'clipboard', {
+        value: { writeText },
+        configurable: true,
+      });
+
+      vi.mocked(fetchLogsPage).mockResolvedValue({
+        logs: [
+          log('mi-1', 'Circle K', {
+            odometerKm: 16093.4,
+            distanceKm: 160.934,
+          }),
+        ],
+        nextCursor: null,
+        brands: ['Circle K'],
+      });
+
+      renderPage();
+
+      expect(await screen.findByRole('columnheader', { name: 'history.table.odometerUnit' })).toBeInTheDocument();
+      expect(mockT).toHaveBeenCalledWith('history.table.odometerUnit', { unit: 'mi' });
+      expect(screen.getByText('10000')).toBeInTheDocument();
+      expect(screen.getByText('100.0')).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: 'history.copyStatus.idle' }));
+      await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
+      const tsv = writeText.mock.calls[0][0] as string;
+      const [headerLine, rowLine] = tsv.split('\n');
+      expect(headerLine).toContain('Odometer (mi)');
+      expect(headerLine).toContain('Distance (mi)');
+      expect(rowLine.split('\t')[4]).toBe('10000');
+      expect(rowLine.split('\t')[5]).toBe('100.0');
     });
   });
 });

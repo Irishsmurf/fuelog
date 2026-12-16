@@ -151,7 +151,9 @@
       "startDate": "Dáta Tosaigh",
       "endDate": "Dáta Deiridh",
       "brand": "Brandáil",
-      "allBrands": "Gach Brandáil"
+      "allBrands": "Gach Brandáil",
+      "stationActive": "Scagaire stáisiúin: {{station}}",
+      "clearStation": "Glan an scagaire stáisiúin"
     },
     "viewToggle": {
       "viewCards": "Féach ar Chártaí",
@@ -204,7 +206,11 @@
       "editLog": "Cuir Iontráil in Eagar",
       "deleteLog": "Scrios Iontráil",
       "edit": "Eagar",
-      "delete": "Scrios"
+      "delete": "Scrios",
+      "efficiency": "Éifeachtacht ({{unit}})",
+      "costPerDist": "Costas/{{unit}}",
+      "distanceUnit": "Fad ({{unit}})",
+      "odometerUnit": "Odaiméadar ({{unit}})"
     },
     "viewMode": {
       "list": "Liosta",
@@ -249,7 +255,15 @@
       "dateTime": "Dáta & am",
       "location": "Suíomh",
       "invalidDate": "Cuir isteach dáta agus am bailí.",
-      "futureDate": "Ní féidir leis an dáta/am a bheith sa todhchaí."
+      "futureDate": "Ní féidir leis an dáta/am a bheith sa todhchaí.",
+      "close": "Dún",
+      "latitude": "Domhanleithead",
+      "longitude": "Domhanfhad",
+      "advancedCoords": "Comhordanáidí láimhe (ardleibhéal)",
+      "requiredFieldsError": "Ní féidir le Costas, Fad, ná Méid Breosla a bheith folamh.",
+      "positiveNumbersError": "Ní mór do Chostas, Fad, agus Méid Breosla a bheith ina n-uimhreacha dearfacha bailí.",
+      "invalidLatitudeError": "Ní mór don domhanleithead a bheith ina uimhir idir -90 agus 90.",
+      "invalidLongitudeError": "Ní mór don domhanfhad a bheith ina uimhir idir -180 agus 180."
     },
     "delete": {
       "confirm": "An iontráil logála seo a scriosadh? Ní féidir an gníomh seo a chealú."
@@ -268,6 +282,14 @@
     "pagination": {
       "loadMore": "Load More",
       "loading": "Loading..."
+    },
+    "offlineError": "Tá tú as líne. Seiceáil do nasc agus bain triail eile as.",
+    "summaryStrip": {
+      "loaded": "Lódáilte ({{count}}):",
+      "totalSpent": "{{symbol}}{{amount}} caite",
+      "totalFuel": "{{amount}} L",
+      "avgPrice": "{{symbol}}{{price}}/L",
+      "fullInsights": "Sonraí iomlána & treochtaí i Léargais"
     }
   },
   "imageUpload": {
@@ -285,7 +307,10 @@
     "unknownStation": "Stáisiún Anaithnid",
     "editEntry": "Cuir Iontráil in Eagar",
     "deleteEntry": "Scrios Iontráil",
-    "closeReceipt": "Dún"
+    "closeReceipt": "Dún",
+    "missedBadge": "Ar lár",
+    "costPerDistance": "Costas/{{unit}}",
+    "odometer": "Odaiméadar"
   },
   "profile": {
     "appPreferences": "Roghanna an Aip",
@@ -380,12 +405,14 @@
     "noVehicles": {
       "heading": "Ní bhfuarthas aon fheithicil ghníomhach.",
       "subtext": "Teastaíonn feithicil ghníomhach uait chun logaí a iompórtáil.",
-      "cta": "Téigh go dtí an Próifíl"
+      "cta": "Téigh go dtí an Próifíl",
+      "addInline": "Cuir do chéad fheithicil leis thíos chun tosú ag iompórtáil:"
     },
     "fields": {
       "targetVehicle": "Feithicil Sprice",
       "targetVehicleDesc": "Sannfar gach loga sa chomhad don fheithicil seo.",
-      "tsvFile": "Comhad TSV"
+      "tsvFile": "Comhad TSV",
+      "dataFile": "Comhad CSV nó TSV"
     },
     "description": "Roghnaigh comhad Luach Scartha le Tab (.tsv nó .txt). Cinntigh go n-áirítear na ceanntáisc: Date, Litres, Total Cost, Garage, agus Distance since fueled (i Km).",
     "submit": {
@@ -410,7 +437,19 @@
       "invalidCost": "Ró {{row}}: Costas Neamhbhailí \"{{value}}\".",
       "invalidDistance": "Ró {{row}}: Fad Neamhbhailí \"{{value}}\".",
       "insufficientColumns": "Ró {{row}}: Colúin neamhleor.",
-      "foundErrors": "Aimsíodh {{count}} earráid le linn an parsála. An chéad chúpla: {{errors}}"
+      "foundErrors": "Aimsíodh {{count}} earráid le linn an parsála. An chéad chúpla: {{errors}}",
+      "missingDistanceOrOdometer": "Colún riachtanach faid nó odaiméadair in easnamh (\"Distance\" / \"Odometer\").",
+      "derivedFromOdometer": "Ró {{row}}: Níorbh fhéidir an fad a ríomh ón odaiméadar.",
+      "skippedNotice": "Iompórtáladh {{imported}} loga ({{skipped}} ró scipeáilte)."
+    },
+    "descriptionCsvTsv": "Roghnaigh comhad CSV (.csv) nó Luachanna Scartha le Tab (.tsv / .txt). Colúin riachtanacha: Date, Litres, Total Cost, agus Distance nó Odometer (chomh maith le Brand/Garage agus Currency roghnach).",
+    "preview": {
+      "heading": "Réamhamharc Tástála",
+      "validCount": "{{count}} ró bailí réidh le hiompórtáil",
+      "skippedCount": "{{count}} ró scipeáilte",
+      "moreErrors": "+ {{count}} earráid eile",
+      "showingFirst": "Ag taispeáint na chéad {{shown}} as {{total}} ró bailí:",
+      "confirmCta": "Iompórtáil {{count}} loga"
     }
   },
   "importOnboarding": {

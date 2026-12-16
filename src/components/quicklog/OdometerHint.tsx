@@ -30,9 +30,19 @@ export default function OdometerHint({
   nextReading?: number | null;
 }): JSX.Element {
   const { t } = useTranslation();
-  const parsed = parseFloat(odometerKm);
-  const tooLow = lastReading !== null && !Number.isNaN(parsed) && parsed <= lastReading;
-  const tooHigh = nextReading != null && !Number.isNaN(parsed) && parsed >= nextReading;
+  const parsed = odometerKm.trim() ? Number(odometerKm.trim()) : NaN;
+  const invalid = !Number.isFinite(parsed) || parsed < 0;
+  const tooLow = !invalid && lastReading !== null && parsed <= lastReading;
+  const tooHigh = !invalid && nextReading != null && parsed >= nextReading;
+
+  if (invalid) {
+    return (
+      <p className="text-[11px] font-medium flex items-center gap-1.5 text-red-600 dark:text-red-400">
+        <ErrorIcon />
+        {t('quickLog.messages.validNumbers')}
+      </p>
+    );
+  }
 
   if (tooLow) {
     return (

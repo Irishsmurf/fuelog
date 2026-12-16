@@ -23,7 +23,7 @@ export default function SaveControls({ isSaving, disabled, savingStep, stationWa
   const { t } = useTranslation();
   const inRouter = useInRouterContext();
   const messageStyle = MESSAGE_STYLES[message.type] ?? MESSAGE_STYLES.info;
-  const showHistoryLink = message.type === 'success' || message.type === 'warning';
+  const showHistoryLink = Boolean(message.showHistoryLink);
 
   return (
     <>

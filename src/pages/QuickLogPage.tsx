@@ -52,8 +52,12 @@ function QuickLogPage(): JSX.Element {
   useOdometerDistance(fields, lastOdometerReading);
   // Report each failed lookup once (state adjusted during render, not in an effect).
   const [reportedOdometerError, setReportedOdometerError] = useState(0);
-  if (odometerQuery.isError && odometerQuery.errorUpdatedAt !== reportedOdometerError) {
-    setReportedOdometerError(odometerQuery.errorUpdatedAt);
+  const [reportedNextOdometerError, setReportedNextOdometerError] = useState(0);
+  const hasNewLastOdoError = odometerQuery.isError && odometerQuery.errorUpdatedAt !== reportedOdometerError;
+  const hasNewNextOdoError = nextOdometerQuery.isError && nextOdometerQuery.errorUpdatedAt !== reportedNextOdometerError;
+  if (hasNewLastOdoError || hasNewNextOdoError) {
+    if (hasNewLastOdoError) setReportedOdometerError(odometerQuery.errorUpdatedAt);
+    if (hasNewNextOdoError) setReportedNextOdometerError(nextOdometerQuery.errorUpdatedAt);
     setMessage({
       type: 'error',
       text: !navigator.onLine
@@ -105,18 +109,16 @@ function QuickLogPage(): JSX.Element {
                 isSaving={isSaving}
               />
 
-              <div>
-                <ReceiptAISection
-                  receiptFile={receipt.receiptFile}
-                  setReceiptFile={receipt.setReceiptFile}
-                  isExtracting={receipt.isExtracting}
-                  extractedData={receipt.extractedData}
-                  setExtractedData={receipt.setExtractedData}
-                  handleExtractData={receipt.handleExtractData}
-                  handleConfirmExtraction={receipt.handleConfirmExtraction}
-                  handleCancelExtraction={receipt.handleCancelExtraction}
-                />
-              </div>
+              <ReceiptAISection
+                receiptFile={receipt.receiptFile}
+                setReceiptFile={receipt.setReceiptFile}
+                isExtracting={receipt.isExtracting}
+                extractedData={receipt.extractedData}
+                setExtractedData={receipt.setExtractedData}
+                handleExtractData={receipt.handleExtractData}
+                handleConfirmExtraction={receipt.handleConfirmExtraction}
+                handleCancelExtraction={receipt.handleCancelExtraction}
+              />
 
               <LocationSection pin={pin} isSaving={isSaving} />
 

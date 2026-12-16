@@ -5,6 +5,7 @@ export type MessageType = 'success' | 'error' | 'info' | 'warning' | '';
 export interface MessageState {
   type: MessageType;
   text: string;
+  showHistoryLink?: boolean;
 }
 
 export type SetMessage = (message: MessageState) => void;

@@ -1,6 +1,6 @@
 // React Query hooks for fuel logs. Log mutations invalidate everything under
 // ['logs', uid] (History lists, brands, odometer, dashboard and stats).
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getLastOdometerReading } from '../firebase/firestoreService';
 import * as firestoreService from '../firebase/firestoreService';
 import { logKeys } from './keys';
@@ -18,8 +18,9 @@ export function useRecentBrands(userId: string | undefined) {
 
 /**
  * The closest odometer reading before `before` for a vehicle. Keeps showing
- * the previous answer while a new vehicle/date is fetched, so the hint and
- * the derived distance don't flicker.
+ * the previous answer while a new date is fetched for the same vehicle, so
+ * the hint and the derived distance don't flicker, while clearing across
+ * vehicle switches.
  */
 export function useLastOdometerReading(userId: string | undefined, vehicleId: string, before: Date) {
   const beforeMs = before.getTime();
@@ -27,7 +28,8 @@ export function useLastOdometerReading(userId: string | undefined, vehicleId: st
     queryKey: logKeys.lastOdometer(userId, vehicleId, beforeMs),
     queryFn: () => getLastOdometerReading(vehicleId, new Date(beforeMs)),
     enabled: !!userId && !!vehicleId,
-    placeholderData: keepPreviousData,
+    placeholderData: (previousData, previousQuery) =>
+      previousQuery?.queryKey?.[3] === vehicleId ? previousData : undefined,
     retry: false,
   });
 }
@@ -45,7 +47,8 @@ export function useNextOdometerReading(userId: string | undefined, vehicleId: st
         ? firestoreService.getNextOdometerReading(vehicleId, new Date(afterMs))
         : Promise.resolve(null),
     enabled: !!userId && !!vehicleId,
-    placeholderData: keepPreviousData,
+    placeholderData: (previousData, previousQuery) =>
+      previousQuery?.queryKey?.[3] === vehicleId ? previousData : undefined,
     retry: false,
   });
 }

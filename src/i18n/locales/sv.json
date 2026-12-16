@@ -56,7 +56,10 @@
     "noVehicles": {
       "heading": "Inga fordon hittades",
       "subtext": "Du behöver minst ett fordon för att börja logga bränsle.",
-      "cta": "Lägg till ditt första fordon"
+      "cta": "Lägg till ditt första fordon",
+      "title": "Registrera ditt första fordon",
+      "importLink": "Eller importera tidigare loggar från CSV/TSV",
+      "profileLink": "Hantera vagnparken i Profil"
     },
     "sections": {
       "vehicleStation": "Fordon & Station",
@@ -80,11 +83,16 @@
       "odometerHintBaseline": "First odometer entry for this vehicle. Enter distance manually to establish a baseline.",
       "odometerHintCalculating": "Calculated from last log (Odo: {{last}} Km).",
       "odometerErrorLower": "Odometer must be greater than previous ({{last}} Km).",
+      "odometerErrorHigher": "Mätarställningen måste vara lägre än senare logg ({{next}} Km).",
       "dateTime": "Datum och tid för tankning",
       "fillType": "Tankning",
       "fillType_full": "Full tank",
       "fillType_partial": "Delvis",
       "missedPrevious": "Jag missade att logga en tankning före den här"
+    },
+    "sanityPreview": {
+      "unitPrice": "{{symbol}}{{price}}/L",
+      "efficiency": "Ca {{value}} {{unit}}"
     },
     "submit": {
       "save": "Spara bränslelogg",
@@ -122,8 +130,11 @@
       "coords": "{{lat}}, {{lng}}",
       "manualBadge": "Fäst",
       "gpsBadge": "GPS",
-      "none": "Ingen plats ännu – ange den på kartan."
-    }
+      "none": "Ingen plats ännu – ange den på kartan.",
+      "autoOnSave": "GPS hämtas automatiskt vid sparning",
+      "detectNow": "Hämta nu"
+    },
+    "viewInHistory": "Visa i Historik"
   },
   "history": {
     "title": "Bränslehistorik",

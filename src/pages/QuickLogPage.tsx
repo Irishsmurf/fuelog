@@ -1,11 +1,11 @@
 // src/pages/QuickLogPage.tsx
+import { currencySymbolOf } from '@fuelog/core';
 import { JSX, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../context/AuthContext';
 import { useVehicles } from '../data/vehicleHooks';
-import { useLastOdometerReading, useRecentBrands } from '../data/logHooks';
+import { useLastOdometerReading, useNextOdometerReading, useRecentBrands } from '../data/logHooks';
 import { pickDefaultVehicle } from '../data/vehicles';
-import { COMMON_CURRENCIES } from '../utils/currencyApi';
 import { useOdometerDistance, useQuickLogFields } from '../hooks/useQuickLogFields';
 import { useExchangeRate } from '../hooks/useExchangeRate';
 import { useLocationPin } from '../hooks/useLocationPin';
@@ -28,7 +28,7 @@ function QuickLogPage(): JSX.Element {
   const { t } = useTranslation();
   const uid = user?.uid;
   const homeCurrency = profile?.homeCurrency || 'EUR';
-  const currencySymbol = COMMON_CURRENCIES.find(c => c.code === homeCurrency)?.symbol || homeCurrency;
+  const currencySymbol = currencySymbolOf(homeCurrency);
 
   const [message, setMessage] = useState<MessageState>({ type: '', text: '' });
   const [stationWarning, setStationWarning] = useState<string>('');
@@ -44,9 +44,11 @@ function QuickLogPage(): JSX.Element {
   const brandsQuery = useRecentBrands(uid);
   const fields = useQuickLogFields();
 
-  // --- Odometer: closest earlier reading, used to derive the distance ---
+  // --- Odometer: closest earlier and later readings to derive distance & bracket readings ---
   const odometerQuery = useLastOdometerReading(uid, vehicleId, fields.loggedAtDate);
   const lastOdometerReading = vehicleId ? odometerQuery.data ?? null : null;
+  const nextOdometerQuery = useNextOdometerReading(uid, vehicleId, fields.loggedAtDate);
+  const nextOdometerReading = vehicleId ? nextOdometerQuery.data ?? null : null;
   useOdometerDistance(fields, lastOdometerReading);
   // Report each failed lookup once (state adjusted during render, not in an effect).
   const [reportedOdometerError, setReportedOdometerError] = useState(0);
@@ -64,9 +66,20 @@ function QuickLogPage(): JSX.Element {
   const pin = useLocationPin({ setBrand: fields.setBrand, setStationWarning, t });
   const receipt = useReceiptExtraction({ fields, pin, setMessage, t });
   const { handleSubmit, isSaving, savingStep } = useQuickLogSubmit({
-    user, hasVehicles: vehicles.length > 0, vehicleId, fields, rate, pin, receipt, setMessage, setStationWarning, t,
+    user,
+    hasVehicles: vehicles.length > 0,
+    vehicleId,
+    homeCurrency,
+    lastOdometerReading,
+    nextOdometerReading,
+    fields,
+    rate,
+    pin,
+    receipt,
+    setMessage,
+    setStationWarning,
+    t,
   });
-  const isLoadingBrands = !!uid && brandsQuery.isPending;
 
   return (
     <div className="min-h-screen pb-24 pt-6 px-4 relative transition-colors duration-500">
@@ -90,18 +103,6 @@ function QuickLogPage(): JSX.Element {
                 onBrandChange={fields.setBrand}
                 knownBrands={brandsQuery.data ?? NO_BRANDS}
                 isSaving={isSaving}
-                isLoadingBrands={isLoadingBrands}
-              />
-
-              <LocationSection pin={pin} isSaving={isSaving} />
-
-              <FuelDetailsSection
-                fields={fields}
-                rate={rate}
-                homeCurrency={homeCurrency}
-                currencySymbol={currencySymbol}
-                lastOdometerReading={lastOdometerReading}
-                isSaving={isSaving}
               />
 
               <div>
@@ -117,9 +118,21 @@ function QuickLogPage(): JSX.Element {
                 />
               </div>
 
+              <LocationSection pin={pin} isSaving={isSaving} />
+
+              <FuelDetailsSection
+                fields={fields}
+                rate={rate}
+                homeCurrency={homeCurrency}
+                currencySymbol={currencySymbol}
+                lastOdometerReading={lastOdometerReading}
+                nextOdometerReading={nextOdometerReading}
+                isSaving={isSaving}
+              />
+
               <SaveControls
                 isSaving={isSaving}
-                disabled={isSaving || isLoadingBrands}
+                disabled={isSaving}
                 savingStep={savingStep}
                 stationWarning={stationWarning}
                 message={message}

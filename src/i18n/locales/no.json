@@ -56,7 +56,10 @@
     "noVehicles": {
       "heading": "Ingen kjøretøy funnet",
       "subtext": "Du trenger minst ett kjøretøy for å begynne å logge drivstoff.",
-      "cta": "Legg til ditt første kjøretøy"
+      "cta": "Legg til ditt første kjøretøy",
+      "title": "Registrer ditt første kjøretøy",
+      "importLink": "Eller importer tidligere logger fra CSV/TSV",
+      "profileLink": "Administrer bilparken i Profil"
     },
     "sections": {
       "vehicleStation": "Kjøretøy og stasjon",
@@ -80,11 +83,16 @@
       "odometerHintBaseline": "First odometer entry for this vehicle. Enter distance manually to establish a baseline.",
       "odometerHintCalculating": "Calculated from last log (Odo: {{last}} Km).",
       "odometerErrorLower": "Odometer must be greater than previous ({{last}} Km).",
+      "odometerErrorHigher": "Kilometerstanden må være lavere enn senere logg ({{next}} Km).",
       "dateTime": "Dato og tid for fylling",
       "fillType": "Fylling",
       "fillType_full": "Full tank",
       "fillType_partial": "Delvis",
       "missedPrevious": "Jeg glemte å loggføre en fylling før denne"
+    },
+    "sanityPreview": {
+      "unitPrice": "{{symbol}}{{price}}/L",
+      "efficiency": "Ca. {{value}} {{unit}}"
     },
     "submit": {
       "save": "Lagre drivstofflogg",
@@ -122,8 +130,11 @@
       "coords": "{{lat}}, {{lng}}",
       "manualBadge": "Festet",
       "gpsBadge": "GPS",
-      "none": "Ingen plassering ennå – angi den på kartet."
-    }
+      "none": "Ingen plassering ennå – angi den på kartet.",
+      "autoOnSave": "GPS oppdages automatisk ved lagring",
+      "detectNow": "Finn nå"
+    },
+    "viewInHistory": "Vis i historikk"
   },
   "history": {
     "title": "Drivstoffhistorikk",

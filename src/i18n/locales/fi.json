@@ -56,7 +56,10 @@
     "noVehicles": {
       "heading": "Ajoneuvoja ei löytynyt",
       "subtext": "Tarvitset vähintään yhden ajoneuvon aloittaaksesi polttoaineen kirjaamisen.",
-      "cta": "Lisää ensimmäinen ajoneuvosi"
+      "cta": "Lisää ensimmäinen ajoneuvosi",
+      "title": "Rekisteröi ensimmäinen ajoneuvosi",
+      "importLink": "Tai tuo aiemmat lokit CSV/TSV-tiedostosta",
+      "profileLink": "Hallitse kalustoa profiilissa"
     },
     "sections": {
       "vehicleStation": "Ajoneuvo & Asema",
@@ -80,11 +83,16 @@
       "odometerHintBaseline": "First odometer entry for this vehicle. Enter distance manually to establish a baseline.",
       "odometerHintCalculating": "Calculated from last log (Odo: {{last}} Km).",
       "odometerErrorLower": "Odometer must be greater than previous ({{last}} Km).",
+      "odometerErrorHigher": "Matkamittarin lukeman on oltava pienempi kuin myöhemmässä lokissa ({{next}} Km).",
       "dateTime": "Tankkauksen päivä ja aika",
       "fillType": "Tankkaus",
       "fillType_full": "Täysi tankki",
       "fillType_partial": "Osittainen",
       "missedPrevious": "Unohdin kirjata tätä edeltävän tankkauksen"
+    },
+    "sanityPreview": {
+      "unitPrice": "{{symbol}}{{price}}/L",
+      "efficiency": "Arvio {{value}} {{unit}}"
     },
     "submit": {
       "save": "Tallenna loki",
@@ -122,8 +130,11 @@
       "coords": "{{lat}}, {{lng}}",
       "manualBadge": "Merkitty",
       "gpsBadge": "GPS",
-      "none": "Ei sijaintia vielä – aseta se kartalla."
-    }
+      "none": "Ei sijaintia vielä – aseta se kartalla.",
+      "autoOnSave": "GPS tunnistetaan automaattisesti tallennettaessa",
+      "detectNow": "Tunnista nyt"
+    },
+    "viewInHistory": "Näytä historiassa"
   },
   "history": {
     "title": "Tankkaushistoria",

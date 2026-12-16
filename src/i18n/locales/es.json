@@ -56,7 +56,10 @@
     "noVehicles": {
       "heading": "No se encontraron vehículos",
       "subtext": "Necesitas al menos un vehículo para empezar a registrar combustible.",
-      "cta": "Añadir Tu Primer Vehículo"
+      "cta": "Añadir Tu Primer Vehículo",
+      "title": "Registra tu primer vehículo",
+      "importLink": "O importa registros anteriores desde CSV/TSV",
+      "profileLink": "Gestionar flota en Perfil"
     },
     "sections": {
       "vehicleStation": "Vehículo y Estación",
@@ -80,11 +83,16 @@
       "odometerHintBaseline": "First odometer entry for this vehicle. Enter distance manually to establish a baseline.",
       "odometerHintCalculating": "Calculated from last log (Odo: {{last}} Km).",
       "odometerErrorLower": "Odometer must be greater than previous ({{last}} Km).",
+      "odometerErrorHigher": "El odómetro debe ser menor que el registro posterior ({{next}} Km).",
       "dateTime": "Fecha y hora del repostaje",
       "fillType": "Repostaje",
       "fillType_full": "Depósito lleno",
       "fillType_partial": "Parcial",
       "missedPrevious": "Olvidé registrar un repostaje anterior a este"
+    },
+    "sanityPreview": {
+      "unitPrice": "{{symbol}}{{price}}/L",
+      "efficiency": "Est. {{value}} {{unit}}"
     },
     "submit": {
       "save": "Guardar Registro",
@@ -122,8 +130,11 @@
       "coords": "{{lat}}, {{lng}}",
       "manualBadge": "Fijado",
       "gpsBadge": "GPS",
-      "none": "Aún sin ubicación: ajústala en el mapa."
-    }
+      "none": "Aún sin ubicación: ajústala en el mapa.",
+      "autoOnSave": "GPS detectado automáticamente al guardar",
+      "detectNow": "Detectar ahora"
+    },
+    "viewInHistory": "Ver en el Historial"
   },
   "history": {
     "title": "Historial de Combustible",

@@ -23,6 +23,9 @@ interface Options {
   user: User | null;
   hasVehicles: boolean;
   vehicleId: string;
+  homeCurrency: string;
+  lastOdometerReading: number | null;
+  nextOdometerReading: number | null;
   fields: QuickLogFields;
   rate: ExchangeRateState;
   pin: LocationPinState;
@@ -53,6 +56,21 @@ export function useQuickLogSubmit(o: Options) {
     if (!user) return fail(t('quickLog.messages.mustBeLoggedIn'));
     if (!o.hasVehicles) return fail(t('quickLog.messages.addVehicleFirst'));
     if (!o.vehicleId) return fail(t('quickLog.messages.selectVehicle'));
+
+    const odometerTrimmed = fields.odometerKm.trim();
+    const odometer = odometerTrimmed === '' ? NaN : parseFloat(odometerTrimmed);
+    if (odometerTrimmed !== '') {
+      if (isNaN(odometer) || odometer < 0) {
+        return fail(t('quickLog.messages.validNumbers'));
+      }
+      if (o.lastOdometerReading !== null && odometer <= o.lastOdometerReading) {
+        return fail(t('quickLog.fields.odometerErrorLower', { last: o.lastOdometerReading }));
+      }
+      if (o.nextOdometerReading !== null && odometer >= o.nextOdometerReading) {
+        return fail(t('quickLog.fields.odometerErrorHigher', { next: o.nextOdometerReading }));
+      }
+    }
+
     if (!fields.cost || !fields.distanceKm || !fields.fuelAmountLiters) return fail(t('quickLog.messages.fillRequired'));
 
     const cost = parseFloat(fields.cost);
@@ -68,7 +86,7 @@ export function useQuickLogSubmit(o: Options) {
     if (loggedDate.getTime() > Date.now() + 60_000) {
       return fail(t('quickLog.messages.futureDate', { defaultValue: 'The fuelling date/time cannot be in the future.' }));
     }
-    return { user, cost, distanceKm, fuel, odometer: parseFloat(fields.odometerKm), loggedDate };
+    return { user, cost, distanceKm, fuel, odometer, loggedDate };
   };
 
   /**
@@ -155,6 +173,7 @@ export function useQuickLogSubmit(o: Options) {
         distanceKm: v.distanceKm,
         fuelAmountLiters: v.fuel,
         currency: rate.currency,
+        homeCurrency: o.homeCurrency.trim() || 'EUR',
         originalCost: v.cost,
         exchangeRate: rate.exchangeRate,
         fillType: fields.fillType,

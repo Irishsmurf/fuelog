@@ -7,6 +7,7 @@
 import { Dispatch, SetStateAction, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { TFunction } from 'i18next';
+import { getCurrentLocation } from '../utils/geolocation';
 import { findNearestStation } from '../utils/locationService';
 import type { PickerCoords } from '../components/LocationPicker';
 import type { LocationData, LocationMode } from '../components/quicklog/types';
@@ -21,6 +22,7 @@ export function useLocationPin({ setBrand, setStationWarning, t }: Options) {
   const [location, setLocation] = useState<LocationData | null>(null);
   const [locationMode, setLocationMode] = useState<LocationMode>('gps');
   const [showMap, setShowMap] = useState<boolean>(false);
+  const [isDetecting, setIsDetecting] = useState<boolean>(false);
 
   // --- Station preview for a MANUAL pin ---
   // A manually placed pin is authoritative (no GPS accuracy gate). This is
@@ -65,6 +67,28 @@ export function useLocationPin({ setBrand, setStationWarning, t }: Options) {
     setShowMap(true);
   };
 
+  /** Explicit user-initiated GPS detection (never run automatically on mount). */
+  const detectNow = async () => {
+    if (isDetecting) return;
+    setIsDetecting(true);
+    try {
+      const pos = await getCurrentLocation();
+      if (pos) {
+        setLocation({
+          latitude: pos.latitude,
+          longitude: pos.longitude,
+          locationAccuracy: pos.locationAccuracy,
+        });
+        setLocationMode('gps');
+        setStationWarning('');
+      } else {
+        setStationWarning(t('quickLog.messages.locationNotSupported'));
+      }
+    } finally {
+      setIsDetecting(false);
+    }
+  };
+
   const reset = () => {
     setLocation(null);
     setLocationMode('gps');
@@ -74,7 +98,8 @@ export function useLocationPin({ setBrand, setStationWarning, t }: Options) {
   return {
     location, locationMode, showMap, setShowMap, matchedStation,
     isResolvingStation: !!manualPin && stationQuery.isFetching,
-    handlePinChange, pinAndShow, reset,
+    isDetecting,
+    handlePinChange, pinAndShow, detectNow, reset,
   };
 }
 

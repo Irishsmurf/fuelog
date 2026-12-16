@@ -1,9 +1,11 @@
 // Transaction details: date/time, cost + currency (with exchange rate),
-// odometer, distance and fuel amount.
+// odometer, distance, fuel amount, and live sanity preview.
+import { currencySymbolOf } from '@fuelog/core';
 import type { JSX } from 'react';
 import { useTranslation } from 'react-i18next';
 import { COMMON_CURRENCIES } from '../../utils/currencyApi';
 import { toDatetimeLocal } from '../../utils/formatDate';
+import { useUnits } from '../../hooks/useUnits';
 import type { QuickLogFields } from '../../hooks/useQuickLogFields';
 import type { ExchangeRateState } from '../../hooks/useExchangeRate';
 import OdometerHint from './OdometerHint';
@@ -14,6 +16,7 @@ interface Props {
   homeCurrency: string;
   currencySymbol: string;
   lastOdometerReading: number | null;
+  nextOdometerReading?: number | null;
   isSaving: boolean;
 }
 
@@ -22,13 +25,29 @@ const Chevron = () => (
 );
 const Unit = ({ children }: { children: string }) => (
   <div className="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none">
-    <span className="text-[10px] text-gray-400 dark:text-gray-500 font-bold uppercase">{children}</span>
+    <span className="text-[10px] text-gray-700 dark:text-gray-400 font-bold uppercase">{children}</span>
   </div>
 );
 
-export default function FuelDetailsSection({ fields: f, rate, homeCurrency, currencySymbol, lastOdometerReading, isSaving }: Props): JSX.Element {
+export default function FuelDetailsSection({
+  fields: f,
+  rate,
+  homeCurrency,
+  currencySymbol,
+  lastOdometerReading,
+  nextOdometerReading = null,
+  isSaving,
+}: Props): JSX.Element {
   const { t } = useTranslation();
   const { currency } = rate;
+  const txCurrencySymbol = currencySymbolOf(currency);
+  const { formatEfficiency, efficiencyLabel } = useUnits();
+
+  const parsedCost = parseFloat(f.cost);
+  const parsedFuel = parseFloat(f.fuelAmountLiters);
+  const parsedDistance = parseFloat(f.distanceKm);
+  const showSanityPreview = Number.isFinite(parsedCost) && parsedCost > 0 && Number.isFinite(parsedFuel) && parsedFuel > 0;
+  const showEfficiencyPreview = showSanityPreview && Number.isFinite(parsedDistance) && parsedDistance > 0 && f.fillType === 'full' && !f.missedPrevious;
 
   return (
     <div className="space-y-4">
@@ -42,9 +61,9 @@ export default function FuelDetailsSection({ fields: f, rate, homeCurrency, curr
           <label htmlFor="cost" className="nocturne-label">{t('quickLog.fields.totalCost')}</label>
           <div className="relative">
             <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-              <span className="text-gray-500 dark:text-gray-400 text-sm font-medium">{currencySymbol}</span>
+              <span className="text-gray-700 dark:text-gray-400 text-sm font-medium">{txCurrencySymbol}</span>
             </div>
-            <input type="number" inputMode="decimal" id="cost" value={f.cost} onChange={(e) => f.setCost(e.target.value)} placeholder="0.00" step="0.01" min="0.01" required className="nocturne-input pl-8 fuel-numeral" disabled={isSaving} />
+            <input type="number" inputMode="decimal" id="cost" value={f.cost} onChange={(e) => f.setCost(e.target.value)} placeholder="0.00" step="0.01" min="0.01" required className={`nocturne-input ${txCurrencySymbol.length > 1 ? 'pl-12' : 'pl-8'} fuel-numeral`} disabled={isSaving} />
           </div>
         </div>
         <div className="col-span-2">
@@ -61,7 +80,7 @@ export default function FuelDetailsSection({ fields: f, rate, homeCurrency, curr
       {currency !== homeCurrency && (
         <div className="nocturne-card p-4 space-y-3">
           <div className="flex justify-between items-center">
-            <label htmlFor="exchangeRate" className="block text-[11px] font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+            <label htmlFor="exchangeRate" className="block text-[11px] font-medium text-gray-700 dark:text-gray-400 uppercase tracking-wider">
               {t('quickLog.fields.exchangeRate', { currency, homeCurrency })}
             </label>
             {rate.isFetchingRate && <span className="text-[10px] bg-amber-100 dark:bg-amber-800 text-amber-700 dark:text-amber-100 px-2 py-0.5 rounded-md animate-pulse">{t('quickLog.fields.fetching')}</span>}
@@ -73,25 +92,50 @@ export default function FuelDetailsSection({ fields: f, rate, homeCurrency, curr
         </div>
       )}
 
-      <div className="grid grid-cols-3 gap-3 pt-2">
+      <div className="grid grid-cols-2 gap-3 pt-2">
         <div>
-          <label htmlFor="odometer" className="nocturne-label text-[10px]">{t('quickLog.fields.odometer')}</label>
+          <label htmlFor="odometer" className="nocturne-label">{t('quickLog.fields.odometer')}</label>
           <input type="number" inputMode="decimal" id="odometer" value={f.odometerKm} onChange={(e) => f.setOdometerKm(e.target.value)} placeholder="0" step="1" min="0" className="nocturne-input fuel-numeral" disabled={isSaving} />
         </div>
         <div>
-          <label htmlFor="distance" className="nocturne-label text-[10px]">{t('quickLog.fields.distance')}</label>
+          <label htmlFor="distance" className="nocturne-label">{t('quickLog.fields.distance')}</label>
           <div className="relative">
             <input type="number" inputMode="decimal" id="distance" value={f.distanceKm} onChange={(e) => f.setDistanceKm(e.target.value)} placeholder="0.0" step="0.1" min="0.1" required className="nocturne-input fuel-numeral pr-9" disabled={isSaving} />
             <Unit>km</Unit>
           </div>
         </div>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
         <div>
-          <label htmlFor="fuelAmount" className="nocturne-label text-[10px]">{t('quickLog.fields.fuel')}</label>
+          <label htmlFor="fuelAmount" className="nocturne-label">{t('quickLog.fields.fuel')}</label>
           <div className="relative">
             <input type="number" inputMode="decimal" id="fuelAmount" value={f.fuelAmountLiters} onChange={(e) => f.setFuelAmountLiters(e.target.value)} placeholder="0.00" step="0.01" min="0.01" required className="nocturne-input fuel-numeral pr-7" disabled={isSaving} />
             <Unit>L</Unit>
           </div>
         </div>
+
+        {showSanityPreview && (
+          <div
+            data-testid="live-sanity-preview"
+            className="nocturne-card px-3 py-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium text-gray-700 dark:text-gray-300"
+          >
+            <span className="fuel-numeral">
+              {t('quickLog.sanityPreview.unitPrice', {
+                symbol: txCurrencySymbol,
+                price: (parsedCost / parsedFuel).toFixed(3),
+              })}
+            </span>
+            {showEfficiencyPreview && (
+              <span className="fuel-numeral text-amber-700 dark:text-brand-primary">
+                {t('quickLog.sanityPreview.efficiency', {
+                  value: formatEfficiency(parsedDistance, parsedFuel),
+                  unit: efficiencyLabel,
+                })}
+              </span>
+            )}
+          </div>
+        )}
       </div>
 
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
@@ -111,7 +155,11 @@ export default function FuelDetailsSection({ fields: f, rate, homeCurrency, curr
 
       {f.odometerKm && (
         <div className="mt-2">
-          <OdometerHint odometerKm={f.odometerKm} lastReading={lastOdometerReading} />
+          <OdometerHint
+            odometerKm={f.odometerKm}
+            lastReading={lastOdometerReading}
+            nextReading={nextOdometerReading}
+          />
         </div>
       )}
     </div>

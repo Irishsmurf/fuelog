@@ -56,7 +56,10 @@
     "noVehicles": {
       "heading": "車両が見つかりません",
       "subtext": "燃料の記録を開始するには、少なくとも1台の車両が必要です。",
-      "cta": "最初の車両を追加"
+      "cta": "最初の車両を追加",
+      "title": "最初の車両を登録",
+      "importLink": "またはCSV/TSVから過去の記録をインポート",
+      "profileLink": "プロフィールでフリートを管理"
     },
     "sections": {
       "vehicleStation": "車両・ガソリンスタンド",
@@ -80,11 +83,16 @@
       "odometerHintBaseline": "First odometer entry for this vehicle. Enter distance manually to establish a baseline.",
       "odometerHintCalculating": "Calculated from last log (Odo: {{last}} Km).",
       "odometerErrorLower": "Odometer must be greater than previous ({{last}} Km).",
+      "odometerErrorHigher": "オドメーターは後の記録 ({{next}} Km) より小さい値にしてください。",
       "dateTime": "給油の日時",
       "fillType": "給油",
       "fillType_full": "満タン",
       "fillType_partial": "部分給油",
       "missedPrevious": "この前の給油を記録し忘れました"
+    },
+    "sanityPreview": {
+      "unitPrice": "{{symbol}}{{price}}/L",
+      "efficiency": "推定 {{value}} {{unit}}"
     },
     "submit": {
       "save": "記録を保存",
@@ -122,8 +130,11 @@
       "coords": "{{lat}}, {{lng}}",
       "manualBadge": "ピン留め",
       "gpsBadge": "GPS",
-      "none": "場所が未設定です。地図で設定してください。"
-    }
+      "none": "場所が未設定です。地図で設定してください。",
+      "autoOnSave": "保存時にGPSで自動検出",
+      "detectNow": "今すぐ検出"
+    },
+    "viewInHistory": "履歴で見る"
   },
   "history": {
     "title": "燃料履歴",

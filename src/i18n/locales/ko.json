@@ -56,7 +56,10 @@
     "noVehicles": {
       "heading": "차량을 찾을 수 없음",
       "subtext": "연료 기록을 시작하려면 최소 한 대의 차량이 필요합니다.",
-      "cta": "첫 번째 차량 추가"
+      "cta": "첫 번째 차량 추가",
+      "title": "첫 번째 차량 등록",
+      "importLink": "또는 CSV/TSV에서 이전 기록 가져오기",
+      "profileLink": "프로필에서 차량 관리"
     },
     "sections": {
       "vehicleStation": "차량 및 주유소",
@@ -80,11 +83,16 @@
       "odometerHintBaseline": "First odometer entry for this vehicle. Enter distance manually to establish a baseline.",
       "odometerHintCalculating": "Calculated from last log (Odo: {{last}} Km).",
       "odometerErrorLower": "Odometer must be greater than previous ({{last}} Km).",
+      "odometerErrorHigher": "주행거리계는 이후 기록({{next}} Km)보다 작아야 합니다.",
       "dateTime": "주유 날짜 및 시간",
       "fillType": "주유",
       "fillType_full": "가득 주유",
       "fillType_partial": "부분 주유",
       "missedPrevious": "이전 주유 기록을 빠뜨렸어요"
+    },
+    "sanityPreview": {
+      "unitPrice": "{{symbol}}{{price}}/L",
+      "efficiency": "예상 {{value}} {{unit}}"
     },
     "submit": {
       "save": "기록 저장",
@@ -122,8 +130,11 @@
       "coords": "{{lat}}, {{lng}}",
       "manualBadge": "고정됨",
       "gpsBadge": "GPS",
-      "none": "아직 위치가 없습니다 — 지도에서 설정하세요."
-    }
+      "none": "아직 위치가 없습니다 — 지도에서 설정하세요.",
+      "autoOnSave": "저장 시 GPS 자동 감지",
+      "detectNow": "지금 감지"
+    },
+    "viewInHistory": "내역에서 보기"
   },
   "history": {
     "title": "연료 내역",

@@ -2,6 +2,7 @@
 // ['logs', uid] (History lists, brands, odometer, dashboard and stats).
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getLastOdometerReading } from '../firebase/firestoreService';
+import * as firestoreService from '../firebase/firestoreService';
 import { logKeys } from './keys';
 import { addLog, deleteLog, fetchLogsSince, fetchRecentBrands, updateLog, type NewFuelLog } from './logs';
 import type { FuelLogData } from '../utils/types';
@@ -25,6 +26,24 @@ export function useLastOdometerReading(userId: string | undefined, vehicleId: st
   return useQuery({
     queryKey: logKeys.lastOdometer(userId, vehicleId, beforeMs),
     queryFn: () => getLastOdometerReading(vehicleId, new Date(beforeMs)),
+    enabled: !!userId && !!vehicleId,
+    placeholderData: keepPreviousData,
+    retry: false,
+  });
+}
+
+/**
+ * The closest odometer reading after `after` for a vehicle, used to bracket
+ * back-dated fill-ups so the reading stays strictly below later entries.
+ */
+export function useNextOdometerReading(userId: string | undefined, vehicleId: string, after: Date) {
+  const afterMs = after.getTime();
+  return useQuery({
+    queryKey: logKeys.nextOdometer(userId, vehicleId, afterMs),
+    queryFn: () =>
+      typeof firestoreService.getNextOdometerReading === 'function'
+        ? firestoreService.getNextOdometerReading(vehicleId, new Date(afterMs))
+        : Promise.resolve(null),
     enabled: !!userId && !!vehicleId,
     placeholderData: keepPreviousData,
     retry: false,

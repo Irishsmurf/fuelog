@@ -12,7 +12,7 @@ interface Props {
   onBrandChange: (brand: string) => void;
   knownBrands: string[];
   isSaving: boolean;
-  isLoadingBrands: boolean;
+  isLoadingBrands?: boolean;
 }
 
 export default function VehicleAndBrandFields(p: Props): JSX.Element {
@@ -52,9 +52,9 @@ export default function VehicleAndBrandFields(p: Props): JSX.Element {
       <div>
         <label htmlFor="brand" className="nocturne-label flex items-center justify-between">
           <span>{t('quickLog.fields.fillingStation')}</span>
-          <span className="text-gray-400 dark:text-gray-500 font-normal">{t('quickLog.fields.fillingStationOptional')}</span>
+          <span className="text-gray-700 dark:text-gray-400 font-normal">{t('quickLog.fields.fillingStationOptional')}</span>
         </label>
-        <input type="text" id="brand" value={p.brand} onChange={(e) => p.onBrandChange(e.target.value)} placeholder={t('quickLog.fields.fillingStationPlaceholder')} className="nocturne-input" disabled={p.isSaving || p.isLoadingBrands} list="brand-suggestions" autoComplete="off" />
+        <input type="text" id="brand" value={p.brand} onChange={(e) => p.onBrandChange(e.target.value)} placeholder={t('quickLog.fields.fillingStationPlaceholder')} className="nocturne-input" disabled={p.isSaving} list="brand-suggestions" autoComplete="off" />
         <datalist id="brand-suggestions">{p.knownBrands.map((b) => ( <option key={b} value={b} /> ))}</datalist>
       </div>
     </div>

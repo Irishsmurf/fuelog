@@ -1,6 +1,7 @@
 // Save button plus the station-warning and status banners below it.
 import type { JSX } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link, useInRouterContext } from 'react-router-dom';
 import type { MessageState } from './types';
 
 interface Props {
@@ -20,7 +21,9 @@ const MESSAGE_STYLES: Record<string, string> = {
 
 export default function SaveControls({ isSaving, disabled, savingStep, stationWarning, message }: Props): JSX.Element {
   const { t } = useTranslation();
+  const inRouter = useInRouterContext();
   const messageStyle = MESSAGE_STYLES[message.type] ?? MESSAGE_STYLES.info;
+  const showHistoryLink = message.type === 'success' || message.type === 'warning';
 
   return (
     <>
@@ -48,10 +51,21 @@ export default function SaveControls({ isSaving, disabled, savingStep, stationWa
         )}
 
         {message.text && (
-          <div className={`p-4 rounded-2xl border text-sm font-medium flex items-center justify-center gap-2 shadow-sm animate-[squish_0.3s_ease-out] ${messageStyle} ${isSaving && message.type === 'info' ? 'animate-pulse' : ''}`}>
+          <div className={`p-4 rounded-2xl border text-sm font-medium flex flex-wrap items-center justify-center gap-2 shadow-sm animate-[squish_0.3s_ease-out] ${messageStyle} ${isSaving && message.type === 'info' ? 'animate-pulse' : ''}`}>
             {message.type === 'success' && <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" /></svg>}
             {message.type === 'error' && <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clipRule="evenodd" /></svg>}
             <span>{message.text}</span>
+            {showHistoryLink && (
+              inRouter ? (
+                <Link to="/history" className="underline font-semibold hover:opacity-80">
+                  {t('quickLog.viewInHistory')}
+                </Link>
+              ) : (
+                <a href="/history" className="underline font-semibold hover:opacity-80">
+                  {t('quickLog.viewInHistory')}
+                </a>
+              )
+            )}
           </div>
         )}
       </div>

@@ -105,6 +105,9 @@ const isFinitePositive = (n: number | null | undefined): n is number =>
 const isFiniteNonNegative = (n: number | null | undefined): n is number =>
   typeof n === 'number' && Number.isFinite(n) && n >= 0;
 
+const finiteOr = (value: number | undefined, fallback: number): number =>
+  typeof value === 'number' && Number.isFinite(value) ? value : fallback;
+
 const mean = (values: ReadonlyArray<number>): number => {
   if (values.length === 0) return 0;
   let sum = 0;
@@ -137,8 +140,9 @@ export function normalizeBrandName(raw: string): string {
   return raw
     .normalize('NFKD')
     .replace(/[\u0300-\u036f]/g, '')
+    .normalize('NFC')
     .toLowerCase()
-    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -196,7 +200,7 @@ export function computeSpendForecast(
   monthlyBudget?: number | null,
   nowMs: number = Date.now(),
 ): SpendForecast {
-  const safeNow = Number.isFinite(nowMs) ? nowMs : Date.now();
+  const safeNow = finiteOr(nowMs, Date.now());
   const nowDate = new Date(safeNow);
   const utcYear = nowDate.getUTCFullYear();
   const utcMonth = nowDate.getUTCMonth();
@@ -296,39 +300,36 @@ export function detectEfficiencyAnomalies(
   vehicles: ReadonlyArray<InsightVehicle>,
   options?: { minCleanIntervals?: number; minDropRatio?: number },
 ): EfficiencyAnomaly[] {
-  const minCleanIntervals = Math.max(2, options?.minCleanIntervals ?? 4);
-  const minDropRatio = options?.minDropRatio ?? 0.15;
+  const minCleanIntervals = Math.max(2, finiteOr(options?.minCleanIntervals, 4));
+  const minDropRatio = finiteOr(options?.minDropRatio, 0.15);
 
   const vehicleMap = new Map<string, InsightVehicle>();
   for (const v of vehicles) {
     vehicleMap.set(v.id, v);
   }
 
-  const validLogs: IntervalLogInput[] = [];
+  const validLogs: Array<IntervalLogInput & { vehicleId: string }> = [];
   for (const log of logs) {
     if (!Number.isFinite(log.at)) continue;
-    validLogs.push(log);
+    const vehicleId = log.vehicleId?.trim();
+    if (!vehicleId) continue;
+    if (vehicleMap.get(vehicleId)?.isArchived) continue;
+    validLogs.push({ ...log, vehicleId });
   }
 
   const efficiencies = computeLogEfficiencies(validLogs);
 
   const byVehicle = new Map<string, Array<{ id: string; at: number; kmPerLitre: number }>>();
   for (const log of validLogs) {
-    const vehicleId = log.vehicleId?.trim();
-    if (!vehicleId) continue;
-
-    const vehicle = vehicleMap.get(vehicleId);
-    if (vehicle?.isArchived) continue;
-
     const eff = efficiencies.get(log.id);
     if (!eff || eff.kmPerLitre === null || !Number.isFinite(eff.kmPerLitre) || eff.kmPerLitre <= 0) {
       continue;
     }
 
-    let series = byVehicle.get(vehicleId);
+    let series = byVehicle.get(log.vehicleId);
     if (!series) {
       series = [];
-      byVehicle.set(vehicleId, series);
+      byVehicle.set(log.vehicleId, series);
     }
     series.push({ id: log.id, at: log.at, kmPerLitre: eff.kmPerLitre });
   }
@@ -337,7 +338,7 @@ export function detectEfficiencyAnomalies(
   for (const [vehicleId, series] of byVehicle.entries()) {
     if (series.length < minCleanIntervals) continue;
 
-    series.sort((a, b) => a.at - b.at || a.id.localeCompare(b.id));
+    series.sort((a, b) => a.at - b.at || compareLabels(a.id, b.id));
 
     const recentCount = Math.min(2, Math.floor(series.length / 3) || 1);
     const baselineValues = series.slice(0, series.length - recentCount).map((s) => s.kmPerLitre);
@@ -368,7 +369,12 @@ export function detectEfficiencyAnomalies(
     }
   }
 
-  anomalies.sort((a, b) => b.dropPercent - a.dropPercent || a.vehicleName.localeCompare(b.vehicleName));
+  anomalies.sort(
+    (a, b) =>
+      b.dropPercent - a.dropPercent ||
+      compareLabels(a.vehicleName, b.vehicleName) ||
+      compareLabels(a.vehicleId, b.vehicleId),
+  );
   return anomalies;
 }
 
@@ -381,7 +387,7 @@ export function predictNextRefuels(
   vehicles: ReadonlyArray<InsightVehicle>,
   nowMs: number = Date.now(),
 ): RefuelPrediction[] {
-  const safeNow = Number.isFinite(nowMs) ? nowMs : Date.now();
+  const safeNow = finiteOr(nowMs, Date.now());
   const activeVehicles = new Map<string, InsightVehicle>();
   for (const v of vehicles) {
     if (!v.isArchived) activeVehicles.set(v.id, v);
@@ -391,7 +397,12 @@ export function predictNextRefuels(
   for (const log of logs) {
     const vehicleId = log.vehicleId?.trim();
     if (!vehicleId || !activeVehicles.has(vehicleId)) continue;
-    if (!Number.isFinite(log.at) || !Number.isFinite(log.cost) || !isFinitePositive(log.fuelAmountLiters)) {
+    if (
+      !Number.isFinite(log.at) ||
+      log.at > safeNow ||
+      !Number.isFinite(log.cost) ||
+      !isFinitePositive(log.fuelAmountLiters)
+    ) {
       continue;
     }
 
@@ -407,7 +418,7 @@ export function predictNextRefuels(
   for (const [vehicleId, fills] of byVehicle.entries()) {
     if (fills.length < 3) continue;
 
-    fills.sort((a, b) => a.at - b.at || a.id.localeCompare(b.id));
+    fills.sort((a, b) => a.at - b.at || compareLabels(a.id, b.id));
 
     const validGaps: number[] = [];
     for (let i = 1; i < fills.length; i++) {
@@ -425,7 +436,7 @@ export function predictNextRefuels(
     const isOverdue = predictedAtMs < safeNow;
 
     const recentPriced = fills
-      .filter((f) => isFinitePositive(f.cost) && isFinitePositive(f.fuelAmountLiters))
+      .filter((f) => isFinitePositive(f.cost))
       .slice(-5);
 
     let estimatedCost: number | null = null;
@@ -437,11 +448,6 @@ export function predictNextRefuels(
         median(recentPriced.map((f) => f.cost / f.fuelAmountLiters)),
         3,
       );
-    } else {
-      const recentCostOnly = fills.filter((f) => isFinitePositive(f.cost)).slice(-5);
-      if (recentCostOnly.length > 0) {
-        estimatedCost = roundTo(median(recentCostOnly.map((f) => f.cost)), 2);
-      }
     }
 
     const vehicleName = activeVehicles.get(vehicleId)?.name.trim() || vehicleId;
@@ -458,7 +464,12 @@ export function predictNextRefuels(
     });
   }
 
-  predictions.sort((a, b) => a.predictedAtMs - b.predictedAtMs || a.vehicleName.localeCompare(b.vehicleName));
+  predictions.sort(
+    (a, b) =>
+      a.predictedAtMs - b.predictedAtMs ||
+      compareLabels(a.vehicleName, b.vehicleName) ||
+      compareLabels(a.vehicleId, b.vehicleId),
+  );
   return predictions;
 }
 
@@ -473,12 +484,12 @@ export function findBestValueStations(
   homeCurrency: string,
   options?: { windowDays?: number; minVisits?: number; maxResults?: number; nowMs?: number },
 ): StationValueInsight[] {
-  const windowDays = Math.max(1, options?.windowDays ?? DEFAULT_STATION_WINDOW_DAYS);
-  const minVisits = Math.max(1, options?.minVisits ?? 2);
-  const maxResults = Math.max(0, options?.maxResults ?? 5);
+  const windowDays = Math.max(1, finiteOr(options?.windowDays, DEFAULT_STATION_WINDOW_DAYS));
+  const minVisits = Math.max(1, finiteOr(options?.minVisits, 2));
+  const maxResults = Math.max(0, finiteOr(options?.maxResults, 5));
   if (maxResults === 0) return [];
 
-  const safeNow = Number.isFinite(options?.nowMs) ? (options!.nowMs as number) : Date.now();
+  const safeNow = finiteOr(options?.nowMs, Date.now());
   const windowStartMs = safeNow - windowDays * MS_PER_DAY;
   const targetCurrency = homeCurrency.trim().toUpperCase();
 
@@ -544,11 +555,12 @@ export function findBestValueStations(
       const key = `station:${stationId}`;
       let acc = groups.get(key);
       if (!acc) {
-        const stationName = station?.name.trim();
-        const stationBrand = station?.brand?.trim() || canonicalBrand;
+        const stationName = station?.name?.trim();
+        const stationDocBrand = station?.brand?.trim();
+        const stationBrand = stationDocBrand || canonicalBrand;
         acc = {
           key,
-          label: stationName || canonicalBrand || stationId,
+          label: stationName || stationDocBrand || canonicalBrand || stationId,
           stationId,
           ...(stationBrand ? { brand: stationBrand } : {}),
           cost: 0,
@@ -556,8 +568,13 @@ export function findBestValueStations(
           visitCount: 0,
         };
         groups.set(key, acc);
-      } else if (!acc.brand && canonicalBrand) {
-        acc.brand = canonicalBrand;
+      } else {
+        if (!acc.brand && canonicalBrand) {
+          acc.brand = canonicalBrand;
+        }
+        if (acc.label === stationId && !station?.name?.trim() && !station?.brand?.trim() && canonicalBrand) {
+          acc.label = canonicalBrand;
+        }
       }
       acc.cost += log.cost;
       acc.litres += log.fuelAmountLiters;
@@ -608,7 +625,8 @@ export function findBestValueStations(
     (a, b) =>
       a.avgPricePerLitre - b.avgPricePerLitre ||
       b.visitCount - a.visitCount ||
-      a.label.localeCompare(b.label),
+      compareLabels(a.label, b.label) ||
+      compareLabels(a.key, b.key),
   );
 
   return insights.slice(0, maxResults);

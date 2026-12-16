@@ -257,39 +257,52 @@ describe('REST API input validation', () => {
       vehicles?: Record<string, Record<string, unknown>>;
       logs?: Record<string, Record<string, unknown>>;
       stations?: Record<string, Record<string, unknown>>;
+      useGetAll?: boolean;
     }) {
       const addedLogs: Record<string, unknown>[] = [];
       const updatedDocs: { path: string; data: Record<string, unknown> }[] = [];
       const batchUpdates: { path: string; data: Record<string, unknown> }[] = [];
       const batchCommit = vi.fn(async () => {});
+      const getAllCalls: string[][] = [];
+      let stationDocGetCalls = 0;
 
-      const makeDocRef = (col: string, id: string) => ({
-        id,
-        path: `${col}/${id}`,
-        get: async () => {
-          if (col === 'userProfiles') {
-            return opts.profile
-              ? { exists: true, id, data: () => opts.profile }
-              : { exists: false, id, data: () => undefined };
-          }
-          if (col === 'vehicles') {
-            const d = opts.vehicles?.[id];
-            return d ? { exists: true, id, data: () => d } : { exists: false, id, data: () => undefined };
-          }
-          if (col === 'fuelLogs') {
-            const d = opts.logs?.[id];
-            return d ? { exists: true, id, data: () => d } : { exists: false, id, data: () => undefined };
-          }
-          if (col === 'stations') {
-            const d = opts.stations?.[id];
-            return d ? { exists: true, id, data: () => d } : { exists: false, id, data: () => undefined };
-          }
-          return { exists: false, id, data: () => undefined };
-        },
-        update: vi.fn(async (data: Record<string, unknown>) => {
-          updatedDocs.push({ path: `${col}/${id}`, data });
-        }),
-      });
+      const makeStationSnap = (id: string) => {
+        const d = opts.stations?.[id];
+        return d ? { exists: true, id, data: () => d } : { exists: false, id, data: () => undefined };
+      };
+
+      const makeDocRef = (col: string, id: string) => {
+        if (col === 'stations' && id.includes('/')) {
+          throw new Error(`Invalid station doc id: ${id}`);
+        }
+        return {
+          id,
+          path: `${col}/${id}`,
+          get: async () => {
+            if (col === 'userProfiles') {
+              return opts.profile
+                ? { exists: true, id, data: () => opts.profile }
+                : { exists: false, id, data: () => undefined };
+            }
+            if (col === 'vehicles') {
+              const d = opts.vehicles?.[id];
+              return d ? { exists: true, id, data: () => d } : { exists: false, id, data: () => undefined };
+            }
+            if (col === 'fuelLogs') {
+              const d = opts.logs?.[id];
+              return d ? { exists: true, id, data: () => d } : { exists: false, id, data: () => undefined };
+            }
+            if (col === 'stations') {
+              stationDocGetCalls += 1;
+              return makeStationSnap(id);
+            }
+            return { exists: false, id, data: () => undefined };
+          },
+          update: vi.fn(async (data: Record<string, unknown>) => {
+            updatedDocs.push({ path: `${col}/${id}`, data });
+          }),
+        };
+      };
 
       const makeQuery = (col: string, filters: [string, string, unknown][] = []) => ({
         where: (field: string, op: string, val: unknown) => makeQuery(col, [...filters, [field, op, val]]),
@@ -329,6 +342,14 @@ describe('REST API input validation', () => {
           }),
           ...makeQuery(col),
         }),
+        ...(opts.useGetAll
+          ? {
+              getAll: vi.fn(async (...refs: { id: string }[]) => {
+                getAllCalls.push(refs.map((r) => r.id));
+                return refs.map((r) => makeStationSnap(r.id));
+              }),
+            }
+          : {}),
         batch: () => ({
           update: (ref: { path: string }, data: Record<string, unknown>) => {
             batchUpdates.push({ path: ref.path, data });
@@ -337,7 +358,15 @@ describe('REST API input validation', () => {
         }),
       };
 
-      return { db, addedLogs, updatedDocs, batchUpdates, batchCommit };
+      return {
+        db,
+        addedLogs,
+        updatedDocs,
+        batchUpdates,
+        batchCommit,
+        getAllCalls,
+        getStationDocGetCalls: () => stationDocGetCalls,
+      };
     }
 
     it('stamps homeCurrency from userProfiles on POST /api/rest?type=logs and falls back to EUR when empty', async () => {
@@ -603,6 +632,45 @@ describe('REST API input validation', () => {
       expect(body.homeCurrency).toBe('USD');
       expect(body.forecast).toMatchObject({ mtdSpend: 0, projectedTotal: 0, budget: null, status: 'no_budget' });
       expect(collectionSpy).not.toHaveBeenCalledWith('stations');
+    });
+
+    it('batches station lookups via db.getAll and skips corrupt stationId containing /', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date('2026-12-15T12:00:00Z'));
+
+      const { hasScope } = await import('../../src/mcp/auth.js');
+      const { getAdminDb } = await import('../../src/mcp/firebase-admin.js');
+      vi.mocked(hasScope).mockImplementation((_id, s) => s === 'read:logs');
+      const ts = (iso: string) => ({ toMillis: () => new Date(iso).getTime() });
+      const { db, getAllCalls, getStationDocGetCalls } = setupFakeDb({
+        useGetAll: true,
+        profile: { homeCurrency: 'EUR' },
+        vehicles: { v1: { userId: 'user123', name: 'Corolla' } },
+        stations: {
+          s1: { name: 'Circle K M50', brand: 'Circle K' },
+          s2: { name: 'Shell N7', brand: 'Shell' },
+        },
+        logs: {
+          l1: { userId: 'user123', vehicleId: 'v1', stationId: 's1', brand: 'Circle K', cost: 45, distanceKm: 500, fuelAmountLiters: 30, homeCurrency: 'EUR', timestamp: ts('2026-12-01T10:00:00Z') },
+          l2: { userId: 'user123', vehicleId: 'v1', stationId: 's1', brand: 'Circle K', cost: 45, distanceKm: 500, fuelAmountLiters: 30, homeCurrency: 'EUR', timestamp: ts('2026-12-05T10:00:00Z') },
+          l3: { userId: 'user123', vehicleId: 'v1', stationId: 's2', brand: 'Shell', cost: 60, distanceKm: 500, fuelAmountLiters: 30, homeCurrency: 'EUR', timestamp: ts('2026-12-08T10:00:00Z') },
+          lBad: { userId: 'user123', vehicleId: 'v1', stationId: 'stations/corrupt', brand: 'Shell', cost: 60, distanceKm: 500, fuelAmountLiters: 30, homeCurrency: 'EUR', timestamp: ts('2026-12-10T10:00:00Z') },
+          lBlank: { userId: 'user123', vehicleId: 'v1', stationId: '   ', brand: 'Shell', cost: 60, distanceKm: 500, fuelAmountLiters: 30, homeCurrency: 'EUR', timestamp: ts('2026-12-12T10:00:00Z') },
+        },
+      });
+      vi.mocked(getAdminDb).mockReturnValue(db as never);
+
+      const res = makeRes();
+      await handler(makeReq('GET', '/api/rest?type=insights'), res);
+      expect(res.writeHead).toHaveBeenCalledWith(200, expect.anything());
+      const body = JSON.parse(vi.mocked(res.end).mock.calls[0][0] as string);
+      expect(getAllCalls).toEqual([['s1', 's2']]);
+      expect(getStationDocGetCalls()).toBe(0);
+      expect(body.bestValueStations[0]).toMatchObject({
+        key: 'station:s1',
+        label: 'Circle K M50',
+        stationId: 's1',
+      });
     });
   });
 });

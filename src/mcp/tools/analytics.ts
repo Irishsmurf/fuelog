@@ -10,46 +10,13 @@ import {
   type InsightStation,
   type InsightVehicle,
 } from '../../../packages/core/src/index.js';
+import {
+  fetchStationsForLogs,
+  readProfilePrefs,
+  toInsightLogs,
+  toInsightVehicles,
+} from '../insightsData.js';
 import type { ServerLog } from '../types.js';
-
-function extractTimestampMs(ts: ServerLog['timestamp'] | number | undefined): number {
-  if (typeof ts === 'number' && Number.isFinite(ts)) return ts;
-  if (ts && typeof ts === 'object') {
-    if (typeof ts.toMillis === 'function') return ts.toMillis();
-    if (typeof ts.toDate === 'function') return ts.toDate().getTime();
-  }
-  return 0;
-}
-
-function toInsightInputs(logs: ServerLog[]): InsightLog[] {
-  return logs.map((l) => ({
-    id: l.id,
-    at: extractTimestampMs(l.timestamp),
-    cost: l.cost ?? 0,
-    fuelAmountLiters: l.fuelAmountLiters ?? 0,
-    distanceKm: l.distanceKm ?? 0,
-    vehicleId: l.vehicleId,
-    brand: l.brand,
-    stationId: l.stationId,
-    homeCurrency: l.homeCurrency,
-    fillType: l.fillType,
-    missedPrevious: l.missedPrevious,
-  }));
-}
-
-function readProfilePrefs(profileDoc: { exists: boolean; data(): Record<string, unknown> | undefined }): {
-  homeCurrency: string;
-  monthlyBudget: number | null;
-} {
-  const data = profileDoc.exists ? profileDoc.data() : undefined;
-  const rawCurrency = data?.homeCurrency;
-  const homeCurrency = (typeof rawCurrency === 'string' ? rawCurrency.trim() : '') || 'EUR';
-  const rawBudget = data?.monthlyBudget;
-  const monthlyBudget = typeof rawBudget === 'number' && Number.isFinite(rawBudget) && rawBudget > 0
-    ? rawBudget
-    : null;
-  return { homeCurrency, monthlyBudget };
-}
 
 async function fetchLogs(
   userId: string,
@@ -85,47 +52,10 @@ async function fetchDriverInsightsData(userId: string, vehicleId?: string): Prom
     db.collection('userProfiles').doc(userId).get(),
   ]);
 
-  const logs = toInsightInputs(rawLogs);
-  const vehicles: InsightVehicle[] = vehiclesSnap.docs.map((d) => {
-    const data = d.data();
-    return {
-      id: d.id,
-      name: typeof data?.name === 'string' ? data.name : d.id,
-      ...(typeof data?.isArchived === 'boolean' ? { isArchived: data.isArchived } : {}),
-    };
-  });
+  const logs = toInsightLogs(rawLogs);
+  const vehicles = toInsightVehicles(vehiclesSnap.docs);
   const { homeCurrency, monthlyBudget } = readProfilePrefs(profileDoc);
-
-  const stationIds = [...new Set(
-    logs
-      .map((l) => (typeof l.stationId === 'string' ? l.stationId.trim() : ''))
-      .filter(Boolean),
-  )];
-  const stations: InsightStation[] = [];
-  if (stationIds.length > 0) {
-    const stationsCol = db.collection('stations');
-    if (typeof stationsCol?.doc === 'function') {
-      for (let i = 0; i < stationIds.length; i += 100) {
-        const chunkIds = stationIds.slice(i, i + 100);
-        const refs = chunkIds.map((sid) => stationsCol.doc(sid));
-        const snapDocs = typeof db.getAll === 'function'
-          ? await db.getAll(...refs)
-          : await Promise.all(refs.map((ref) => ref.get()));
-        snapDocs.forEach((doc, idx) => {
-          if (!doc?.exists) return;
-          const data = doc.data();
-          const name = typeof data?.name === 'string' ? data.name.trim() : '';
-          const brand = typeof data?.brand === 'string' ? data.brand.trim() : '';
-          if (!name && !brand) return;
-          stations.push({
-            id: doc.id || chunkIds[idx],
-            name,
-            ...(brand ? { brand } : {}),
-          });
-        });
-      }
-    }
-  }
+  const stations = await fetchStationsForLogs(db, logs);
 
   return { logs, vehicles, stations, homeCurrency, monthlyBudget };
 }
@@ -153,7 +83,7 @@ export function registerAnalyticsTools(server: McpServer, userId: string) {
     const totalSpent = logs.reduce((s, l) => s + (l.cost ?? 0), 0);
     const totalLiters = logs.reduce((s, l) => s + (l.fuelAmountLiters ?? 0), 0);
     const totalKm = logs.reduce((s, l) => s + (l.distanceKm ?? 0), 0);
-    const eff = aggregateIntervalEfficiency(toInsightInputs(logs));
+    const eff = aggregateIntervalEfficiency(toInsightLogs(logs));
 
     const result = {
       logCount: logs.length,
@@ -206,7 +136,7 @@ export function registerAnalyticsTools(server: McpServer, userId: string) {
       const totalSpent = logs.reduce((s, l) => s + (l.cost ?? 0), 0);
       const totalLiters = logs.reduce((s, l) => s + (l.fuelAmountLiters ?? 0), 0);
       const totalKm = logs.reduce((s, l) => s + (l.distanceKm ?? 0), 0);
-      const eff = aggregateIntervalEfficiency(toInsightInputs(logs));
+      const eff = aggregateIntervalEfficiency(toInsightLogs(logs));
       return {
         vehicleId,
         vehicleName: vehicleMap.get(vehicleId) ?? (vehicleId === '__unknown__' ? 'No vehicle' : vehicleId),

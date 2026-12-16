@@ -25,6 +25,16 @@ describe('normalizeBrandName', () => {
     expect(normalizeBrandName('7-Eleven')).toBe('7 eleven');
   });
 
+  it('preserves non-ASCII Japanese, Korean, and European letters while normalizing punctuation', () => {
+    expect(normalizeBrandName('出光')).toBe('出光');
+    expect(normalizeBrandName('ガソリン-スタンド')).toBe('ガソリン スタンド');
+    expect(normalizeBrandName('현대오일뱅크')).toBe('현대오일뱅크');
+    expect(normalizeBrandName('현대-오일뱅크 / 강남')).toBe('현대 오일뱅크 강남');
+    expect(normalizeBrandName('Straße')).toBe('straße');
+    expect(normalizeBrandName('Øl')).toBe('øl');
+    expect(normalizeBrandName('Café-Élan!')).toBe('cafe elan');
+  });
+
   it('returns empty string for blank or punctuation-only input', () => {
     expect(normalizeBrandName('')).toBe('');
     expect(normalizeBrandName('   ')).toBe('');
@@ -86,6 +96,24 @@ describe('buildCanonicalBrandList', () => {
     expect(brands).toHaveLength(1);
     expect(brands[0].label).toBe('Circle K');
     expect(brands[0].count).toBe(2);
+  });
+
+  it('canonicalizes non-ASCII Japanese, Korean, and European brand variants', () => {
+    const brands = buildCanonicalBrandList([
+      { brand: '出光' },
+      { brand: '  出光 ' },
+      { brand: '현대오일뱅크' },
+      { brand: '현대-오일뱅크' },
+      { brand: 'Straße' },
+      { brand: 'Øl' },
+    ]);
+    expect(brands.map((b) => [b.key, b.label, b.count])).toEqual([
+      ['出光', '出光', 2],
+      ['øl', 'Øl', 1],
+      ['straße', 'Straße', 1],
+      ['현대 오일뱅크', '현대-오일뱅크', 1],
+      ['현대오일뱅크', '현대오일뱅크', 1],
+    ]);
   });
 });
 
@@ -293,6 +321,28 @@ describe('detectEfficiencyAnomalies', () => {
       ['legacy-car', 30],
     ]);
   });
+
+  it('falls back to defaults on NaN options and matches trimmed vehicleId across partial chains', () => {
+    const logs: InsightLog[] = [
+      makeLog('t1', 1, 600, 40, { vehicleId: ' v1 ' }), // 15.0
+      makeLog('t2', 6, 300, 20, { vehicleId: 'v1', fillType: 'partial' }),
+      makeLog('t3', 11, 300, 20, { vehicleId: ' v1 ', fillType: 'full' }), // combined 15.0
+      makeLog('t4', 18, 600, 40, { vehicleId: 'v1' }), // 15.0
+      makeLog('t5', 25, 400, 40, { vehicleId: ' v1 ' }), // 10.0 (-33.3%)
+    ];
+
+    const anomalies = detectEfficiencyAnomalies(logs, vehicles, {
+      minCleanIntervals: Number.NaN,
+      minDropRatio: Number.NaN,
+    });
+    expect(anomalies).toHaveLength(1);
+    expect(anomalies[0]).toMatchObject({
+      vehicleId: 'v1',
+      vehicleName: 'VW Golf',
+      sampleCount: 4,
+      dropPercent: 33.3,
+    });
+  });
 });
 
 describe('predictNextRefuels', () => {
@@ -374,6 +424,28 @@ describe('predictNextRefuels', () => {
     expect(preds[0].estimatedCost).toBeNull();
     expect(preds[0].avgPricePerLitre).toBeNull();
   });
+
+  it('ignores future-dated logs in predictNextRefuels', () => {
+    const logs: InsightLog[] = [
+      { id: '1', at: base, cost: 60, fuelAmountLiters: 40, distanceKm: 500, vehicleId: 'v1' },
+      { id: '2', at: base + 10 * DAY_MS, cost: 60, fuelAmountLiters: 40, distanceKm: 500, vehicleId: 'v1' },
+      { id: '3', at: base + 20 * DAY_MS, cost: 60, fuelAmountLiters: 40, distanceKm: 500, vehicleId: 'v1' },
+      // Future-dated log beyond `now` must not affect lastFillMs, medianIntervalDays, or cost
+      { id: '4', at: base + 60 * DAY_MS, cost: 200, fuelAmountLiters: 80, distanceKm: 900, vehicleId: 'v1' },
+    ];
+
+    const preds = predictNextRefuels(logs, vehicles, base + 25 * DAY_MS);
+    expect(preds).toHaveLength(1);
+    expect(preds[0]).toMatchObject({
+      vehicleId: 'v1',
+      lastFillMs: base + 20 * DAY_MS,
+      predictedAtMs: base + 30 * DAY_MS,
+      daysUntil: 5,
+      medianIntervalDays: 10,
+      estimatedCost: 60,
+      avgPricePerLitre: 1.5,
+    });
+  });
 });
 
 describe('findBestValueStations', () => {
@@ -439,6 +511,34 @@ describe('findBestValueStations', () => {
     ];
     expect(findBestValueStations(logs, [], 'EUR', { nowMs: now })).toEqual([]);
     expect(findBestValueStations(logs, [], 'EUR', { nowMs: now, maxResults: 0 })).toEqual([]);
+  });
+
+  it('falls back from blank station.name to station.brand, then canonical log brand, then stationId', () => {
+    const fallbackStations: InsightStation[] = [
+      { id: 'st-blank-name', name: '   ', brand: 'Circle K' },
+      { id: 'st-blank-both', name: '  ', brand: '  ' },
+    ];
+    const logs: InsightLog[] = [
+      // Blank station.name with non-empty station.brand -> uses station.brand even when log brand is Unknown
+      { id: '1', at: now - 20 * DAY_MS, cost: 60, fuelAmountLiters: 40, distanceKm: 500, stationId: 'st-blank-name', brand: 'Unknown' },
+      { id: '2', at: now - 10 * DAY_MS, cost: 60, fuelAmountLiters: 40, distanceKm: 500, stationId: 'st-blank-name' },
+      // Blank station.name & brand -> uses canonical log brand
+      { id: '3', at: now - 18 * DAY_MS, cost: 64, fuelAmountLiters: 40, distanceKm: 500, stationId: 'st-blank-both', brand: 'applegreen' },
+      { id: '4', at: now - 8 * DAY_MS, cost: 64, fuelAmountLiters: 40, distanceKm: 500, stationId: 'st-blank-both', brand: 'Applegreen' },
+      // Missing station doc & no log brand -> falls back to stationId
+      { id: '5', at: now - 15 * DAY_MS, cost: 66, fuelAmountLiters: 40, distanceKm: 500, stationId: 'st-raw-id' },
+      { id: '6', at: now - 5 * DAY_MS, cost: 66, fuelAmountLiters: 40, distanceKm: 500, stationId: 'st-raw-id' },
+      // Expensive baseline logs so all three above have savings
+      { id: '7', at: now - 12 * DAY_MS, cost: 88, fuelAmountLiters: 40, distanceKm: 500, brand: 'Shell' },
+      { id: '8', at: now - 3 * DAY_MS, cost: 88, fuelAmountLiters: 40, distanceKm: 500, brand: 'Shell' },
+    ];
+
+    const res = findBestValueStations(logs, fallbackStations, 'EUR', { nowMs: now });
+    expect(res.map((r) => [r.stationId, r.label, r.brand])).toEqual([
+      ['st-blank-name', 'Circle K', 'Circle K'],
+      ['st-blank-both', 'Applegreen', 'Applegreen'],
+      ['st-raw-id', 'st-raw-id', undefined],
+    ]);
   });
 });
 

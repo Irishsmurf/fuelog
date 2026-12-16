@@ -7,12 +7,26 @@ const state = vi.hoisted(() => ({
   vehicles: [] as { id: string; data: () => Record<string, unknown> }[],
   stations: {} as Record<string, Record<string, unknown>>,
   minimalStationsStub: false,
+  useGetAll: false,
+  getAllCalls: [] as string[][],
+  stationDocGetCalls: 0,
   homeCurrency: 'EUR',
   monthlyBudget: undefined as number | undefined,
 }));
 
 vi.mock('../firebase-admin.js', () => ({
   getAdminDb: () => ({
+    ...(state.useGetAll
+      ? {
+          getAll: async (...refs: { id: string }[]) => {
+            state.getAllCalls.push(refs.map((r) => r.id));
+            return refs.map((ref) => {
+              const s = state.stations[ref.id];
+              return s ? { exists: true, id: ref.id, data: () => s } : { exists: false, id: ref.id, data: () => undefined };
+            });
+          },
+        }
+      : {}),
     collection: (col: string) => {
       if (col === 'stations' && state.minimalStationsStub) {
         return {
@@ -42,22 +56,29 @@ vi.mock('../firebase-admin.js', () => ({
       });
       return {
         ...makeQuery(),
-        doc: (id: string) => ({
-          get: async () => {
-            if (col === 'stations') {
-              const s = state.stations[id];
-              return s ? { exists: true, id, data: () => s } : { exists: false, id, data: () => undefined };
-            }
-            return {
-              exists: true,
-              id,
-              data: () => ({
-                homeCurrency: state.homeCurrency,
-                ...(state.monthlyBudget !== undefined ? { monthlyBudget: state.monthlyBudget } : {}),
-              }),
-            };
-          },
-        }),
+        doc: (id: string) => {
+          if (col === 'stations' && id.includes('/')) {
+            throw new Error(`Invalid station doc id: ${id}`);
+          }
+          return {
+            id,
+            get: async () => {
+              if (col === 'stations') {
+                state.stationDocGetCalls += 1;
+                const s = state.stations[id];
+                return s ? { exists: true, id, data: () => s } : { exists: false, id, data: () => undefined };
+              }
+              return {
+                exists: true,
+                id,
+                data: () => ({
+                  homeCurrency: state.homeCurrency,
+                  ...(state.monthlyBudget !== undefined ? { monthlyBudget: state.monthlyBudget } : {}),
+                }),
+              };
+            },
+          };
+        },
       };
     },
   }),
@@ -77,6 +98,9 @@ describe('MCP analytics tools and resources (interval efficiency)', () => {
     state.monthlyBudget = undefined;
     state.stations = {};
     state.minimalStationsStub = false;
+    state.useGetAll = false;
+    state.getAllCalls = [];
+    state.stationDocGetCalls = 0;
     state.vehicles = [{ id: 'v1', data: () => ({ userId: 'u1', name: 'Corolla' }) }];
     state.logs = [
       {
@@ -264,6 +288,66 @@ describe('MCP analytics tools and resources (interval efficiency)', () => {
     expect(minimalStubRes.bestValueStations[0]).toMatchObject({
       key: 'station:s1',
       label: 'Circle K',
+      stationId: 's1',
+    });
+  });
+
+  it('batches station lookups via db.getAll and skips corrupt stationId containing /', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-15T12:00:00Z'));
+
+    state.useGetAll = true;
+    state.getAllCalls = [];
+    state.stationDocGetCalls = 0;
+    state.stations = {
+      s1: { name: 'Circle K M50', brand: 'Circle K' },
+      s2: { name: 'Shell N7', brand: 'Shell' },
+    };
+    state.logs = [
+      {
+        id: 'l1',
+        data: () => ({
+          userId: 'u1', vehicleId: 'v1', stationId: 's1', brand: 'Circle K',
+          cost: 45, distanceKm: 500, fuelAmountLiters: 30, homeCurrency: 'EUR',
+          timestamp: ts('2026-12-01T10:00:00Z'),
+        }),
+      },
+      {
+        id: 'l2',
+        data: () => ({
+          userId: 'u1', vehicleId: 'v1', stationId: 's1', brand: 'Circle K',
+          cost: 45, distanceKm: 500, fuelAmountLiters: 30, homeCurrency: 'EUR',
+          timestamp: ts('2026-12-05T10:00:00Z'),
+        }),
+      },
+      {
+        id: 'l3',
+        data: () => ({
+          userId: 'u1', vehicleId: 'v1', stationId: 's2', brand: 'Shell',
+          cost: 60, distanceKm: 500, fuelAmountLiters: 30, homeCurrency: 'EUR',
+          timestamp: ts('2026-12-08T10:00:00Z'),
+        }),
+      },
+      {
+        id: 'lBad',
+        data: () => ({
+          userId: 'u1', vehicleId: 'v1', stationId: 'stations/corrupt', brand: 'Shell',
+          cost: 60, distanceKm: 500, fuelAmountLiters: 30, homeCurrency: 'EUR',
+          timestamp: ts('2026-12-10T10:00:00Z'),
+        }),
+      },
+    ];
+
+    const tools: Record<string, (args: Record<string, unknown>) => Promise<{ content: { text: string }[] }>> = {};
+    const server = { registerTool: (name: string, _def: unknown, fn: (typeof tools)[string]) => { tools[name] = fn; } };
+    registerAnalyticsTools(server as unknown as McpServer, 'u1');
+
+    const res = JSON.parse((await tools.get_driver_insights({})).content[0].text);
+    expect(state.getAllCalls).toEqual([['s1', 's2']]);
+    expect(state.stationDocGetCalls).toBe(0);
+    expect(res.bestValueStations[0]).toMatchObject({
+      key: 'station:s1',
+      label: 'Circle K M50',
       stationId: 's1',
     });
   });

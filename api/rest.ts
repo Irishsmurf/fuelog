@@ -8,8 +8,11 @@ import { log } from './_logger.js';
 // known to follow relative .ts imports; server code moves to Functions in step 3.
 import {
   aggregateIntervalEfficiency, computeDriverInsights, pricePerLitre, validateOdometerReading,
-  CURRENT_SCHEMA_VERSION, type InsightLog, type InsightStation, type InsightVehicle,
+  CURRENT_SCHEMA_VERSION,
 } from '../packages/core/src/index.js';
+import {
+  fetchStationsForLogs, readProfilePrefs, toInsightLogs, toInsightVehicles,
+} from '../src/mcp/insightsData.js';
 import type { ServerLog, ServerVehicle } from '../src/mcp/types.js';
 import type { z } from 'zod';
 import {
@@ -112,104 +115,6 @@ async function checkOdometerOrder(
     : `odometerKm (${odometerKm}) must be less than next reading (${check.bound})`;
 }
 
-interface ProfileDocLike {
-  exists: boolean;
-  data(): Record<string, unknown> | undefined;
-}
-
-function readProfilePrefs(profileDoc: ProfileDocLike): {
-  homeCurrency: string;
-  monthlyBudget: number | null;
-} {
-  const data = profileDoc.exists ? profileDoc.data() : undefined;
-  const rawCurrency = data?.homeCurrency;
-  const homeCurrency = (typeof rawCurrency === 'string' ? rawCurrency.trim() : '') || 'EUR';
-  const rawBudget = data?.monthlyBudget;
-  const monthlyBudget = typeof rawBudget === 'number' && Number.isFinite(rawBudget) && rawBudget > 0
-    ? rawBudget
-    : null;
-  return { homeCurrency, monthlyBudget };
-}
-
-function readHomeCurrency(profileDoc: ProfileDocLike): string {
-  return readProfilePrefs(profileDoc).homeCurrency;
-}
-
-function extractTimestampMs(ts: ServerLog['timestamp'] | number | undefined): number {
-  if (typeof ts === 'number' && Number.isFinite(ts)) return ts;
-  if (ts && typeof ts === 'object') {
-    if (typeof ts.toMillis === 'function') return ts.toMillis();
-    if (typeof ts.toDate === 'function') return ts.toDate().getTime();
-  }
-  return 0;
-}
-
-function toInsightLogs(logs: ServerLog[]): InsightLog[] {
-  return logs.map((l) => ({
-    id: l.id,
-    at: extractTimestampMs(l.timestamp),
-    cost: l.cost ?? 0,
-    fuelAmountLiters: l.fuelAmountLiters ?? 0,
-    distanceKm: l.distanceKm ?? 0,
-    vehicleId: l.vehicleId,
-    brand: l.brand,
-    stationId: l.stationId,
-    homeCurrency: l.homeCurrency,
-    fillType: l.fillType,
-    missedPrevious: l.missedPrevious,
-  }));
-}
-
-function toInsightVehicles(
-  docs: ReadonlyArray<{ id: string; data(): Record<string, unknown> }>,
-): InsightVehicle[] {
-  return docs.map((d) => {
-    const data = d.data();
-    return {
-      id: d.id,
-      name: typeof data?.name === 'string' ? data.name : d.id,
-      ...(typeof data?.isArchived === 'boolean' ? { isArchived: data.isArchived } : {}),
-    };
-  });
-}
-
-async function fetchStationsForLogs(
-  db: Firestore,
-  logs: ReadonlyArray<Pick<InsightLog, 'stationId'>>,
-): Promise<InsightStation[]> {
-  const stationIds = [...new Set(
-    logs
-      .map((l) => (typeof l.stationId === 'string' ? l.stationId.trim() : ''))
-      .filter(Boolean),
-  )];
-  if (stationIds.length === 0) return [];
-
-  const stationsCol = db.collection('stations');
-  if (typeof stationsCol?.doc !== 'function') return [];
-
-  const stations: InsightStation[] = [];
-  for (let i = 0; i < stationIds.length; i += 100) {
-    const chunkIds = stationIds.slice(i, i + 100);
-    const refs = chunkIds.map((sid) => stationsCol.doc(sid));
-    const snapDocs = typeof db.getAll === 'function'
-      ? await db.getAll(...refs)
-      : await Promise.all(refs.map((ref) => ref.get()));
-    snapDocs.forEach((doc, idx) => {
-      if (!doc?.exists) return;
-      const data = doc.data();
-      const name = typeof data?.name === 'string' ? data.name.trim() : '';
-      const brand = typeof data?.brand === 'string' ? data.brand.trim() : '';
-      if (!name && !brand) return;
-      stations.push({
-        id: doc.id || chunkIds[idx],
-        name,
-        ...(brand ? { brand } : {}),
-      });
-    });
-  }
-  return stations;
-}
-
 function sendResponse(res: ServerResponse, statusCode: number, data: unknown) {
   res.writeHead(statusCode, { 'Content-Type': 'application/json' });
   res.end(JSON.stringify(data));
@@ -288,7 +193,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
           if (odoErr) return sendResponse(res, 400, { error: odoErr });
         }
         const profileDoc = await db.collection('userProfiles').doc(userId).get();
-        const homeCurrency = readHomeCurrency(profileDoc);
+        const { homeCurrency } = readProfilePrefs(profileDoc);
         const data = {
           ...definedOnly(fields),
           userId,
@@ -483,7 +388,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
              db.collection('userProfiles').doc(userId).get(),
           ]);
 
-          const homeCurrency = readHomeCurrency(profileDoc);
+          const { homeCurrency } = readProfilePrefs(profileDoc);
           const logs = logsSnap.docs.map((d) => ({ id: d.id, ...d.data() } as ServerLog));
 
           const totalSpent = logs.reduce((s, l) => s + (l.cost ?? 0), 0);

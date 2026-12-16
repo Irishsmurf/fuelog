@@ -26,7 +26,7 @@ Turn raw fuel logs into proactive savings, anomaly detection, and cadence intell
    - Computes median days between fill-ups per active vehicle (excluding same-day `< 0.5d` top-offs) and estimates next fill date & expected fill cost with 1-tap `/log?vehicleId=<id>` deep-linking.
 4. **Best-Value Station Coach & Fuzzy Brand Grouping (`findBestValueStations`, `normalizeBrandName`, `buildCanonicalBrandList`):**
    - Groups trailing 90-day fill-ups strictly within matching `homeCurrency` by `stationId` or normalized brand name (`Circle-K` -> `Circle K`), computes weighted avg price/L savings vs overall baseline, and estimates monthly savings.
-5. **Interfaces:** `@fuelog/core/src/insights.ts`, `GET /api/rest/insights`, MCP `get_driver_insights`, Nocturne Dashboard `InsightsSection`, QuickLog `?vehicleId=` + canonical brand pills, and normalized History brand filters.
+5. **Interfaces:** `@fuelog/core/src/insights.ts`, `GET /api/rest?type=insights`, MCP `get_driver_insights`, Nocturne Dashboard `InsightsSection`, QuickLog `?vehicleId=` + canonical brand pills, and normalized History brand filters.
 
 ### Epic 2 — Vehicle Maintenance, Service Log & Total Cost of Ownership (`PR 3` + `PR 4`)
 Expand Fuelog from fuel-only tracking into complete garage health and per-km/mile TCO:
@@ -38,7 +38,7 @@ Expand Fuelog from fuel-only tracking into complete garage health and per-km/mil
    - Uses only the latest service record per `(vehicleId, category)` with due targets, comparing `nextDueOdometerKm` against the vehicle's latest known fuel/service odometer and `nextDueDate` against now (`overdue`, `due_soon` within `1000 km` or `30 days`, `upcoming`).
 3. **Total Cost of Ownership (`computeTotalCostOfOwnership`):**
    - Combines fuel + maintenance spend per vehicle or fleet into Fuel vs Maintenance split shares, category breakdowns, and true total cost per `km` / `mi`.
-4. **Interfaces:** Lazy-loaded `/maintenance` route (keeping 4-tab `BottomNav` clean), accessible `MaintenanceSheet` drawer with smart presets (`+10,000 km`, `+15,000 km`, `+6 mo`, `+1 yr`), Dashboard TCO + Urgent Service Alert card, `VehicleCard` service shortcut, REST `/api/rest/maintenance*`, and MCP `list_maintenance` / `log_maintenance` / `get_maintenance_reminders`.
+4. **Interfaces:** Lazy-loaded `/maintenance` route (keeping 4-tab `BottomNav` clean), accessible `MaintenanceSheet` drawer with smart presets (`+10,000 km`, `+15,000 km`, `+6 mo`, `+1 yr`), Dashboard TCO + Urgent Service Alert card, `VehicleCard` service shortcut, REST `/api/rest?type=maintenance*`, and MCP `list_maintenance` / `log_maintenance` / `get_maintenance_reminders`.
 
 ### Epic 3 — Everyday Logging Velocity, Appearance & Receipt AI v2 (`PR 5`)
 1. **3-Way Theme Preference (`System / Light / Dark`):** Explicit `themePreference` persisted in `localStorage` with automatic migration from legacy `'theme'` and live OS `matchMedia` tracking while preserving navbar toggle compatibility.

@@ -2,11 +2,14 @@ import type { IncomingMessage, ServerResponse } from 'http';
 import { URL } from 'url';
 import { validateToken, hasScope } from '../src/mcp/auth.js';
 import { getAdminDb } from '../src/mcp/firebase-admin.js';
-import { Timestamp, AggregateField } from 'firebase-admin/firestore';
+import { Timestamp, type Firestore } from 'firebase-admin/firestore';
 import { log } from './_logger.js';
 // Relative import (not '@fuelog/core'): Vercel compiles api/ itself and is
 // known to follow relative .ts imports; server code moves to Functions in step 3.
-import { mpgUK, kmPerLitre, litresPer100km, pricePerLitre, CURRENT_SCHEMA_VERSION } from '../packages/core/src/index.js';
+import {
+  aggregateIntervalEfficiency, pricePerLitre, validateOdometerReading, CURRENT_SCHEMA_VERSION,
+  type IntervalLogInput,
+} from '../packages/core/src/index.js';
 import type { ServerLog, ServerVehicle } from '../src/mcp/types.js';
 import type { z } from 'zod';
 import {
@@ -66,6 +69,52 @@ async function readValidBody<S extends z.ZodType>(req: IncomingMessage, schema: 
 /** Removes keys whose value is undefined (Firestore rejects them). */
 function definedOnly<T extends Record<string, unknown>>(obj: T): Partial<T> {
   return Object.fromEntries(Object.entries(obj).filter(([, v]) => v !== undefined)) as Partial<T>;
+}
+
+async function verifyVehicleOwnership(
+  db: Firestore,
+  userId: string,
+  vehicleId: string,
+): Promise<string | null> {
+  const vehicleDoc = await db.collection('vehicles').doc(vehicleId).get();
+  if (!vehicleDoc.exists || vehicleDoc.data()?.userId !== userId) {
+    return 'Invalid vehicleId: vehicle not found or not owned by user';
+  }
+  return null;
+}
+
+async function checkOdometerOrder(
+  db: Firestore,
+  userId: string,
+  vehicleId: string,
+  atMs: number,
+  odometerKm: number,
+  excludeLogId?: string,
+): Promise<string | null> {
+  const logsSnap = await db.collection('fuelLogs')
+    .where('userId', '==', userId)
+    .where('vehicleId', '==', vehicleId)
+    .get();
+  const entries = logsSnap.docs.flatMap((d) => {
+    const data = d.data();
+    const at = data.timestamp?.toMillis?.() ?? data.timestamp?.toDate?.()?.getTime?.();
+    if (typeof at !== 'number') return [];
+    return [{
+      id: d.id,
+      at,
+      ...(typeof data.odometerKm === 'number' ? { odometerKm: data.odometerKm } : {}),
+    }];
+  });
+  const check = validateOdometerReading(entries, atMs, odometerKm, excludeLogId);
+  if (check.ok) return null;
+  return check.reason === 'not_above_previous'
+    ? `odometerKm (${odometerKm}) must be greater than previous reading (${check.bound})`
+    : `odometerKm (${odometerKm}) must be less than next reading (${check.bound})`;
+}
+
+function readHomeCurrency(profileDoc: { exists: boolean; data(): Record<string, unknown> | undefined }): string {
+  const raw = profileDoc.exists ? profileDoc.data()?.homeCurrency : undefined;
+  return (typeof raw === 'string' ? raw.trim() : '') || 'EUR';
 }
 
 function sendResponse(res: ServerResponse, statusCode: number, data: unknown) {
@@ -136,10 +185,22 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
         const parsed = await readValidBody(req, logCreateSchema);
         if (!parsed.ok) return sendResponse(res, parsed.status, { error: parsed.error });
         const { timestamp, ...fields } = parsed.data;
+        if (fields.vehicleId) {
+          const vehicleErr = await verifyVehicleOwnership(db, userId, fields.vehicleId);
+          if (vehicleErr) return sendResponse(res, 400, { error: vehicleErr });
+        }
+        const ts = timestamp ? Timestamp.fromDate(new Date(timestamp)) : Timestamp.now();
+        if (fields.odometerKm !== undefined && fields.vehicleId) {
+          const odoErr = await checkOdometerOrder(db, userId, fields.vehicleId, ts.toMillis(), fields.odometerKm);
+          if (odoErr) return sendResponse(res, 400, { error: odoErr });
+        }
+        const profileDoc = await db.collection('userProfiles').doc(userId).get();
+        const homeCurrency = readHomeCurrency(profileDoc);
         const data = {
           ...definedOnly(fields),
           userId,
-          timestamp: timestamp ? Timestamp.fromDate(new Date(timestamp)) : Timestamp.now(),
+          homeCurrency,
+          timestamp: ts,
           source: 'api',
           schemaVersion: CURRENT_SCHEMA_VERSION,
         };
@@ -161,6 +222,27 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
         if (timestamp) updates.timestamp = Timestamp.fromDate(new Date(timestamp));
         if (Object.keys(updates).length === 0) {
           return sendResponse(res, 400, { error: 'No updatable fields provided' });
+        }
+        if (fields.vehicleId) {
+          const vehicleErr = await verifyVehicleOwnership(db, userId, fields.vehicleId);
+          if (vehicleErr) return sendResponse(res, 400, { error: vehicleErr });
+        }
+        const existing = doc.data()!;
+        const effectiveVehicleId = (fields.vehicleId ?? existing.vehicleId) as string | undefined;
+        const effectiveOdometerKm = fields.odometerKm !== undefined
+          ? fields.odometerKm
+          : (existing.odometerKm as number | undefined);
+        const atMs = timestamp
+          ? new Date(timestamp).getTime()
+          : (existing.timestamp?.toMillis?.() ?? existing.timestamp?.toDate?.()?.getTime?.());
+        if (
+          (fields.odometerKm !== undefined || timestamp !== undefined || fields.vehicleId !== undefined)
+          && effectiveOdometerKm !== undefined
+          && effectiveVehicleId
+          && typeof atMs === 'number'
+        ) {
+          const odoErr = await checkOdometerOrder(db, userId, effectiveVehicleId, atMs, effectiveOdometerKm, id);
+          if (odoErr) return sendResponse(res, 400, { error: odoErr });
         }
 
         await docRef.update(updates);
@@ -233,14 +315,35 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
            if (!doc.exists || doc.data()?.userId !== userId) {
              return sendResponse(res, 404, { error: 'Vehicle not found' });
            }
-           if (updates.isDefault) {
+           if (updates.isArchived === true && doc.data()?.isDefault) {
+             updates.isDefault = false;
+             const allVehiclesSnap = await db.collection('vehicles')
+               .where('userId', '==', userId)
+               .get();
+             const nextDefault = allVehiclesSnap.docs.find(
+               (d) => d.id !== id && !d.data().isArchived,
+             );
+             if (nextDefault) {
+               const batch = db.batch();
+               batch.update(docRef, updates);
+               batch.update(nextDefault.ref, { isDefault: true });
+               await batch.commit();
+               return sendResponse(res, 200, { success: true });
+             }
+           } else if (updates.isArchived === true && updates.isDefault) {
+             updates.isDefault = false;
+           } else if (Boolean(doc.data()?.isArchived) && updates.isArchived !== false && updates.isDefault) {
+             return sendResponse(res, 400, { error: 'Archived vehicles cannot be set as default' });
+           } else if (updates.isDefault) {
              const existingSnapshot = await db.collection('vehicles')
                .where('userId', '==', userId)
                .where('isDefault', '==', true)
                .get();
              const batch = db.batch();
              existingSnapshot.docs.forEach(d => { if (d.id !== id) batch.update(d.ref, { isDefault: false }); });
+             batch.update(docRef, updates);
              await batch.commit();
+             return sendResponse(res, 200, { success: true });
            }
            await docRef.update(updates);
            return sendResponse(res, 200, { success: true });
@@ -282,23 +385,29 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
           if (startDate) q = q.where('timestamp', '>=', Timestamp.fromDate(new Date(startDate)));
           if (endDate) q = q.where('timestamp', '<=', Timestamp.fromDate(new Date(endDate + 'T23:59:59Z')));
 
-          const [aggSnap, profileDoc] = await Promise.all([
-             q.aggregate({
-               totalSpent: AggregateField.sum('cost'),
-               totalLiters: AggregateField.sum('fuelAmountLiters'),
-               totalKm: AggregateField.sum('distanceKm'),
-               logCount: AggregateField.count(),
-             }).get(),
-             db.collection('userProfiles').doc(userId).get()
+          const [logsSnap, profileDoc] = await Promise.all([
+             q.get(),
+             db.collection('userProfiles').doc(userId).get(),
           ]);
 
-          const aggData = aggSnap.data();
-          const homeCurrency = profileDoc.exists ? (profileDoc.data()?.homeCurrency ?? 'EUR') : 'EUR';
+          const homeCurrency = readHomeCurrency(profileDoc);
+          const logs = logsSnap.docs.map((d) => ({ id: d.id, ...d.data() } as ServerLog));
 
-          const totalSpent = aggData.totalSpent ?? 0;
-          const totalLiters = aggData.totalLiters ?? 0;
-          const totalKm = aggData.totalKm ?? 0;
-          const logCount = aggData.logCount ?? 0;
+          const totalSpent = logs.reduce((s, l) => s + (l.cost ?? 0), 0);
+          const totalLiters = logs.reduce((s, l) => s + (l.fuelAmountLiters ?? 0), 0);
+          const totalKm = logs.reduce((s, l) => s + (l.distanceKm ?? 0), 0);
+          const logCount = logs.length;
+
+          const intervalInputs: IntervalLogInput[] = logs.map((l) => ({
+            id: l.id,
+            at: l.timestamp?.toMillis?.() ?? l.timestamp?.toDate?.()?.getTime?.() ?? 0,
+            vehicleId: l.vehicleId,
+            distanceKm: l.distanceKm ?? 0,
+            fuelAmountLiters: l.fuelAmountLiters ?? 0,
+            fillType: l.fillType,
+            missedPrevious: l.missedPrevious,
+          }));
+          const eff = aggregateIntervalEfficiency(intervalInputs);
 
           const result = {
             logCount,
@@ -307,9 +416,10 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
             totalFuelLiters: Math.round(totalLiters * 100) / 100,
             totalDistanceKm: Math.round(totalKm * 100) / 100,
             efficiency: {
-              kml: kmPerLitre(totalKm, totalLiters),
-              l100km: litresPer100km(totalKm, totalLiters),
-              mpgUK: mpgUK(totalKm, totalLiters),
+              kml: eff.kmPerLitre,
+              l100km: eff.litresPer100km,
+              mpgUK: eff.mpgUK,
+              mpgUS: eff.mpgUS,
             },
             avgCostPerLiter: pricePerLitre(totalSpent, totalLiters),
             avgCostPerKm: totalKm > 0 ? Math.round((totalSpent / totalKm) * 10000) / 10000 : null,

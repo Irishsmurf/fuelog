@@ -129,6 +129,22 @@ describe('migrateDerivedLogFields', () => {
         const r = await migrateDerivedLogFields(f.db, { apply: true, lookups: l, ...fast });
         expect(r).toMatchObject({ stationsUnresolved: 2, done: true });
     });
+
+    it('clears kmPerLitre on partial and missedPrevious logs while preserving pricePerLitre', async () => {
+        const logs = [
+            log('a', 1, { odometerKm: 1000, pricePerLitre: 1.5, kmPerLitre: 12.5 }),
+            log('b', 2, { odometerKm: 1300, distanceKm: 300, fillType: 'partial', pricePerLitre: 1.5, kmPerLitre: 7.5 }),
+            log('c', 3, { odometerKm: 1600, distanceKm: 300, missedPrevious: true, pricePerLitre: 1.5, kmPerLitre: 7.5 }),
+        ];
+        const f = fakeFirestore(asDocs(logs));
+        const r = await migrateDerivedLogFields(f.db, { apply: true, skipStations: true, ...fast });
+        expect(r).toMatchObject({ valuesUpdated: 2, logsWritten: 2, done: true });
+        expect(f.store.get('fuelLogs/a')?.kmPerLitre).toBe(12.5);
+        expect(f.store.get('fuelLogs/b')?.kmPerLitre).toBeUndefined();
+        expect(f.store.get('fuelLogs/b')?.pricePerLitre).toBe(1.5);
+        expect(f.store.get('fuelLogs/c')?.kmPerLitre).toBeUndefined();
+        expect(f.store.get('fuelLogs/c')?.pricePerLitre).toBe(1.5);
+    });
 });
 
 describe('runPendingMigrations', () => {

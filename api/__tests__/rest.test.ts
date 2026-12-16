@@ -238,4 +238,249 @@ describe('REST API input validation', () => {
       expect(del).not.toHaveBeenCalled();
     });
   });
+
+  describe('domain invariants: homeCurrency, vehicleId, odometerKm, archiving, analytics', () => {
+    function setupFakeDb(opts: {
+      profile?: Record<string, unknown> | null;
+      vehicles?: Record<string, Record<string, unknown>>;
+      logs?: Record<string, Record<string, unknown>>;
+    }) {
+      const addedLogs: Record<string, unknown>[] = [];
+      const updatedDocs: { path: string; data: Record<string, unknown> }[] = [];
+      const batchUpdates: { path: string; data: Record<string, unknown> }[] = [];
+      const batchCommit = vi.fn(async () => {});
+
+      const makeDocRef = (col: string, id: string) => ({
+        id,
+        path: `${col}/${id}`,
+        get: async () => {
+          if (col === 'userProfiles') {
+            return opts.profile
+              ? { exists: true, id, data: () => opts.profile }
+              : { exists: false, id, data: () => undefined };
+          }
+          if (col === 'vehicles') {
+            const d = opts.vehicles?.[id];
+            return d ? { exists: true, id, data: () => d } : { exists: false, id, data: () => undefined };
+          }
+          if (col === 'fuelLogs') {
+            const d = opts.logs?.[id];
+            return d ? { exists: true, id, data: () => d } : { exists: false, id, data: () => undefined };
+          }
+          return { exists: false, id, data: () => undefined };
+        },
+        update: vi.fn(async (data: Record<string, unknown>) => {
+          updatedDocs.push({ path: `${col}/${id}`, data });
+        }),
+      });
+
+      const makeQuery = (col: string, filters: [string, string, unknown][] = []) => ({
+        where: (field: string, op: string, val: unknown) => makeQuery(col, [...filters, [field, op, val]]),
+        orderBy: () => makeQuery(col, filters),
+        limit: () => makeQuery(col, filters),
+        get: async () => {
+          const source = col === 'vehicles' ? (opts.vehicles ?? {}) : col === 'fuelLogs' ? (opts.logs ?? {}) : {};
+          const docs = Object.entries(source)
+            .filter(([, d]) => filters.every(([f, op, v]) => {
+              if (op === '==') return d[f] === v;
+              return true;
+            }))
+            .map(([id, d]) => ({
+              id,
+              ref: makeDocRef(col, id),
+              data: () => d,
+            }));
+          return { docs };
+        },
+      });
+
+      const db = {
+        collection: (col: string) => ({
+          doc: (id: string) => makeDocRef(col, id),
+          add: vi.fn(async (data: Record<string, unknown>) => {
+            addedLogs.push(data);
+            return { id: `new-${addedLogs.length}` };
+          }),
+          ...makeQuery(col),
+        }),
+        batch: () => ({
+          update: (ref: { path: string }, data: Record<string, unknown>) => {
+            batchUpdates.push({ path: ref.path, data });
+          },
+          commit: batchCommit,
+        }),
+      };
+
+      return { db, addedLogs, updatedDocs, batchUpdates, batchCommit };
+    }
+
+    it('stamps homeCurrency from userProfiles on POST /api/rest?type=logs and falls back to EUR when empty', async () => {
+      const { getAdminDb } = await import('../../src/mcp/firebase-admin.js');
+      const { db, addedLogs } = setupFakeDb({ profile: { homeCurrency: 'GBP' } });
+      vi.mocked(getAdminDb).mockReturnValue(db as never);
+
+      const res = makeRes();
+      await handler(makeReq('POST', '/api/rest?type=logs', { brand: 'Shell', cost: 50, distanceKm: 400, fuelAmountLiters: 35 }), res);
+      expect(res.writeHead).toHaveBeenCalledWith(201, expect.anything());
+      expect(addedLogs[0]).toMatchObject({ homeCurrency: 'GBP', userId: 'user123' });
+
+      const blank = setupFakeDb({ profile: { homeCurrency: '   ' } });
+      vi.mocked(getAdminDb).mockReturnValue(blank.db as never);
+      const resBlank = makeRes();
+      await handler(makeReq('POST', '/api/rest?type=logs', { brand: 'Shell', cost: 50, distanceKm: 400, fuelAmountLiters: 35 }), resBlank);
+      expect(resBlank.writeHead).toHaveBeenCalledWith(201, expect.anything());
+      expect(blank.addedLogs[0]).toMatchObject({ homeCurrency: 'EUR', userId: 'user123' });
+    });
+
+    it('rejects POST/PUT with missing or foreign vehicleId (400)', async () => {
+      const { getAdminDb } = await import('../../src/mcp/firebase-admin.js');
+      const { db, addedLogs, updatedDocs } = setupFakeDb({
+        vehicles: { other: { userId: 'victim', isDefault: true } },
+        logs: { l1: { userId: 'user123', vehicleId: 'v1', cost: 50, distanceKm: 400, fuelAmountLiters: 35 } },
+      });
+      vi.mocked(getAdminDb).mockReturnValue(db as never);
+
+      const resMissing = makeRes();
+      await handler(makeReq('POST', '/api/rest?type=logs', { brand: 'Shell', cost: 50, distanceKm: 400, fuelAmountLiters: 35, vehicleId: 'missing' }), resMissing);
+      expect(resMissing.writeHead).toHaveBeenCalledWith(400, expect.anything());
+
+      const resForeign = makeRes();
+      await handler(makeReq('POST', '/api/rest?type=logs', { brand: 'Shell', cost: 50, distanceKm: 400, fuelAmountLiters: 35, vehicleId: 'other' }), resForeign);
+      expect(resForeign.writeHead).toHaveBeenCalledWith(400, expect.anything());
+      expect(addedLogs).toHaveLength(0);
+
+      const resPut = makeRes();
+      await handler(makeReq('PUT', '/api/rest?type=logs&id=l1', { vehicleId: 'other' }), resPut);
+      expect(resPut.writeHead).toHaveBeenCalledWith(400, expect.anything());
+      expect(updatedDocs).toHaveLength(0);
+    });
+
+    it('validates odometerKm ordering on POST and PUT (allowing self-update)', async () => {
+      const { getAdminDb } = await import('../../src/mcp/firebase-admin.js');
+      const ts = (iso: string) => ({ toMillis: () => new Date(iso).getTime() });
+      const { db, addedLogs, updatedDocs } = setupFakeDb({
+        profile: { homeCurrency: 'EUR' },
+        vehicles: { v1: { userId: 'user123' } },
+        logs: {
+          l1: { userId: 'user123', vehicleId: 'v1', odometerKm: 1000, timestamp: ts('2026-01-01T10:00:00Z') },
+          l2: { userId: 'user123', vehicleId: 'v1', odometerKm: 1500, timestamp: ts('2026-01-10T10:00:00Z') },
+        },
+      });
+      vi.mocked(getAdminDb).mockReturnValue(db as never);
+
+      // Violates previous reading (<= 1000)
+      const resLow = makeRes();
+      await handler(makeReq('POST', '/api/rest?type=logs', {
+        brand: 'Shell', cost: 50, distanceKm: 100, fuelAmountLiters: 10,
+        vehicleId: 'v1', odometerKm: 950, timestamp: '2026-01-05T10:00:00Z',
+      }), resLow);
+      expect(resLow.writeHead).toHaveBeenCalledWith(400, expect.anything());
+
+      // Violates next reading (>= 1500)
+      const resHigh = makeRes();
+      await handler(makeReq('POST', '/api/rest?type=logs', {
+        brand: 'Shell', cost: 50, distanceKm: 100, fuelAmountLiters: 10,
+        vehicleId: 'v1', odometerKm: 1600, timestamp: '2026-01-05T10:00:00Z',
+      }), resHigh);
+      expect(resHigh.writeHead).toHaveBeenCalledWith(400, expect.anything());
+      expect(addedLogs).toHaveLength(0);
+
+      // Valid between 1000 and 1500
+      const resOk = makeRes();
+      await handler(makeReq('POST', '/api/rest?type=logs', {
+        brand: 'Shell', cost: 50, distanceKm: 250, fuelAmountLiters: 20,
+        vehicleId: 'v1', odometerKm: 1250, timestamp: '2026-01-05T10:00:00Z',
+      }), resOk);
+      expect(resOk.writeHead).toHaveBeenCalledWith(201, expect.anything());
+      expect(addedLogs).toHaveLength(1);
+
+      // PUT updating l2's own odometerKm to 1600 (> 1000) succeeds (excludeId ignores l2's old 1500)
+      const resPutOk = makeRes();
+      await handler(makeReq('PUT', '/api/rest?type=logs&id=l2', { odometerKm: 1600 }), resPutOk);
+      expect(resPutOk.writeHead).toHaveBeenCalledWith(200, expect.anything());
+      expect(updatedDocs).toEqual([{ path: 'fuelLogs/l2', data: { odometerKm: 1600 } }]);
+
+      // PUT updating l2's odometerKm below l1 (900) fails (400)
+      const resPutBad = makeRes();
+      await handler(makeReq('PUT', '/api/rest?type=logs&id=l2', { odometerKm: 900 }), resPutBad);
+      expect(resPutBad.writeHead).toHaveBeenCalledWith(400, expect.anything());
+    });
+
+    it('clears isDefault and promotes next active vehicle when archiving default via PUT', async () => {
+      const { getAdminDb } = await import('../../src/mcp/firebase-admin.js');
+      const { db, batchUpdates, batchCommit } = setupFakeDb({
+        vehicles: {
+          v1: { userId: 'user123', isDefault: true, isArchived: false },
+          v2: { userId: 'user123', isDefault: false, isArchived: true },
+          v3: { userId: 'user123', isDefault: false, isArchived: false },
+        },
+      });
+      vi.mocked(getAdminDb).mockReturnValue(db as never);
+
+      const res = makeRes();
+      await handler(makeReq('PUT', '/api/rest?type=vehicles&id=v1', { isArchived: true }), res);
+      expect(res.writeHead).toHaveBeenCalledWith(200, expect.anything());
+      expect(batchUpdates).toEqual([
+        { path: 'vehicles/v1', data: { isArchived: true, isDefault: false } },
+        { path: 'vehicles/v3', data: { isDefault: true } },
+      ]);
+      expect(batchCommit).toHaveBeenCalledTimes(1);
+    });
+
+    it('rejects setting an archived vehicle as default via PUT unless unarchived in the same request', async () => {
+      const { getAdminDb } = await import('../../src/mcp/firebase-admin.js');
+      const { db, updatedDocs, batchUpdates, batchCommit } = setupFakeDb({
+        vehicles: {
+          v1: { userId: 'user123', isDefault: true, isArchived: false },
+          v2: { userId: 'user123', isDefault: false, isArchived: true },
+        },
+      });
+      vi.mocked(getAdminDb).mockReturnValue(db as never);
+
+      const resBlocked = makeRes();
+      await handler(makeReq('PUT', '/api/rest?type=vehicles&id=v2', { isDefault: true }), resBlocked);
+      expect(resBlocked.writeHead).toHaveBeenCalledWith(400, expect.anything());
+      expect(resBlocked.end).toHaveBeenCalledWith(expect.stringContaining('Archived vehicles cannot be set as default'));
+      expect(updatedDocs).toHaveLength(0);
+      expect(batchUpdates).toHaveLength(0);
+
+      const resUnarchive = makeRes();
+      await handler(makeReq('PUT', '/api/rest?type=vehicles&id=v2', { isArchived: false, isDefault: true }), resUnarchive);
+      expect(resUnarchive.writeHead).toHaveBeenCalledWith(200, expect.anything());
+      expect(batchUpdates).toEqual([
+        { path: 'vehicles/v1', data: { isDefault: false } },
+        { path: 'vehicles/v2', data: { isArchived: false, isDefault: true } },
+      ]);
+      expect(batchCommit).toHaveBeenCalledTimes(1);
+    });
+
+    it('computes analytics efficiency with full-to-full intervals and includes mpgUS', async () => {
+      const { hasScope } = await import('../../src/mcp/auth.js');
+      const { getAdminDb } = await import('../../src/mcp/firebase-admin.js');
+      vi.mocked(hasScope).mockImplementation((_id, s) => s === 'read:logs');
+      const ts = (iso: string) => ({ toMillis: () => new Date(iso).getTime() });
+      const { db } = setupFakeDb({
+        profile: { homeCurrency: 'EUR' },
+        logs: {
+          l1: { userId: 'user123', vehicleId: 'v1', cost: 60, distanceKm: 500, fuelAmountLiters: 40, fillType: 'full', timestamp: ts('2026-01-01T10:00:00Z') },
+          l2: { userId: 'user123', vehicleId: 'v1', cost: 30, distanceKm: 200, fuelAmountLiters: 20, fillType: 'partial', timestamp: ts('2026-01-05T10:00:00Z') },
+          // l2 is unclosed trailing partial; only l1's 500km / 40L = 12.5 km/L should count!
+        },
+      });
+      vi.mocked(getAdminDb).mockReturnValue(db as never);
+
+      const res = makeRes();
+      await handler(makeReq('GET', '/api/rest?type=analytics'), res);
+      expect(res.writeHead).toHaveBeenCalledWith(200, expect.anything());
+      const body = JSON.parse(vi.mocked(res.end).mock.calls[0][0] as string);
+      expect(body.logCount).toBe(2);
+      expect(body.totalSpent).toBe(90);
+      expect(body.totalFuelLiters).toBe(60);
+      expect(body.totalDistanceKm).toBe(700);
+      expect(body.efficiency.kml).toBeCloseTo(12.5, 5);
+      expect(body.efficiency.l100km).toBeCloseTo(8, 5);
+      expect(body.efficiency.mpgUS).toBeGreaterThan(29);
+      expect(body.efficiency.mpgUK).toBeGreaterThan(35);
+    });
+  });
 });

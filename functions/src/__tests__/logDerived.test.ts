@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import {
-    handleLogDerivedWrite, nextReadingAfter, odometerInputsChanged, planDistanceUpdates, rateDate, valuePatch,
+    handleLogDerivedWrite, inputsOf, nextReadingAfter, odometerInputsChanged, planDistanceUpdates, rateDate, valuePatch,
     type DerivedLog, type GroupLog, type Lookups,
 } from '../logDerived';
 import { fakeFirestore, ts, DAY } from './fakeFirestore';
@@ -51,6 +51,16 @@ describe('pure helpers', () => {
 
     it('valuePatch removes values that can no longer be derived', () => {
         expect(valuePatch({ cost: 0, fuelAmountLiters: 40, pricePerLitre: 1.5 })).toEqual({ pricePerLitre: null });
+    });
+
+    it('valuePatch omits or clears kmPerLitre for partial fills and missedPrevious logs', () => {
+        const partial = log('p', 1, 1000, { cost: 60, fuelAmountLiters: 40, distanceKm: 600, fillType: 'partial' });
+        expect(valuePatch(partial)).toEqual({ pricePerLitre: 1.5 });
+        expect(valuePatch({ ...partial, pricePerLitre: 1.5, kmPerLitre: 15 })).toEqual({ kmPerLitre: null });
+
+        const missed = log('m', 1, 1000, { cost: 60, fuelAmountLiters: 40, distanceKm: 600, missedPrevious: true });
+        expect(valuePatch(missed)).toEqual({ pricePerLitre: 1.5 });
+        expect(valuePatch({ ...missed, pricePerLitre: 1.5, kmPerLitre: 15 })).toEqual({ kmPerLitre: null });
     });
 
     it('odometerInputsChanged ignores edits that cannot move a distance', () => {
@@ -238,6 +248,89 @@ describe('handleLogDerivedWrite: station', () => {
         await write(f, 'b', strip(log('b', 2, undefined, { latitude: 53, longitude: -6, stationId: 'mine' })), 'e1', lookups);
         expect(lookups.findStation).not.toHaveBeenCalled();
         expect(doc(f, 'b').stationId).toBe('mine');
+    });
+
+    it('re-links stationId when coordinates change and converges without looping', async () => {
+        const esso = { id: 'node/2', osmId: 'node/2', name: 'Esso', brand: 'Esso', latitude: 54, longitude: -7 };
+        const f = seed([]);
+        const findStation = vi.fn(async (lat: number) => (lat === 53 ? shell : esso));
+        const lookups = { ...noLookups(), findStation };
+        await write(f, 'b', strip(log('b', 2, undefined, { latitude: 53, longitude: -6 })), 'e1', lookups);
+        expect(doc(f, 'b').stationId).toBe('node_1');
+
+        await write(f, 'b', { ...doc(f, 'b'), latitude: 54, longitude: -7 }, 'e2', lookups);
+        expect(doc(f, 'b').stationId).toBe('node_2');
+        expect(findStation).toHaveBeenCalledTimes(2);
+
+        // Re-firing with the updated stationId is a no-op.
+        const current = doc(f, 'b');
+        expect(await handleLogDerivedWrite(f.db, 'e3', 'b', { ...current, stationId: 'node_1' }, current, lookups)).toBe('skipped');
+    });
+
+    it('clears stale stationId when coordinates move away from any station', async () => {
+        const f = seed([]);
+        const findStation = vi.fn(async (lat: number) => (lat === 53 ? shell : null));
+        const lookups = { ...noLookups(), findStation };
+        await write(f, 'b', strip(log('b', 2, undefined, { latitude: 53, longitude: -6 })), 'e1', lookups);
+        expect(doc(f, 'b').stationId).toBe('node_1');
+
+        await write(f, 'b', { ...doc(f, 'b'), latitude: 10, longitude: 10 }, 'e2', lookups);
+        expect(doc(f, 'b').stationId).toBeUndefined();
+
+        // Re-firing with cleared stationId converges.
+        const current = doc(f, 'b');
+        expect(await handleLogDerivedWrite(f.db, 'e3', 'b', { ...current, stationId: 'node_1' }, current, lookups)).toBe('skipped');
+    });
+
+    it('keeps writer-supplied stationId if edited alongside coordinates', async () => {
+        const f = seed([]);
+        const lookups = { ...noLookups(), findStation: vi.fn(async () => shell) };
+        await write(f, 'b', strip(log('b', 2, undefined, { latitude: 53, longitude: -6 })), 'e1', lookups);
+        await write(f, 'b', { ...doc(f, 'b'), latitude: 54, longitude: -7, stationId: 'custom_station' }, 'e2', lookups);
+        expect(doc(f, 'b').stationId).toBe('custom_station');
+        expect(lookups.findStation).toHaveBeenCalledTimes(1);
+    });
+
+    it('includes stationId in full inputsOf and skips stale lookup write when stationId changes concurrently', async () => {
+        const a = strip(log('b', 1, undefined, { latitude: 53, longitude: -6, stationId: 'node_1' }));
+        expect(inputsOf(a, true)).not.toBe(inputsOf({ ...a, stationId: 'custom' }, true));
+        expect(inputsOf(a, false)).toBe(inputsOf({ ...a, stationId: 'custom' }, false));
+
+        const f = seed([]);
+        const before = { ...a };
+        const afterLog = { ...a, latitude: 54, longitude: -7 };
+        f.store.set('fuelLogs/b', { ...afterLog } as Record<string, unknown>);
+        const lookups = {
+            ...noLookups(),
+            findStation: vi.fn(async () => {
+                // Simulate a concurrent user edit to stationId while Overpass lookup is in flight.
+                f.store.set('fuelLogs/b', { ...afterLog, stationId: 'concurrent_station' } as Record<string, unknown>);
+                return { id: 'node/2', osmId: 'node/2', name: 'Esso', brand: 'Esso', latitude: 54, longitude: -7 };
+            }),
+        };
+        await handleLogDerivedWrite(f.db, 'e1', 'b', before, afterLog, lookups);
+        expect(doc(f, 'b').stationId).toBe('concurrent_station');
+    });
+});
+
+describe('handleLogDerivedWrite: partial and missedPrevious', () => {
+    it('clears stored kmPerLitre when a log is marked partial or missedPrevious and keeps it unset on neighbour updates', async () => {
+        const f = seed([
+            log('a', 1, 1000),
+            log('b', 2, 1300, { distanceKm: 300 }),
+            log('c', 3, 1600, { distanceKm: 300 }),
+        ]);
+        expect(doc(f, 'b').kmPerLitre).toBe(7.5);
+        await write(f, 'b', { ...doc(f, 'b'), fillType: 'partial' }, 'e1');
+        expect(doc(f, 'b').kmPerLitre).toBeUndefined();
+        expect(doc(f, 'b').pricePerLitre).toBe(1.5);
+
+        // Mark c as missedPrevious, then edit b's odometer so c's distance recomputes: c's kmPerLitre must stay cleared.
+        await write(f, 'c', { ...doc(f, 'c'), missedPrevious: true }, 'e2');
+        expect(doc(f, 'c').kmPerLitre).toBeUndefined();
+        await write(f, 'b', { ...doc(f, 'b'), odometerKm: 1350 }, 'e3');
+        expect(doc(f, 'c').distanceKm).toBe(250);
+        expect(doc(f, 'c').kmPerLitre).toBeUndefined();
     });
 });
 

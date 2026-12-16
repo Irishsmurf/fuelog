@@ -2,8 +2,20 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { Timestamp } from 'firebase-admin/firestore';
 import { getAdminDb } from '../firebase-admin.js';
-import { mpgUK, kmPerLitre, litresPer100km, pricePerLitre } from '../../../packages/core/src/index.js';
+import { aggregateIntervalEfficiency, pricePerLitre, type IntervalLogInput } from '../../../packages/core/src/index.js';
 import type { ServerLog } from '../types.js';
+
+function toIntervalInputs(logs: ServerLog[]): IntervalLogInput[] {
+  return logs.map((l) => ({
+    id: l.id,
+    at: l.timestamp?.toMillis?.() ?? l.timestamp?.toDate?.()?.getTime?.() ?? 0,
+    vehicleId: l.vehicleId,
+    distanceKm: l.distanceKm ?? 0,
+    fuelAmountLiters: l.fuelAmountLiters ?? 0,
+    fillType: l.fillType,
+    missedPrevious: l.missedPrevious,
+  }));
+}
 
 async function fetchLogs(userId: string, opts: { vehicleId?: string; startDate?: string; endDate?: string } = {}): Promise<ServerLog[]> {
   const db = getAdminDb();
@@ -40,6 +52,7 @@ export function registerAnalyticsTools(server: McpServer, userId: string) {
     const totalSpent = logs.reduce((s, l) => s + (l.cost ?? 0), 0);
     const totalLiters = logs.reduce((s, l) => s + (l.fuelAmountLiters ?? 0), 0);
     const totalKm = logs.reduce((s, l) => s + (l.distanceKm ?? 0), 0);
+    const eff = aggregateIntervalEfficiency(toIntervalInputs(logs));
 
     const result = {
       logCount: logs.length,
@@ -48,9 +61,10 @@ export function registerAnalyticsTools(server: McpServer, userId: string) {
       totalFuelLiters: Math.round(totalLiters * 100) / 100,
       totalDistanceKm: Math.round(totalKm * 100) / 100,
       efficiency: {
-        kml: kmPerLitre(totalKm, totalLiters),
-        l100km: litresPer100km(totalKm, totalLiters),
-        mpgUK: mpgUK(totalKm, totalLiters),
+        kml: eff.kmPerLitre,
+        l100km: eff.litresPer100km,
+        mpgUK: eff.mpgUK,
+        mpgUS: eff.mpgUS,
       },
       avgCostPerLiter: pricePerLitre(totalSpent, totalLiters),
       avgCostPerKm: totalKm > 0 ? Math.round((totalSpent / totalKm) * 10000) / 10000 : null,
@@ -91,15 +105,17 @@ export function registerAnalyticsTools(server: McpServer, userId: string) {
       const totalSpent = logs.reduce((s, l) => s + (l.cost ?? 0), 0);
       const totalLiters = logs.reduce((s, l) => s + (l.fuelAmountLiters ?? 0), 0);
       const totalKm = logs.reduce((s, l) => s + (l.distanceKm ?? 0), 0);
+      const eff = aggregateIntervalEfficiency(toIntervalInputs(logs));
       return {
         vehicleId,
         vehicleName: vehicleMap.get(vehicleId) ?? (vehicleId === '__unknown__' ? 'No vehicle' : vehicleId),
         logCount: logs.length,
         totalSpent: Math.round(totalSpent * 100) / 100,
         totalKm: Math.round(totalKm * 100) / 100,
-        kml: kmPerLitre(totalKm, totalLiters),
-        mpgUK: mpgUK(totalKm, totalLiters),
-        l100km: litresPer100km(totalKm, totalLiters),
+        kml: eff.kmPerLitre,
+        mpgUK: eff.mpgUK,
+        mpgUS: eff.mpgUS,
+        l100km: eff.litresPer100km,
         avgCostPerLiter: pricePerLitre(totalSpent, totalLiters),
       };
     });

@@ -43,12 +43,26 @@ export async function setDefaultVehicle(vehicle: Vehicle, all: Vehicle[]): Promi
   await batch.commit();
 }
 
-/** Archives or restores a vehicle. Archiving the default also clears its default flag. */
-export async function toggleArchiveVehicle(vehicle: Vehicle): Promise<void> {
+/**
+ * Archives or restores a vehicle. Archiving the default also clears its default
+ * flag and atomically promotes the next active vehicle (if any) to default.
+ */
+export async function toggleArchiveVehicle(vehicle: Vehicle, allVehicles?: Vehicle[]): Promise<void> {
   const isArchived = !vehicle.isArchived;
-  const updates: { isArchived: boolean; isDefault?: boolean } = { isArchived };
-  if (isArchived && vehicle.isDefault) updates.isDefault = false;
-  await updateDoc(doc(db, 'vehicles', vehicle.id), updates);
+  if (isArchived && vehicle.isDefault) {
+    const candidates = allVehicles ?? (vehicle.userId ? await fetchVehicles(vehicle.userId) : []);
+    const nextDefault = candidates?.find(v => v.id !== vehicle.id && !v.isArchived);
+    if (nextDefault) {
+      const batch = writeBatch(db);
+      batch.update(doc(db, 'vehicles', vehicle.id), { isArchived: true, isDefault: false });
+      batch.update(doc(db, 'vehicles', nextDefault.id), { isDefault: true });
+      await batch.commit();
+      return;
+    }
+    await updateDoc(doc(db, 'vehicles', vehicle.id), { isArchived: true, isDefault: false });
+    return;
+  }
+  await updateDoc(doc(db, 'vehicles', vehicle.id), { isArchived });
 }
 
 export type DeleteVehicleResult = { deleted: true } | { deleted: false; logCount: number };

@@ -199,6 +199,7 @@ export interface MigrationResult {
 const MIGRATION_FIELDS = [
     'userId', 'vehicleId', 'timestamp', 'odometerKm', 'distanceKm', 'cost', 'fuelAmountLiters',
     'pricePerLitre', 'kmPerLitre', 'latitude', 'longitude', 'stationId',
+    'fillType', 'missedPrevious',
 ] as const;
 
 async function loadLogs(db: Firestore, userId?: string): Promise<MigrationLog[]> {

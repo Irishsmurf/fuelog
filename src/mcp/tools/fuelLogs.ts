@@ -1,16 +1,60 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
-import { Timestamp } from 'firebase-admin/firestore';
+import { Timestamp, type Firestore } from 'firebase-admin/firestore';
 import { getAdminDb } from '../firebase-admin.js';
 import type { TokenIdentity } from '../auth.js';
 import { hasScope } from '../auth.js';
 import type { ServerLog } from '../types.js';
-import { CURRENT_SCHEMA_VERSION } from '../../../packages/core/src/index.js';
+import { CURRENT_SCHEMA_VERSION, validateOdometerReading } from '../../../packages/core/src/index.js';
 
 const BRAND_SCAN_PAGE = 200;
 const MAX_BRAND_SCAN = 5000;
 
 const UNAUTHORIZED = { content: [{ type: 'text' as const, text: 'Error: token does not have the required scope.' }], isError: true };
+const textErr = (text: string) => ({ content: [{ type: 'text' as const, text }], isError: true });
+
+async function ensureVehicleOwned(
+  db: Firestore,
+  userId: string,
+  vehicleId: string,
+): Promise<string | null> {
+  const vehiclesCol = db.collection('vehicles');
+  if (typeof vehiclesCol.doc !== 'function') return null;
+  const vehicleDoc = await vehiclesCol.doc(vehicleId).get();
+  if (!vehicleDoc.exists || vehicleDoc.data()?.userId !== userId) {
+    return `Error: vehicle ${vehicleId} not found.`;
+  }
+  return null;
+}
+
+async function checkVehicleOdometer(
+  db: Firestore,
+  userId: string,
+  vehicleId: string,
+  atMs: number,
+  odometerKm: number,
+  excludeLogId?: string,
+): Promise<string | null> {
+  const logsSnap = await db.collection('fuelLogs')
+    .where('userId', '==', userId)
+    .where('vehicleId', '==', vehicleId)
+    .get();
+  const entries = logsSnap.docs.flatMap((d) => {
+    const data = d.data();
+    const at = data.timestamp?.toMillis?.() ?? data.timestamp?.toDate?.()?.getTime?.();
+    if (typeof at !== 'number') return [];
+    return [{
+      id: d.id,
+      at,
+      ...(typeof data.odometerKm === 'number' ? { odometerKm: data.odometerKm } : {}),
+    }];
+  });
+  const check = validateOdometerReading(entries, atMs, odometerKm, excludeLogId);
+  if (check.ok) return null;
+  return check.reason === 'not_above_previous'
+    ? `Error: odometerKm (${odometerKm}) must be greater than previous reading (${check.bound}).`
+    : `Error: odometerKm (${odometerKm}) must be less than next reading (${check.bound}).`;
+}
 
 export function registerFuelLogTools(server: McpServer, userId: string, identity: TokenIdentity) {
   server.registerTool('list_logs', {
@@ -66,7 +110,8 @@ export function registerFuelLogTools(server: McpServer, userId: string, identity
       currency: z.string().optional().describe('Transaction currency code if different from home currency (e.g. GBP)'),
       originalCost: z.number().positive().optional().describe('Cost in transaction currency (if currency differs from home)'),
       exchangeRate: z.number().positive().optional().describe('Exchange rate: 1 transaction currency = X home currency'),
-      vehicleId: z.string().optional().describe('Vehicle ID to associate this log with'),
+      vehicleId: z.string().min(1).optional().describe('Vehicle ID to associate this log with'),
+      odometerKm: z.number().nonnegative().optional().describe('Vehicle odometer reading at fill-up in kilometres'),
       timestamp: z.string().optional().describe('ISO 8601 datetime for the entry (defaults to now)'),
       latitude: z.number().optional().describe('GPS latitude'),
       longitude: z.number().optional().describe('GPS longitude'),
@@ -76,7 +121,38 @@ export function registerFuelLogTools(server: McpServer, userId: string, identity
   }, async (args) => {
     if (!hasScope(identity, 'write:logs')) return UNAUTHORIZED;
     const db = getAdminDb();
-    const ts = args.timestamp ? Timestamp.fromDate(new Date(args.timestamp)) : Timestamp.now();
+
+    if (args.vehicleId !== undefined) {
+      if (!args.vehicleId) return textErr('Error: vehicleId must not be empty.');
+      const vehicleErr = await ensureVehicleOwned(db, userId, args.vehicleId);
+      if (vehicleErr) return textErr(vehicleErr);
+    }
+
+    let ts: Timestamp;
+    if (args.timestamp !== undefined) {
+      const parsedDate = new Date(args.timestamp);
+      if (Number.isNaN(parsedDate.getTime())) {
+        return textErr('Error: invalid ISO 8601 timestamp.');
+      }
+      ts = Timestamp.fromDate(parsedDate);
+    } else {
+      ts = Timestamp.now();
+    }
+    if (args.odometerKm !== undefined && args.vehicleId) {
+      const odoErr = await checkVehicleOdometer(db, userId, args.vehicleId, ts.toMillis(), args.odometerKm);
+      if (odoErr) return textErr(odoErr);
+    }
+
+    let homeCurrency = 'EUR';
+    const profilesCol = db.collection('userProfiles');
+    if (typeof profilesCol.doc === 'function') {
+      const profileDoc = await profilesCol.doc(userId).get();
+      if (profileDoc.exists) {
+        const raw = profileDoc.data()?.homeCurrency;
+        homeCurrency = (typeof raw === 'string' ? raw.trim() : '') || 'EUR';
+      }
+    }
+
     const data = {
       userId,
       timestamp: ts,
@@ -84,10 +160,12 @@ export function registerFuelLogTools(server: McpServer, userId: string, identity
       cost: args.cost,
       distanceKm: args.distanceKm,
       fuelAmountLiters: args.fuelAmountLiters,
+      homeCurrency,
       ...(args.currency && { currency: args.currency }),
       ...(args.originalCost && { originalCost: args.originalCost }),
       ...(args.exchangeRate && { exchangeRate: args.exchangeRate }),
       ...(args.vehicleId && { vehicleId: args.vehicleId }),
+      ...(args.odometerKm !== undefined && { odometerKm: args.odometerKm }),
       ...(args.latitude !== undefined && { latitude: args.latitude }),
       ...(args.longitude !== undefined && { longitude: args.longitude }),
       ...(args.fillType && { fillType: args.fillType }),
@@ -110,7 +188,10 @@ export function registerFuelLogTools(server: McpServer, userId: string, identity
       currency: z.string().optional(),
       originalCost: z.number().positive().optional(),
       exchangeRate: z.number().positive().optional(),
-      vehicleId: z.string().optional(),
+      vehicleId: z.string().min(1).optional(),
+      odometerKm: z.number().nonnegative().optional(),
+      fillType: z.enum(['full', 'partial']).optional(),
+      missedPrevious: z.boolean().optional(),
     },
   }, async ({ logId, ...updates }) => {
     if (!hasScope(identity, 'write:logs')) return UNAUTHORIZED;
@@ -118,9 +199,35 @@ export function registerFuelLogTools(server: McpServer, userId: string, identity
     const docRef = db.collection('fuelLogs').doc(logId);
     const doc = await docRef.get();
     if (!doc.exists || doc.data()?.userId !== userId) {
-      return { content: [{ type: 'text' as const, text: `Error: log ${logId} not found.` }], isError: true };
+      return textErr(`Error: log ${logId} not found.`);
     }
+
+    if (updates.vehicleId !== undefined) {
+      if (!updates.vehicleId) return textErr('Error: vehicleId must not be empty.');
+      const vehicleErr = await ensureVehicleOwned(db, userId, updates.vehicleId);
+      if (vehicleErr) return textErr(vehicleErr);
+    }
+
+    const existing = doc.data()!;
+    const effectiveVehicleId = (updates.vehicleId ?? existing.vehicleId) as string | undefined;
+    const effectiveOdometerKm = updates.odometerKm !== undefined
+      ? updates.odometerKm
+      : (existing.odometerKm as number | undefined);
+    const atMs = existing.timestamp?.toMillis?.() ?? existing.timestamp?.toDate?.()?.getTime?.();
+    if (
+      (updates.odometerKm !== undefined || updates.vehicleId !== undefined)
+      && effectiveOdometerKm !== undefined
+      && effectiveVehicleId
+      && typeof atMs === 'number'
+    ) {
+      const odoErr = await checkVehicleOdometer(db, userId, effectiveVehicleId, atMs, effectiveOdometerKm, logId);
+      if (odoErr) return textErr(odoErr);
+    }
+
     const filtered = Object.fromEntries(Object.entries(updates).filter(([, v]) => v !== undefined));
+    if (Object.keys(filtered).length === 0) {
+      return textErr('Error: no updatable fields provided.');
+    }
     await docRef.update(filtered);
     return { content: [{ type: 'text' as const, text: `Log ${logId} updated successfully.` }] };
   });

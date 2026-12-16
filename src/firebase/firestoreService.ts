@@ -2,7 +2,7 @@
 import { collection, query, where, getDocs, orderBy, limit, doc, getDoc, setDoc, Timestamp } from 'firebase/firestore';
 import { db, auth } from './config'; // db and auth from your config file
 import { Log, Station, Vehicle } from '../utils/types';
-import { previousReading } from '@fuelog/core';
+import { previousReading, nextReading } from '@fuelog/core';
 import { fuelLogSchema, stationSchema, vehicleSchema, withId } from './converters';
 import { OSMStation } from '../utils/locationService';
 
@@ -81,6 +81,43 @@ export const getLastOdometerReading = async (vehicleId: string, before: Date = n
         return previousReading(entries, before.getTime());
     } catch (error) {
         return rethrowFirestoreError(error, 'Error fetching last odometer reading:');
+    }
+};
+
+const NEXT_ODOMETER_LOOKAHEAD = 50;
+
+/**
+ * The closest *later* odometer reading for `vehicleId` after `after`
+ * (optionally excluding `excludeLogId` when editing an existing log).
+ */
+export const getNextOdometerReading = async (
+    vehicleId: string,
+    after: Date,
+    excludeLogId?: string,
+): Promise<number | null> => {
+    if (!auth.currentUser) {
+        throw new Error('No user logged in');
+    }
+
+    const q = query(
+        collection(db, 'fuelLogs'),
+        where('userId', '==', auth.currentUser.uid),
+        where('vehicleId', '==', vehicleId),
+        where('timestamp', '>', Timestamp.fromDate(after)),
+        orderBy('timestamp', 'asc'),
+        limit(NEXT_ODOMETER_LOOKAHEAD)
+    );
+
+    try {
+        const querySnapshot = await getDocs(q);
+        if (querySnapshot.empty) return null;
+        const entries = querySnapshot.docs.map(doc => {
+            const log = withId(fuelLogSchema, 'fuelLog', doc);
+            return { id: log.id, at: log.timestamp.toMillis?.() ?? log.timestamp.toDate().getTime(), odometerKm: log.odometerKm };
+        });
+        return nextReading(entries, after.getTime(), excludeLogId);
+    } catch (error) {
+        return rethrowFirestoreError(error, 'Error fetching next odometer reading:');
     }
 };
 

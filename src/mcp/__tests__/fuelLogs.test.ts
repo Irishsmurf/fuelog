@@ -4,6 +4,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 
 const allLogs = vi.hoisted(() => ({ docs: [] as { id: string; data: () => Record<string, unknown> }[] }));
 const added = vi.hoisted(() => [] as Record<string, unknown>[]);
+const customDb = vi.hoisted(() => ({ current: null as unknown }));
 
 vi.mock('../firebase-admin.js', () => {
   // Fake query that honours startAfter/limit over an ordered in-memory list.
@@ -15,7 +16,8 @@ vi.mock('../firebase-admin.js', () => {
     get: async () => ({ docs: allLogs.docs.slice(start, start + max) }),
   });
   const add = async (d: Record<string, unknown>) => { added.push(d); return { id: 'new-log' }; };
-  return { getAdminDb: () => ({ collection: () => ({ ...makeQuery(), add }) }) };
+  const defaultDb = { collection: () => ({ ...makeQuery(), add }) };
+  return { getAdminDb: () => customDb.current ?? defaultDb };
 });
 
 import { registerFuelLogTools } from '../tools/fuelLogs.js';
@@ -98,5 +100,190 @@ describe('MCP log_fuel', () => {
     registerFuelLogTools(server as unknown as McpServer, 'u1', { userId: 'u1', scopes: ['write:logs'], tokenId: 't' });
     await tools.log_fuel({ brand: 'Esso', cost: 30, distanceKm: 200, fuelAmountLiters: 20, fillType: 'partial', missedPrevious: true });
     expect(added[0]).toMatchObject({ fillType: 'partial', missedPrevious: true });
+  });
+
+  it('rejects empty vehicleId in schema and invalid timestamp in log_fuel', async () => {
+    added.length = 0;
+    const defs: Record<string, { inputSchema: Record<string, { safeParse: (v: unknown) => { success: boolean } }> }> = {};
+    const tools: Record<string, (args: Record<string, unknown>) => Promise<{ content: { text: string }[]; isError?: boolean }>> = {};
+    const server = {
+      registerTool: (name: string, def: typeof defs[string], fn: typeof tools[string]) => {
+        defs[name] = def;
+        tools[name] = fn;
+      },
+    };
+    registerFuelLogTools(server as unknown as McpServer, 'u1', { userId: 'u1', scopes: ['write:logs'], tokenId: 't' });
+
+    expect(defs.log_fuel.inputSchema.vehicleId.safeParse('').success).toBe(false);
+    expect(defs.edit_fuel_log.inputSchema.vehicleId.safeParse('').success).toBe(false);
+    expect(defs.log_fuel.inputSchema.vehicleId.safeParse('v1').success).toBe(true);
+    expect(defs.log_fuel.inputSchema.vehicleId.safeParse(undefined).success).toBe(true);
+
+    const badTs = await tools.log_fuel({
+      brand: 'Esso', cost: 40, distanceKm: 200, fuelAmountLiters: 25, timestamp: 'not-a-date',
+    });
+    expect(badTs.isError).toBe(true);
+    expect(badTs.content[0].text).toContain('invalid ISO 8601 timestamp');
+
+    const emptyTs = await tools.log_fuel({
+      brand: 'Esso', cost: 40, distanceKm: 200, fuelAmountLiters: 25, timestamp: '',
+    });
+    expect(emptyTs.isError).toBe(true);
+    expect(emptyTs.content[0].text).toContain('invalid ISO 8601 timestamp');
+
+    const emptyVehicle = await tools.log_fuel({
+      brand: 'Esso', cost: 40, distanceKm: 200, fuelAmountLiters: 25, vehicleId: '',
+    });
+    expect(emptyVehicle.isError).toBe(true);
+    expect(added).toHaveLength(0);
+  });
+});
+
+describe('MCP log_fuel and edit_fuel_log with full DB mock (vehicleId, odometerKm, homeCurrency)', () => {
+  function setupFullDb(opts: {
+    homeCurrency?: string;
+    vehicles?: Record<string, Record<string, unknown>>;
+    logs?: Record<string, Record<string, unknown>>;
+  }) {
+    const addedDocs: Record<string, unknown>[] = [];
+    const updatedDocs: { id: string; data: Record<string, unknown> }[] = [];
+    const db = {
+      collection: (col: string) => ({
+        doc: (id: string) => ({
+          get: async () => {
+            if (col === 'userProfiles') {
+              return opts.homeCurrency !== undefined
+                ? { exists: true, id, data: () => ({ homeCurrency: opts.homeCurrency }) }
+                : { exists: false, id, data: () => undefined };
+            }
+            if (col === 'vehicles') {
+              const d = opts.vehicles?.[id];
+              return d ? { exists: true, id, data: () => d } : { exists: false, id, data: () => undefined };
+            }
+            if (col === 'fuelLogs') {
+              const d = opts.logs?.[id];
+              return d ? { exists: true, id, data: () => d } : { exists: false, id, data: () => undefined };
+            }
+            return { exists: false, id, data: () => undefined };
+          },
+          update: async (data: Record<string, unknown>) => {
+            updatedDocs.push({ id, data });
+          },
+        }),
+        where: function where(field: string, _op: string, val: unknown) {
+          const filters: [string, unknown][] = [[field, val]];
+          const q = {
+            where: (f: string, _o: string, v: unknown) => { filters.push([f, v]); return q; },
+            get: async () => {
+              const source = col === 'fuelLogs' ? (opts.logs ?? {}) : {};
+              const docs = Object.entries(source)
+                .filter(([, d]) => filters.every(([f, v]) => d[f] === v))
+                .map(([id, d]) => ({ id, data: () => d }));
+              return { docs };
+            },
+          };
+          return q;
+        },
+        add: async (data: Record<string, unknown>) => {
+          addedDocs.push(data);
+          return { id: 'created-1' };
+        },
+      }),
+    };
+    customDb.current = db;
+    return { addedDocs, updatedDocs };
+  }
+
+  function makeWriteTools() {
+    const tools: Record<string, (args: Record<string, unknown>) => Promise<{ content: { text: string }[]; isError?: boolean }>> = {};
+    const server = { registerTool: (name: string, _def: unknown, fn: (typeof tools)[string]) => { tools[name] = fn; } };
+    registerFuelLogTools(server as unknown as McpServer, 'u1', { userId: 'u1', scopes: ['write:logs'], tokenId: 't' });
+    return tools;
+  }
+
+  it('stamps homeCurrency and validates vehicleId & odometerKm on log_fuel', async () => {
+    const ts = (iso: string) => ({ toMillis: () => new Date(iso).getTime() });
+    const { addedDocs } = setupFullDb({
+      homeCurrency: 'GBP',
+      vehicles: { v1: { userId: 'u1' }, foreign: { userId: 'u2' } },
+      logs: {
+        l1: { userId: 'u1', vehicleId: 'v1', odometerKm: 1000, timestamp: ts('2026-01-01T10:00:00Z') },
+        l2: { userId: 'u1', vehicleId: 'v1', odometerKm: 1500, timestamp: ts('2026-01-10T10:00:00Z') },
+      },
+    });
+    try {
+      const tools = makeWriteTools();
+
+      const badVehicle = await tools.log_fuel({
+        brand: 'Esso', cost: 40, distanceKm: 200, fuelAmountLiters: 25, vehicleId: 'foreign',
+      });
+      expect(badVehicle.isError).toBe(true);
+      expect(addedDocs).toHaveLength(0);
+
+      const badOdo = await tools.log_fuel({
+        brand: 'Esso', cost: 40, distanceKm: 200, fuelAmountLiters: 25,
+        vehicleId: 'v1', odometerKm: 900, timestamp: '2026-01-05T10:00:00Z',
+      });
+      expect(badOdo.isError).toBe(true);
+      expect(addedDocs).toHaveLength(0);
+
+      const ok = await tools.log_fuel({
+        brand: 'Esso', cost: 40, distanceKm: 250, fuelAmountLiters: 25,
+        vehicleId: 'v1', odometerKm: 1250, timestamp: '2026-01-05T10:00:00Z',
+      });
+      expect(ok.isError).toBeUndefined();
+      expect(addedDocs).toHaveLength(1);
+      expect(addedDocs[0]).toMatchObject({ homeCurrency: 'GBP', vehicleId: 'v1', odometerKm: 1250 });
+    } finally {
+      customDb.current = null;
+    }
+  });
+
+  it('supports odometerKm, fillType, missedPrevious and validates odometer/vehicle on edit_fuel_log', async () => {
+    const ts = (iso: string) => ({ toMillis: () => new Date(iso).getTime() });
+    const { updatedDocs } = setupFullDb({
+      vehicles: { v1: { userId: 'u1' }, foreign: { userId: 'u2' } },
+      logs: {
+        l1: { userId: 'u1', vehicleId: 'v1', odometerKm: 1000, timestamp: ts('2026-01-01T10:00:00Z') },
+        l2: { userId: 'u1', vehicleId: 'v1', odometerKm: 1300, timestamp: ts('2026-01-05T10:00:00Z') },
+      },
+    });
+    try {
+      const tools = makeWriteTools();
+
+      const badVehicle = await tools.edit_fuel_log({ logId: 'l2', vehicleId: 'foreign' });
+      expect(badVehicle.isError).toBe(true);
+
+      const badOdo = await tools.edit_fuel_log({ logId: 'l2', odometerKm: 950 });
+      expect(badOdo.isError).toBe(true);
+      expect(updatedDocs).toHaveLength(0);
+
+      const ok = await tools.edit_fuel_log({
+        logId: 'l2', odometerKm: 1350, fillType: 'partial', missedPrevious: true,
+      });
+      expect(ok.isError).toBeUndefined();
+      expect(updatedDocs).toEqual([
+        { id: 'l2', data: { odometerKm: 1350, fillType: 'partial', missedPrevious: true } },
+      ]);
+
+      const emptyVehicle = await tools.edit_fuel_log({ logId: 'l2', vehicleId: '' });
+      expect(emptyVehicle.isError).toBe(true);
+    } finally {
+      customDb.current = null;
+    }
+  });
+
+  it('falls back to EUR when profile homeCurrency is empty or whitespace', async () => {
+    const { addedDocs } = setupFullDb({ homeCurrency: '   ' });
+    try {
+      const tools = makeWriteTools();
+      const res = await tools.log_fuel({
+        brand: 'Esso', cost: 40, distanceKm: 250, fuelAmountLiters: 25,
+      });
+      expect(res.isError).toBeUndefined();
+      expect(addedDocs[0]).toMatchObject({ homeCurrency: 'EUR' });
+    } finally {
+      customDb.current = null;
+    }
   });
 });

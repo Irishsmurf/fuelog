@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { deleteDoc, updateDoc } from 'firebase/firestore';
 import { addVehicle, deleteVehicle, setDefaultVehicle, toggleArchiveVehicle, type NewVehicleInput } from '../vehicles';
+import { fetchVehicles } from '../../firebase/firestoreService';
 import { countVehicleLogs } from '../logs';
 import type { Vehicle } from '../../utils/types';
 
@@ -72,6 +73,29 @@ describe('toggleArchiveVehicle', () => {
   it('archiving the default also clears its default flag', async () => {
     await toggleArchiveVehicle(v({ isDefault: true }));
     expect(updateDoc).toHaveBeenCalledWith({ path: 'vehicles/v1' }, { isArchived: true, isDefault: false });
+  });
+
+  it('archiving the default atomically promotes the next active vehicle from allVehicles', async () => {
+    const def = v({ id: 'v1', isDefault: true });
+    const archived = v({ id: 'v2', isArchived: true });
+    const next = v({ id: 'v3' });
+    await toggleArchiveVehicle(def, [def, archived, next]);
+    expect(batch.update).toHaveBeenCalledTimes(2);
+    expect(batch.update).toHaveBeenCalledWith({ path: 'vehicles/v1' }, { isArchived: true, isDefault: false });
+    expect(batch.update).toHaveBeenCalledWith({ path: 'vehicles/v3' }, { isDefault: true });
+    expect(batch.commit).toHaveBeenCalledTimes(1);
+    expect(updateDoc).not.toHaveBeenCalled();
+  });
+
+  it('archiving the default fetches candidates via userId when allVehicles is omitted', async () => {
+    const def = v({ id: 'v1', userId: 'u1', isDefault: true });
+    const next = v({ id: 'v2', userId: 'u1' });
+    vi.mocked(fetchVehicles).mockResolvedValueOnce([def, next]);
+    await toggleArchiveVehicle(def);
+    expect(fetchVehicles).toHaveBeenCalledWith('u1');
+    expect(batch.update).toHaveBeenCalledWith({ path: 'vehicles/v1' }, { isArchived: true, isDefault: false });
+    expect(batch.update).toHaveBeenCalledWith({ path: 'vehicles/v2' }, { isDefault: true });
+    expect(batch.commit).toHaveBeenCalledTimes(1);
   });
 
   it('restores an archived vehicle', async () => {

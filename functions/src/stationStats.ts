@@ -36,6 +36,7 @@ interface LogFields {
     stationId?: string;
     cost?: number;
     fuelAmountLiters?: number;
+    homeCurrency?: string;
     timestamp?: { toMillis(): number };
 }
 
@@ -43,13 +44,14 @@ const MAX_PLAUSIBLE_PRICE = 100000; // per litre, in any currency
 
 /** What a single log contributes to station stats, or null if nothing. */
 export function contributionOf(log: LogFields | undefined, homeCurrency: string | undefined): PriceContribution | null {
-    if (!log?.stationId || !homeCurrency) return null;
+    const currency = log?.homeCurrency || homeCurrency;
+    if (!log?.stationId || !currency) return null;
     const { cost, fuelAmountLiters } = log;
     if (typeof cost !== 'number' || typeof fuelAmountLiters !== 'number') return null;
     if (!(cost > 0) || !(fuelAmountLiters > 0)) return null;
     const pricePerLitre = cost / fuelAmountLiters;
     if (!Number.isFinite(pricePerLitre) || pricePerLitre >= MAX_PLAUSIBLE_PRICE) return null;
-    return { stationId: log.stationId, currency: homeCurrency, pricePerLitre, at: log.timestamp?.toMillis() ?? 0 };
+    return { stationId: log.stationId, currency, pricePerLitre, at: log.timestamp?.toMillis() ?? 0 };
 }
 
 const round = (n: number) => Math.round(n * 1e6) / 1e6;

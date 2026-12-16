@@ -72,19 +72,75 @@ export function registerVehicleTools(server: McpServer, userId: string, identity
       return { content: [{ type: 'text' as const, text: `Error: vehicle ${vehicleId} not found.` }], isError: true };
     }
 
-    // If setting as default, unset existing defaults first
-    if (updates.isDefault) {
+    const filtered: Record<string, unknown> = Object.fromEntries(Object.entries(updates).filter(([, v]) => v !== undefined));
+    if (Object.keys(filtered).length === 0) {
+      return { content: [{ type: 'text' as const, text: 'Error: no updatable fields provided.' }], isError: true };
+    }
+
+    if (filtered.isArchived === true && doc.data()?.isDefault) {
+      filtered.isDefault = false;
+      const allVehiclesSnap = await db.collection('vehicles')
+        .where('userId', '==', userId)
+        .get();
+      const nextDefault = allVehiclesSnap.docs.find(
+        (d) => d.id !== vehicleId && !d.data().isArchived,
+      );
+      if (nextDefault) {
+        const batch = db.batch();
+        batch.update(docRef, filtered);
+        batch.update(nextDefault.ref, { isDefault: true });
+        await batch.commit();
+        return { content: [{ type: 'text' as const, text: `Vehicle ${vehicleId} updated successfully.` }] };
+      }
+    } else if (filtered.isArchived === true && filtered.isDefault) {
+      filtered.isDefault = false;
+    } else if (Boolean(doc.data()?.isArchived) && filtered.isArchived !== false && filtered.isDefault) {
+      return { content: [{ type: 'text' as const, text: 'Error: archived vehicles cannot be set as default.' }], isError: true };
+    } else if (filtered.isDefault) {
+      // If setting as default, unset existing defaults atomically.
       const existingSnapshot = await db.collection('vehicles')
         .where('userId', '==', userId)
         .where('isDefault', '==', true)
         .get();
       const batch = db.batch();
       existingSnapshot.docs.forEach(d => { if (d.id !== vehicleId) batch.update(d.ref, { isDefault: false }); });
+      batch.update(docRef, filtered);
       await batch.commit();
+      return { content: [{ type: 'text' as const, text: `Vehicle ${vehicleId} updated successfully.` }] };
     }
 
-    const filtered = Object.fromEntries(Object.entries(updates).filter(([, v]) => v !== undefined));
     await docRef.update(filtered);
     return { content: [{ type: 'text' as const, text: `Vehicle ${vehicleId} updated successfully.` }] };
+  });
+
+  server.registerTool('delete_vehicle', {
+    description: 'Permanently delete a vehicle with no fuel logs. Vehicles with logs must be archived instead.',
+    inputSchema: {
+      vehicleId: z.string().describe('The ID of the vehicle to delete'),
+      confirm: z.literal(true).describe('Must be true to confirm deletion'),
+    },
+  }, async ({ vehicleId }) => {
+    if (!hasScope(identity, 'write:vehicles')) return UNAUTHORIZED;
+    const db = getAdminDb();
+    const docRef = db.collection('vehicles').doc(vehicleId);
+    const doc = await docRef.get();
+    if (!doc.exists || doc.data()?.userId !== userId) {
+      return { content: [{ type: 'text' as const, text: `Error: vehicle ${vehicleId} not found.` }], isError: true };
+    }
+    const logCount = (await db.collection('fuelLogs')
+      .where('userId', '==', userId)
+      .where('vehicleId', '==', vehicleId)
+      .count().get()).data().count;
+    if (logCount > 0) {
+      return {
+        content: [{
+          type: 'text' as const,
+          text: `Error: vehicle ${vehicleId} has ${logCount} fuel logs; archive it instead (update_vehicle with isArchived: true).`,
+        }],
+        isError: true,
+      };
+    }
+    await docRef.delete();
+    return { content: [{ type: 'text' as const, text: `Vehicle ${vehicleId} deleted successfully.` }] };
   });
 }

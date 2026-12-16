@@ -315,7 +315,14 @@ export default function EditLogSheet({
   const pickerValue = (() => {
     const lat = parseFloat(formData.latitude || '');
     const lng = parseFloat(formData.longitude || '');
-    return !isNaN(lat) && !isNaN(lng) ? { latitude: lat, longitude: lng } : null;
+    return Number.isFinite(lat) &&
+      Number.isFinite(lng) &&
+      lat >= -90 &&
+      lat <= 90 &&
+      lng >= -180 &&
+      lng <= 180
+      ? { latitude: lat, longitude: lng }
+      : null;
   })();
 
   return (
@@ -362,7 +369,7 @@ export default function EditLogSheet({
                 className="nocturne-input cursor-pointer"
               >
                 {!formData.vehicleId && vehicles.length > 0 && (
-                  <option value="">{t('history.filters.allVehicles')}</option>
+                  <option value="">{t('history.edit.unassignedVehicle')}</option>
                 )}
                 {vehicles.map((v) => (
                   <option key={v.id} value={v.id}>

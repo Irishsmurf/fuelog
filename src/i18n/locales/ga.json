@@ -263,7 +263,8 @@
       "requiredFieldsError": "Ní féidir le Costas, Fad, ná Méid Breosla a bheith folamh.",
       "positiveNumbersError": "Ní mór do Chostas, Fad, agus Méid Breosla a bheith ina n-uimhreacha dearfacha bailí.",
       "invalidLatitudeError": "Ní mór don domhanleithead a bheith ina uimhir idir -90 agus 90.",
-      "invalidLongitudeError": "Ní mór don domhanfhad a bheith ina uimhir idir -180 agus 180."
+      "invalidLongitudeError": "Ní mór don domhanfhad a bheith ina uimhir idir -180 agus 180.",
+      "unassignedVehicle": "Gan sannadh"
     },
     "delete": {
       "confirm": "An iontráil logála seo a scriosadh? Ní féidir an gníomh seo a chealú."
@@ -602,7 +603,9 @@
     "heatmap": "Léarscáil Teochtasach",
     "avgPrice": "Meán: {{currency}}{{price}}/L",
     "olderFuelings": "+ {{count}} seanbhealaí",
-    "fuelingsAtStation": "{{count}} bhealaí ag an stáisiún seo"
+    "fuelingsAtStation": "{{count}} bhealaí ag an stáisiún seo",
+    "locateMe": "Aimsigh mé",
+    "youAreHere": "Tá tú anseo"
   },
   "locationPicker": {
     "useCurrentLocation": "Úsáid mo shuíomh",

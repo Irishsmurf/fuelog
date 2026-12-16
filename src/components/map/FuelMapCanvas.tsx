@@ -395,7 +395,7 @@ export const FuelMapCanvas: React.FC<FuelMapCanvasProps> = ({
         youAreHereRef.current?.remove();
         youAreHereRef.current = new maplibregl.Marker()
           .setLngLat(here)
-          .setPopup(new maplibregl.Popup({ offset: 25 }).setText("You are here"))
+          .setPopup(new maplibregl.Popup({ offset: 25 }).setText(t('map.youAreHere', 'You are here')))
           .addTo(map)
           .togglePopup();
         map.flyTo({ center: here, zoom: 14 });
@@ -436,8 +436,8 @@ export const FuelMapCanvas: React.FC<FuelMapCanvasProps> = ({
       <button
         type="button"
         className="absolute bottom-10 right-2.5 z-10 flex items-center justify-center bg-white dark:bg-gray-800 hover:bg-gray-100 dark:hover:bg-gray-700 cursor-pointer w-8 h-8 sm:w-10 sm:h-10 shadow-md rounded-sm border-2 border-gray-300 dark:border-gray-600"
-        title="Locate Me"
-        aria-label="Locate Me"
+        title={t('map.locateMe', 'Locate Me')}
+        aria-label={t('map.locateMe', 'Locate Me')}
         onClick={handleLocate}
       >
         {locating ? <Loader className="w-5 h-5 animate-spin text-gray-600 dark:text-gray-300" /> : <Navigation className="w-5 h-5 text-gray-700 dark:text-gray-300" />}

@@ -263,7 +263,8 @@
       "requiredFieldsError": "Kosten, Distanz und Kraftstoffmenge dürfen nicht leer sein.",
       "positiveNumbersError": "Kosten, Distanz und Kraftstoffmenge müssen gültige positive Zahlen sein.",
       "invalidLatitudeError": "Der Breitengrad muss eine Zahl zwischen -90 und 90 sein.",
-      "invalidLongitudeError": "Der Längengrad muss eine Zahl zwischen -180 und 180 sein."
+      "invalidLongitudeError": "Der Längengrad muss eine Zahl zwischen -180 und 180 sein.",
+      "unassignedVehicle": "Nicht zugewiesen"
     },
     "delete": {
       "confirm": "Diesen Eintrag löschen? Diese Aktion kann nicht rückgängig gemacht werden."
@@ -483,7 +484,7 @@
       "warning": "Dieses Token wird nicht erneut angezeigt. Kopieren Sie es jetzt.",
       "tokenLabel": "Ihr API-Token",
       "configLabel": "Claude Desktop Konfiguration",
-      "configDesc": "Fügen Sie dies in Ihre <code class=\"bg-gray-100 dark:bg-gray-700 px-1 rounded\">claude_desktop_config.json</code> unter <code class=\"bg-gray-100 dark:bg-gray-700 px-1 rounded\">mcpServers</code> ein.",
+      "configDesc": "Füge dies in deine <code class=\"bg-gray-100 dark:bg-gray-700 px-1 rounded\">claude_desktop_config.json</code> unter <code class=\"bg-gray-100 dark:bg-gray-700 px-1 rounded\">mcpServers</code> ein.",
       "copy": "Kopieren",
       "copied": "Kopiert!",
       "done": "Fertig, ich habe mein Token gespeichert"
@@ -602,7 +603,9 @@
     "heatmap": "Heatmap",
     "avgPrice": "Durchschn.: {{currency}}{{price}}/L",
     "olderFuelings": "+ {{count}} weitere Tankungen",
-    "fuelingsAtStation": "{{count}} Tankungen an dieser Station"
+    "fuelingsAtStation": "{{count}} Tankungen an dieser Station",
+    "locateMe": "Meinen Standort finden",
+    "youAreHere": "Du bist hier"
   },
   "locationPicker": {
     "useCurrentLocation": "Meinen Standort verwenden",

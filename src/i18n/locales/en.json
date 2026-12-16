@@ -267,7 +267,8 @@
       "requiredFieldsError": "Cost, Distance, and Fuel Amount cannot be empty.",
       "positiveNumbersError": "Cost, Distance, and Fuel Amount must be valid positive numbers.",
       "invalidLatitudeError": "Latitude must be a number between -90 and 90.",
-      "invalidLongitudeError": "Longitude must be a number between -180 and 180."
+      "invalidLongitudeError": "Longitude must be a number between -180 and 180.",
+      "unassignedVehicle": "Unassigned"
     },
     "delete": {
       "confirm": "Delete this log entry? This action cannot be undone."
@@ -579,7 +580,9 @@
     "heatmap": "Heatmap",
     "avgPrice": "Avg: {{currency}}{{price}}/L",
     "olderFuelings": "+ {{count}} older fuelings",
-    "fuelingsAtStation": "{{count}} Fuelings at this station"
+    "fuelingsAtStation": "{{count}} Fuelings at this station",
+    "locateMe": "Locate Me",
+    "youAreHere": "You are here"
   },
   "installPrompt": {
     "title": "Install Fuelog",

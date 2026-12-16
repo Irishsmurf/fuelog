@@ -263,7 +263,8 @@
       "requiredFieldsError": "Kostnad, distanse og drivstoffmengde kan ikke være tomme.",
       "positiveNumbersError": "Kostnad, distanse og drivstoffmengde må være gyldige positive tall.",
       "invalidLatitudeError": "Breddegraden må være et tall mellom -90 og 90.",
-      "invalidLongitudeError": "Lengdegraden må være et tall mellom -180 og 180."
+      "invalidLongitudeError": "Lengdegraden må være et tall mellom -180 og 180.",
+      "unassignedVehicle": "Ikke tilordnet"
     },
     "delete": {
       "confirm": "Slett denne loggoppføringen? Denne handlingen kan ikke angres."
@@ -602,7 +603,9 @@
     "heatmap": "Varmekart",
     "avgPrice": "Gjennomsnitt: {{currency}}{{price}}/L",
     "olderFuelings": "+ {{count}} eldre tanking",
-    "fuelingsAtStation": "{{count}} tanking på denne stasjonen"
+    "fuelingsAtStation": "{{count}} tanking på denne stasjonen",
+    "locateMe": "Finn posisjonen min",
+    "youAreHere": "Du er her"
   },
   "locationPicker": {
     "useCurrentLocation": "Bruk min posisjon",

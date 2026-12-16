@@ -1,4 +1,4 @@
-import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent, within } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
@@ -40,7 +40,13 @@ vi.mock('../../firebase/firestoreService', () => ({
 }));
 vi.mock('../../utils/pdfExport', () => ({ exportLogsToPDF: vi.fn() }));
 vi.mock('../../components/LogCard', () => ({ default: () => <div data-testid="log-card" /> }));
-vi.mock('../../components/LocationPicker', () => ({ default: () => null }));
+const mockLocationPicker = vi.hoisted(() => vi.fn());
+vi.mock('../../components/LocationPicker', () => ({
+  default: (props: { value: { latitude: number; longitude: number } | null }) => {
+    mockLocationPicker(props);
+    return null;
+  },
+}));
 vi.mock('../../components/ImageUpload', () => ({ default: () => null }));
 vi.mock('../../components/ReceiptModal', () => ({ default: () => null }));
 vi.mock('../../data/logs', async (importOriginal) => {
@@ -336,6 +342,57 @@ describe('HistoryPage (data layer)', () => {
 
       fireEvent.keyDown(window, { key: 'Escape' });
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    it('passes null to LocationPicker and shows invalidLatitudeError for out-of-bounds manual latitude', async () => {
+      vi.mocked(fetchLogsPage).mockResolvedValue({
+        logs: [log('a', 'Esso', { latitude: 53.3498, longitude: -6.2603 })],
+        nextCursor: null,
+        brands: ['Esso'],
+      });
+      renderPage();
+
+      fireEvent.click(await screen.findByTitle('history.table.editLog'));
+      expect(mockLocationPicker).toHaveBeenLastCalledWith(
+        expect.objectContaining({ value: { latitude: 53.3498, longitude: -6.2603 } }),
+      );
+
+      fireEvent.click(screen.getByText('history.edit.advancedCoords'));
+      const latInput = screen.getByLabelText('history.edit.latitude') as HTMLInputElement;
+      fireEvent.change(latInput, { target: { value: '999' } });
+
+      expect(mockLocationPicker).toHaveBeenLastCalledWith(
+        expect.objectContaining({ value: null }),
+      );
+
+      fireEvent.click(screen.getByRole('button', { name: 'history.edit.save' }));
+      expect(await screen.findByRole('alert')).toHaveTextContent('history.edit.invalidLatitudeError');
+      expect(updateLog).not.toHaveBeenCalled();
+    });
+
+    it('renders the unassignedVehicle option when editing a legacy log without vehicleId', async () => {
+      vi.mocked(fetchVehicles).mockResolvedValue([
+        { id: 'v1', userId: 'u1', name: 'Polo', make: 'VW', model: 'Polo', year: '2020', fuelType: 'Petrol', isDefault: true },
+      ]);
+      vi.mocked(fetchLogsPage).mockResolvedValue({
+        logs: [log('legacy', 'Esso')],
+        nextCursor: null,
+        brands: ['Esso'],
+      });
+      renderPage();
+
+      fireEvent.click(await screen.findByTitle('history.table.editLog'));
+      const dialog = screen.getByRole('dialog');
+
+      const unassignedOption = await within(dialog).findByRole('option', {
+        name: 'history.edit.unassignedVehicle',
+      });
+      expect(unassignedOption).toBeInTheDocument();
+      expect((within(dialog).getByLabelText('history.edit.vehicle') as HTMLSelectElement).value).toBe('');
+      expect(within(dialog).getByRole('option', { name: 'Polo' })).toBeInTheDocument();
+      expect(
+        within(dialog).queryByRole('option', { name: 'history.filters.allVehicles' }),
+      ).not.toBeInTheDocument();
     });
 
     it('derives distance from earlier odometer and blocks out-of-range odometer readings', async () => {

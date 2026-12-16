@@ -263,7 +263,8 @@
       "requiredFieldsError": "Kostnad, sträcka och bränslemängd får inte vara tomma.",
       "positiveNumbersError": "Kostnad, sträcka och bränslemängd måste vara giltiga positiva tal.",
       "invalidLatitudeError": "Latituden måste vara ett tal mellan -90 och 90.",
-      "invalidLongitudeError": "Longituden måste vara ett tal mellan -180 och 180."
+      "invalidLongitudeError": "Longituden måste vara ett tal mellan -180 och 180.",
+      "unassignedVehicle": "Ej tilldelad"
     },
     "delete": {
       "confirm": "Radera detta logginlägg? Denna åtgärd kan inte ångras."
@@ -602,7 +603,9 @@
     "heatmap": "Värmekarta",
     "avgPrice": "Genomsnitt: {{currency}}{{price}}/L",
     "olderFuelings": "+ {{count}} äldre tankning",
-    "fuelingsAtStation": "{{count}} tankning på denna station"
+    "fuelingsAtStation": "{{count}} tankning på denna station",
+    "locateMe": "Hitta min plats",
+    "youAreHere": "Du är här"
   },
   "locationPicker": {
     "useCurrentLocation": "Använd min plats",

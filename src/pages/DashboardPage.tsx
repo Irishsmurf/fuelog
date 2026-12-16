@@ -94,7 +94,7 @@ function DashboardPage(): JSX.Element {
                     <MonthSummary logs={logs} monthsBack={MONTHS_BACK} currencySymbol={currencySymbol} theme={theme} />
                     {lifetimeQuery.data && <LifetimeStatsCards stats={lifetimeQuery.data} currencySymbol={currencySymbol} distanceUnit={distanceUnit} />}
                     {trendChartData.length > 1 && <TrendCharts data={trendChartData} currencySymbol={currencySymbol} theme={theme} efficiencyLabel={efficiencyLabel} />}
-                    {comparison.length >= 2 && <VehicleComparisonChart data={comparison} currencySymbol={currencySymbol} theme={theme} />}
+                    {comparison.length >= 2 && <VehicleComparisonChart data={comparison} currencySymbol={currencySymbol} theme={theme} efficiencyUnit={efficiencyUnit} efficiencyLabel={efficiencyLabel} />}
                 </>
             )}
         </div>

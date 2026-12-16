@@ -286,9 +286,9 @@
     "measurementUnits": "Måttenheter",
     "measurementUnitsSoon": "Kommer snart: Växla mellan metrisk (Km/L) och imperisk (MPG) standard.",
     "efficiencyUnit": "Effektivitetsenhet",
-    "efficiencyUnitDesc": "Välj hur bränsleeffektivitet visas i diagram och loggar.",
+    "efficiencyUnitDesc": "Välj önskad enhet för diagram och mätvärden för bränsleeffektivitet.",
     "distanceUnit": "Avståndsenhet",
-    "distanceUnitDesc": "Välj hur sträckor och kostnad per sträcka visas.",
+    "distanceUnitDesc": "Välj om sträckor ska visas i kilometer eller miles.",
     "dataImport": {
       "heading": "Dataimport",
       "description": "Spårar du redan bränsle någon annanstans? Importera dina tidigare loggar från en CSV-fil.",

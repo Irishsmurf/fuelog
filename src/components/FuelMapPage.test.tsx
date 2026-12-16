@@ -1,4 +1,5 @@
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { Timestamp } from 'firebase/firestore';
 import type { FeatureCollection } from 'geojson';
@@ -289,5 +290,25 @@ describe('FuelMapPage', () => {
     await waitFor(() => expect(mapInstances).toHaveLength(1));
     unmount();
     expect(mapInstances[0].removed).toBe(true);
+  });
+
+  it('shows active Map indicator and links to /stations both standalone and inside a router', async () => {
+    await renderLoaded();
+
+    const mapBadge = screen.getByText('nav.map').closest('[aria-current="page"]');
+    expect(mapBadge).toBeInTheDocument();
+    const standaloneLink = screen.getByRole('link', { name: 'nav.stations' });
+    expect(standaloneLink).toHaveAttribute('href', '/stations');
+
+    document.body.innerHTML = '';
+    resetMapLibreMock();
+
+    render(
+      <MemoryRouter initialEntries={['/places']}>
+        <FuelMapPage />
+      </MemoryRouter>
+    );
+    await waitFor(() => expect(mapInstances).toHaveLength(1));
+    expect(screen.getByRole('link', { name: 'nav.stations' })).toHaveAttribute('href', '/stations');
   });
 });

@@ -286,9 +286,9 @@
     "measurementUnits": "Maßeinheiten",
     "measurementUnitsSoon": "Demnächst: Umschalten zwischen Metrisch (Km/L) und Imperial (MPG).",
     "efficiencyUnit": "Effizienzeinheit",
-    "efficiencyUnitDesc": "Wählen Sie aus, wie die Kraftstoffeffizienz in Diagrammen und Einträgen angezeigt wird.",
+    "efficiencyUnitDesc": "Wählen Sie Ihre bevorzugte Einheit für Diagramme und Kennzahlen zur Kraftstoffeffizienz.",
     "distanceUnit": "Distanzeinheit",
-    "distanceUnitDesc": "Wählen Sie aus, wie Distanzen und Kosten pro Distanz angezeigt werden.",
+    "distanceUnitDesc": "Wählen Sie, ob Distanzen in Kilometern oder Meilen angezeigt werden.",
     "dataImport": {
       "heading": "Datenimport",
       "description": "Erfasst du Tankdaten schon anderswo? Importiere deine bisherigen Einträge aus einer CSV-Datei.",

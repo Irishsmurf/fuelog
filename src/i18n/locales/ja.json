@@ -286,9 +286,9 @@
     "measurementUnits": "測定単位",
     "measurementUnitsSoon": "近日公開：メートル法 (Km/L) とヤード・ポンド法 (MPG) の切り替え。",
     "efficiencyUnit": "燃費単位",
-    "efficiencyUnitDesc": "グラフや記録での燃費の表示方法を選択します。",
+    "efficiencyUnitDesc": "燃費のグラフや指標で使用する単位を選択します。",
     "distanceUnit": "距離単位",
-    "distanceUnitDesc": "距離と距離あたりの費用の表示方法を選択します。",
+    "distanceUnitDesc": "距離をキロメートルまたはマイルのどちらで表示するか選択します。",
     "dataImport": {
       "heading": "データインポート",
       "description": "他の場所で既に燃料を記録していますか？CSVファイルから過去の記録をインポートできます。",

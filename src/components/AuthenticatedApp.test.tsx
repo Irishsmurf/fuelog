@@ -1,4 +1,4 @@
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import AuthenticatedApp from './AuthenticatedApp';
@@ -26,7 +26,7 @@ vi.mock('firebase/firestore', async (importOriginal) => {
   };
 });
 
-const mockLogout = vi.fn();
+const mockLogout = vi.fn().mockResolvedValue(undefined);
 
 vi.mock('../context/AuthContext', () => ({
   useAuth: () => ({
@@ -48,6 +48,7 @@ vi.mock('../context/ThemeContext', () => ({
 describe('AuthenticatedApp header', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockLogout.mockResolvedValue(undefined);
   });
 
   afterEach(() => {
@@ -84,9 +85,9 @@ describe('AuthenticatedApp header', () => {
     expect(screen.getByText('importOnboarding.heading')).toBeInTheDocument();
   });
 
-  it('renders a persistent Profile & Fleet link in the header and highlights it on /profile', () => {
+  it.each(['/profile', '/profile/'])('renders a persistent Profile & Fleet link in the header and highlights it on %s', (route) => {
     render(
-      <MemoryRouter initialEntries={['/profile']}>
+      <MemoryRouter initialEntries={[route]}>
         <AuthenticatedApp />
       </MemoryRouter>
     );
@@ -96,7 +97,7 @@ describe('AuthenticatedApp header', () => {
     expect(profileLink.className).toContain('text-brand-primary-hover');
   });
 
-  it.each(['/places', '/map', '/stations'])('highlights Places in desktop nav when route is %s', (route) => {
+  it.each(['/places', '/places/', '/map', '/map/', '/stations', '/stations/'])('highlights Places in desktop nav when route is %s', (route) => {
     render(
       <MemoryRouter initialEntries={[route]}>
         <AuthenticatedApp />
@@ -108,6 +109,24 @@ describe('AuthenticatedApp header', () => {
     placesLinks.forEach((link) => {
       expect(link).toHaveAttribute('href', '/places');
       expect(link.className).toContain('text-brand-primary-hover');
+    });
+  });
+
+  it('catches and logs sign-out errors without unhandled rejections', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValueOnce(true);
+    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    mockLogout.mockRejectedValueOnce(new Error('auth failure'));
+
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <AuthenticatedApp />
+      </MemoryRouter>
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'common.signOut' }));
+
+    await waitFor(() => {
+      expect(consoleSpy).toHaveBeenCalledWith('Sign out failed:', expect.any(Error));
     });
   });
 

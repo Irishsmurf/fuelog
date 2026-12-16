@@ -4,8 +4,9 @@ import { createPortal } from 'react-dom';
 import { localizeStation } from '@fuelog/core';
 import type { FeatureCollection } from 'geojson';
 import type { GeoJSONSource, MapLayerMouseEvent, Map as MapLibreMap, Marker as MapLibreMarker, Popup as MapLibrePopup } from 'maplibre-gl';
+import { Link, useInRouterContext } from 'react-router-dom';
 import { useHomeCurrency } from '../hooks/useHomeCurrency';
-import { MapPin, Navigation, AlertCircle, Loader, Layers, Activity } from 'lucide-react'; // Icons
+import { MapPin, Navigation, AlertCircle, Loader, Layers, Activity, Map as MapIcon, Fuel } from 'lucide-react'; // Icons
 import maplibregl from './map/maplibre';
 import { useMapLibre } from './map/useMapLibre';
 import { STATION_IMAGE, UNASSIGNED_STATION_IMAGE, addStationImages, findStyleFont } from './map/styleHelpers';
@@ -395,6 +396,7 @@ const FuelMap: React.FC<FuelMapProps> = ({ groups, points, viewMode, currencySym
 
 const FuelMapPage: React.FC = () => {
   const { t } = useTranslation();
+  const inRouter = useInRouterContext();
   const { code: homeCurrency, symbol: currencySymbol } = useHomeCurrency();
   const [locations, setLocations] = useState<Log[]>([]);
   const [stations, setStations] = useState<Station[]>([]);
@@ -470,11 +472,38 @@ const FuelMapPage: React.FC = () => {
        <FuelMap groups={stationGroups} points={validLocations} viewMode={viewMode} currencySymbol={currencySymbol} />
 
        {validLocations.length === 0 && (
-           <div className="absolute top-20 left-1/2 transform -translate-x-1/2 z-[1000] bg-white/90 dark:bg-gray-800/90 backdrop-blur px-4 py-2 rounded-full shadow-md border border-gray-200 dark:border-gray-700 flex items-center">
+           <div className="absolute top-32 sm:top-20 left-1/2 transform -translate-x-1/2 z-[1000] bg-white/90 dark:bg-gray-800/90 backdrop-blur px-4 py-2 rounded-full shadow-md border border-gray-200 dark:border-gray-700 flex items-center">
                <AlertCircle className="w-4 h-4 mr-2 text-yellow-500" />
                <span className="text-sm text-gray-700 dark:text-gray-300">No fuel logs with location data found.</span>
            </div>
        )}
+
+       <div className="absolute top-20 left-4 z-[1000] bg-white/90 dark:bg-gray-800/90 backdrop-blur rounded-lg shadow-md border border-gray-200 dark:border-gray-700/60 flex overflow-hidden">
+         <span
+           aria-current="page"
+           className="px-3 py-1.5 text-sm font-medium flex items-center text-amber-700 dark:text-brand-primary shadow-[inset_0_0_0_1px_var(--color-brand-primary)]"
+         >
+           <MapIcon className="w-4 h-4 mr-1.5" aria-hidden="true" />
+           {t('nav.map')}
+         </span>
+         {inRouter ? (
+           <Link
+             to="/stations"
+             className="px-3 py-1.5 text-sm font-medium flex items-center text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+           >
+             <Fuel className="w-4 h-4 mr-1.5" aria-hidden="true" />
+             {t('nav.stations')}
+           </Link>
+         ) : (
+           <a
+             href="/stations"
+             className="px-3 py-1.5 text-sm font-medium flex items-center text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+           >
+             <Fuel className="w-4 h-4 mr-1.5" aria-hidden="true" />
+             {t('nav.stations')}
+           </a>
+         )}
+       </div>
 
        <div className="absolute top-20 right-4 z-[1000] bg-white/90 dark:bg-gray-800/90 backdrop-blur rounded-lg shadow-md border border-gray-200 dark:border-gray-700/60 flex overflow-hidden">
          <button

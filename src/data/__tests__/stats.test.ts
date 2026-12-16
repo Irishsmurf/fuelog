@@ -83,6 +83,11 @@ describe('buildTrendChartData', () => {
     expect(buildTrendChartData([])).toEqual([]);
   });
 
+  it('defaults efficiencyUnit to L/100km', () => {
+    const [point] = buildTrendChartData([log(1000, 50, 400, 25)]);
+    expect(point.efficiency).toBeCloseTo(6.25, 4);
+  });
+
   it('computes efficiency in the requested unit while preserving mpg', () => {
     // 400 km on 25 L: 6.25 L/100km, 16 km/L
     const [l100] = buildTrendChartData([log(1000, 50, 400, 25)], 'L/100km');

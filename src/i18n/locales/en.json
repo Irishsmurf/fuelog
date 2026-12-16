@@ -286,9 +286,9 @@
     "measurementUnits": "Measurement Units",
     "measurementUnitsSoon": "Coming soon: Toggle between Metric (Km/L) and Imperial (MPG) defaults.",
     "efficiencyUnit": "Efficiency Unit",
-    "efficiencyUnitDesc": "Choose how fuel efficiency is displayed across charts and logs.",
+    "efficiencyUnitDesc": "Choose your preferred unit for fuel efficiency charts and metrics.",
     "distanceUnit": "Distance Unit",
-    "distanceUnitDesc": "Choose how distances and cost per distance are displayed.",
+    "distanceUnitDesc": "Choose whether distances are shown in kilometres or miles.",
     "dataImport": {
       "heading": "Data Import",
       "description": "Already tracking fuel elsewhere? Import your past logs from a CSV file.",

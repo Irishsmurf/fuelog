@@ -286,9 +286,9 @@
     "measurementUnits": "Unités de Mesure",
     "measurementUnitsSoon": "Bientôt : Basculer entre Métrique (Km/L) et Impérial (MPG).",
     "efficiencyUnit": "Unité d'efficacité",
-    "efficiencyUnitDesc": "Choisissez comment l'efficacité du carburant est affichée dans les graphiques et les saisies.",
+    "efficiencyUnitDesc": "Choisissez votre unité préférée pour les graphiques et indicateurs d'efficacité du carburant.",
     "distanceUnit": "Unité de distance",
-    "distanceUnitDesc": "Choisissez comment les distances et le coût par distance sont affichés.",
+    "distanceUnitDesc": "Choisissez si les distances sont affichées en kilomètres ou en miles.",
     "dataImport": {
       "heading": "Importation de Données",
       "description": "Vous suivez déjà votre consommation ailleurs ? Importez vos anciens relevés depuis un fichier CSV.",

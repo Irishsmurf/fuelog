@@ -286,9 +286,9 @@
     "measurementUnits": "Mittayksiköt",
     "measurementUnitsSoon": "Tulossa pian: Vaihda metrisen (Km/L) ja imperiaalisen (MPG) välillä.",
     "efficiencyUnit": "Tehokkuusyksikkö",
-    "efficiencyUnitDesc": "Valitse, miten polttoainetehokkuus näytetään kaavioissa ja lokeissa.",
+    "efficiencyUnitDesc": "Valitse haluamasi yksikkö polttoainetehokkuuden kaavioihin ja mittareihin.",
     "distanceUnit": "Matkayksikkö",
-    "distanceUnitDesc": "Valitse, miten matkat ja matkakohtainen kustannus näytetään.",
+    "distanceUnitDesc": "Valitse, näytetäänkö matkat kilometreinä vai maileina.",
     "dataImport": {
       "heading": "Tietojen tuonti",
       "description": "Seuraatko polttoaineenkulutusta jo muualla? Tuo aiemmat merkinnät CSV-tiedostosta.",

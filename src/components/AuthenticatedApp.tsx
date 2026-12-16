@@ -74,25 +74,27 @@ const PageLoader = () => {
   );
 };
 
+const normalizePath = (p: string): string => (p.length > 1 ? p.replace(/\/+$/, '') || '/' : p);
+
 function AuthenticatedApp(): JSX.Element {
   const { user, logout } = useAuth();
   const location = useLocation();
   const { t } = useTranslation();
 
-  const currentPath = location.pathname.replace(/\/$/, '');
+  const currentPath = normalizePath(location.pathname);
   const isFullBleed = FULL_BLEED_PATHS.has(currentPath);
 
   const getNavLinkClass = (path: string, matches?: string[]): string => {
     const baseClass = "px-2 py-1.5 text-sm font-medium rounded-md transition-colors duration-200";
     const activeClass = "text-brand-primary-hover dark:text-brand-primary";
     const inactiveClass = "text-gray-600 dark:text-gray-300 hover:text-brand-primary-hover dark:hover:text-brand-primary";
-    const isActive = matches ? matches.includes(location.pathname) : location.pathname === path;
+    const isActive = matches ? matches.includes(currentPath) : currentPath === path;
     return `${baseClass} ${isActive ? activeClass : inactiveClass}`;
   };
 
   const handleSignOut = () => {
     if (window.confirm(t('common.signOutConfirm'))) {
-      void logout();
+      void logout().catch((err) => console.error('Sign out failed:', err));
     }
   };
 
@@ -126,7 +128,7 @@ function AuthenticatedApp(): JSX.Element {
               aria-label={t('nav.profile')}
               title={t('nav.profile')}
               className={`p-2 rounded-md transition-colors ${
-                location.pathname === '/profile'
+                currentPath === '/profile'
                   ? 'text-brand-primary-hover dark:text-brand-primary bg-brand-primary/10'
                   : 'text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700'
               }`}

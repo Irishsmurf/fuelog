@@ -286,9 +286,9 @@
     "measurementUnits": "Aonaid Tomhais",
     "measurementUnitsSoon": "Le teacht: Malartú idir Méadrach (Km/L) agus Impiriúil (MPG).",
     "efficiencyUnit": "Aonad Éifeachtachta",
-    "efficiencyUnitDesc": "Roghnaigh conas a thaispeántar éifeachtacht breosla i gcairteanna agus i logaí.",
+    "efficiencyUnitDesc": "Roghnaigh an t-aonad is fearr leat le haghaidh cairteanna agus méadrachtaí éifeachtachta breosla.",
     "distanceUnit": "Aonad Faid",
-    "distanceUnitDesc": "Roghnaigh conas a thaispeántar faid agus costas in aghaidh an fhaid.",
+    "distanceUnitDesc": "Roghnaigh an dtaispeántar faid i gciliméadair nó i mílte.",
     "dataImport": {
       "heading": "Iompórtáil Sonraí",
       "description": "An bhfuil tú ag rianú breosla in áit eile cheana féin? Iompórtáil do shean-logaí ó chomhad CSV.",

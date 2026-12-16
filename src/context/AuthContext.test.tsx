@@ -237,7 +237,9 @@ describe('AuthContext', () => {
             return vi.fn();
         });
         const unsubs: ReturnType<typeof vi.fn>[] = [];
-        vi.mocked(onSnapshot).mockImplementation(() => {
+        const emitSnaps: Array<(snap: { id: string; exists: () => boolean; data: () => unknown }) => void> = [];
+        vi.mocked(onSnapshot).mockImplementation((_ref, onNext) => {
+            emitSnaps.push(onNext as typeof emitSnaps[number]);
             const u = vi.fn();
             unsubs.push(u);
             return u;
@@ -245,11 +247,22 @@ describe('AuthContext', () => {
 
         render(<AuthProvider><TestComponent /></AuthProvider>);
         emitAuth({ uid: 'user-a' } as User);
+        await waitFor(() => expect(emitSnaps).toHaveLength(1));
+
+        emitSnaps[0]({
+            id: 'user-a',
+            exists: () => true,
+            data: () => ({ homeCurrency: 'EUR', tester_group: false }),
+        });
+        await waitFor(() => expect(screen.getByTestId('profile').textContent).toBe('EUR'));
+
         emitAuth({ uid: 'user-b' } as User);
 
         await waitFor(() => expect(unsubs).toHaveLength(2));
         expect(unsubs[0]).toHaveBeenCalledTimes(1); // A's listener is gone
         expect(unsubs[1]).not.toHaveBeenCalled();    // B's is live
+        expect(screen.getByTestId('user').textContent).toBe('user-b');
+        expect(screen.getByTestId('profile').textContent).toBe('none');
     });
 
     it('updateProfile merges only the changed fields', async () => {

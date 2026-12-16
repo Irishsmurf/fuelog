@@ -26,7 +26,7 @@ describe('BottomNav', () => {
     expect(hrefs).toEqual(['/', '/dashboard', '/history', '/places']);
   });
 
-  it.each(['/places', '/map', '/stations'])('highlights Places when route is %s', (route) => {
+  it.each(['/places', '/places/', '/map', '/map/', '/stations', '/stations/'])('highlights Places when route is %s', (route) => {
     render(
       <MemoryRouter initialEntries={[route]}>
         <BottomNav />
@@ -39,5 +39,20 @@ describe('BottomNav', () => {
 
     expect(placesLink?.className).toContain('text-brand-primary-hover');
     expect(logLink?.className).toContain('text-gray-500');
+  });
+
+  it.each([
+    ['/dashboard/', '/dashboard'],
+    ['/history/', '/history'],
+  ])('highlights primary tab when route %s has a trailing slash', (route, targetHref) => {
+    render(
+      <MemoryRouter initialEntries={[route]}>
+        <BottomNav />
+      </MemoryRouter>
+    );
+
+    const links = screen.getAllByRole('link');
+    const activeLink = links.find((link) => link.getAttribute('href') === targetHref);
+    expect(activeLink?.className).toContain('text-brand-primary-hover');
   });
 });

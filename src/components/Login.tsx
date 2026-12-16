@@ -54,14 +54,14 @@ function Login(): JSX.Element {
           {/* Accent rule — extending brand presence */}
           <div className="h-px bg-gradient-to-r from-brand-primary/60 via-brand-primary-glow/30 to-transparent" />
 
-          <p className="font-mono text-[10px] text-gray-600 dark:text-gray-400 uppercase tracking-[0.22em]">
+          <p className="font-mono text-[10px] text-gray-700 dark:text-gray-400 uppercase tracking-[0.22em]">
             {t('login.tagline')}
           </p>
         </div>
 
         {/* Sign-in block */}
         <div className="space-y-5">
-          <p className="text-gray-600 dark:text-gray-400 text-sm leading-relaxed">
+          <p className="text-gray-700 dark:text-gray-400 text-sm leading-relaxed">
             {t('login.description')}
           </p>
 

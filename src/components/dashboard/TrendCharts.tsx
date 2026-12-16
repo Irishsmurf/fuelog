@@ -12,7 +12,7 @@ interface Props {
   efficiencyLabel?: string;
 }
 
-export default function TrendCharts({ data, currencySymbol, theme, efficiencyLabel = 'MPG (UK)' }: Props): JSX.Element {
+export default function TrendCharts({ data, currencySymbol, theme, efficiencyLabel = 'L/100km' }: Props): JSX.Element {
   const { t } = useTranslation();
   const styles = chartStyles(theme);
   const [hidden, setHidden] = useState<Set<string>>(new Set());
@@ -24,7 +24,7 @@ export default function TrendCharts({ data, currencySymbol, theme, efficiencyLab
     });
   };
   const chartData = useMemo(
-    () => data.map((d) => ({ ...d, efficiency: d.efficiency ?? d.mpg })),
+    () => data.map((d) => ({ ...d, efficiency: d.efficiency !== undefined ? d.efficiency : d.mpg })),
     [data],
   );
   const axisLabelStyle = { fontSize: '12px', fill: styles.tickFill };

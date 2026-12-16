@@ -10,6 +10,8 @@ interface NavItem {
   matches?: string[];
 }
 
+const normalizePath = (p: string): string => (p.length > 1 ? p.replace(/\/+$/, '') || '/' : p);
+
 /**
  * Mobile-first bottom navigation component.
  * Positioned fixed at the bottom of the screen.
@@ -17,6 +19,7 @@ interface NavItem {
 const BottomNav = (): JSX.Element => {
   const location = useLocation();
   const { t } = useTranslation();
+  const currentPath = normalizePath(location.pathname);
 
   const navItems: NavItem[] = [
     { path: '/', label: t('nav.log'), icon: PlusCircle },
@@ -32,8 +35,8 @@ const BottomNav = (): JSX.Element => {
         {navItems.map((item) => {
           const Icon = item.icon;
           const isActive = item.matches
-            ? item.matches.includes(location.pathname)
-            : location.pathname === item.path;
+            ? item.matches.includes(currentPath)
+            : currentPath === item.path;
           return (
             <Link
               key={item.path}

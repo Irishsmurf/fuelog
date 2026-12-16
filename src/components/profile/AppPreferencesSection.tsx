@@ -31,7 +31,7 @@ export default function AppPreferencesSection(): JSX.Element {
   return (
     <div className="nocturne-card rounded-2xl p-6 sm:p-8">
       <div className="flex items-center space-x-3 mb-8">
-        <div className="bg-brand-primary/10 p-2 rounded-lg text-brand-primary">
+        <div className="bg-brand-primary/10 p-2 rounded-lg text-amber-700 dark:text-brand-primary">
           <Settings size={20} />
         </div>
         <h3 className="text-xl font-medium tracking-tight">{t('profile.appPreferences')}</h3>
@@ -39,11 +39,11 @@ export default function AppPreferencesSection(): JSX.Element {
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
         <div className="space-y-4">
-          <div className="flex items-center space-x-2 text-brand-primary">
+          <div className="flex items-center space-x-2 text-amber-700 dark:text-brand-primary">
             <Coins size={18} />
             <h4 className="text-xs font-medium uppercase tracking-wider">{t('profile.homeCurrency')}</h4>
           </div>
-          <p className="text-xs text-gray-500 font-medium leading-relaxed">
+          <p className="text-xs text-gray-700 dark:text-gray-400 font-medium leading-relaxed">
             {t('profile.homeCurrencyDesc')}
           </p>
           <select
@@ -60,11 +60,11 @@ export default function AppPreferencesSection(): JSX.Element {
         </div>
 
         <div className="space-y-4">
-          <div className="flex items-center space-x-2 text-brand-primary">
+          <div className="flex items-center space-x-2 text-amber-700 dark:text-brand-primary">
             <Wallet size={18} />
             <h4 className="text-xs font-medium uppercase tracking-wider">{t('profile.monthlyBudget')}</h4>
           </div>
-          <p className="text-xs text-gray-500 font-medium leading-relaxed">
+          <p className="text-xs text-gray-700 dark:text-gray-400 font-medium leading-relaxed">
             {t('profile.monthlyBudgetDesc')}
           </p>
           <input
@@ -81,11 +81,11 @@ export default function AppPreferencesSection(): JSX.Element {
         </div>
 
         <div className="space-y-4">
-          <div className="flex items-center space-x-2 text-brand-primary">
+          <div className="flex items-center space-x-2 text-amber-700 dark:text-brand-primary">
             <Settings size={18} />
             <h4 className="text-xs font-medium uppercase tracking-wider">{t('language.label')}</h4>
           </div>
-          <p className="text-xs text-gray-500 font-medium leading-relaxed">
+          <p className="text-xs text-gray-700 dark:text-gray-400 font-medium leading-relaxed">
             {t('language.en')} / {t('language.ga')}
           </p>
           <div className="px-4 py-3 bg-gray-50 dark:bg-gray-900 rounded-xl">
@@ -96,11 +96,11 @@ export default function AppPreferencesSection(): JSX.Element {
 
       <div className="mt-8 pt-8 border-t border-gray-200 dark:border-gray-700/60 grid grid-cols-1 md:grid-cols-2 gap-8">
         <div className="space-y-4">
-          <div className="flex items-center space-x-2 text-brand-primary">
+          <div className="flex items-center space-x-2 text-amber-700 dark:text-brand-primary">
             <Gauge size={18} />
             <h4 className="text-xs font-medium uppercase tracking-wider">{t('profile.efficiencyUnit')}</h4>
           </div>
-          <p className="text-xs text-gray-500 font-medium leading-relaxed">
+          <p className="text-xs text-gray-700 dark:text-gray-400 font-medium leading-relaxed">
             {t('profile.efficiencyUnitDesc')}
           </p>
           <select
@@ -117,11 +117,11 @@ export default function AppPreferencesSection(): JSX.Element {
         </div>
 
         <div className="space-y-4">
-          <div className="flex items-center space-x-2 text-brand-primary">
+          <div className="flex items-center space-x-2 text-amber-700 dark:text-brand-primary">
             <Route size={18} />
             <h4 className="text-xs font-medium uppercase tracking-wider">{t('profile.distanceUnit')}</h4>
           </div>
-          <p className="text-xs text-gray-500 font-medium leading-relaxed">
+          <p className="text-xs text-gray-700 dark:text-gray-400 font-medium leading-relaxed">
             {t('profile.distanceUnitDesc')}
           </p>
           <select

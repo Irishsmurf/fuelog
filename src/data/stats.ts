@@ -47,7 +47,7 @@ export async function fetchVehicleComparison(userId: string, vehicles: Vehicle[]
 }
 
 /** One chart point per log, oldest first. */
-export function buildTrendChartData(logs: Log[], efficiencyUnit: EfficiencyUnit = 'mpg_uk'): ChartDataPoint[] {
+export function buildTrendChartData(logs: Log[], efficiencyUnit: EfficiencyUnit = 'L/100km'): ChartDataPoint[] {
   if (logs.length === 0) return [];
   return [...logs]
     .sort((a, b) => a.timestamp.toMillis() - b.timestamp.toMillis())

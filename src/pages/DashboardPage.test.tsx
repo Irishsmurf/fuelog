@@ -4,6 +4,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Timestamp } from 'firebase/firestore';
 import DashboardPage from './DashboardPage';
+import TrendCharts from '../components/dashboard/TrendCharts';
+import VehicleComparisonChart from '../components/dashboard/VehicleComparisonChart';
 import { fetchLogsSince } from '../data/logs';
 import { fetchVehicles } from '../data/vehicles';
 import type { DistanceUnit, EfficiencyUnit } from '@fuelog/core';
@@ -51,8 +53,14 @@ vi.mock('../data/vehicles', async (importOriginal) => {
 });
 
 vi.mock('recharts', () => ({
-  BarChart: ({ children }: { children?: ReactNode }) => <div data-testid="bar-chart">{children}</div>,
-  Bar: () => <div />,
+  BarChart: ({ children, data }: { children?: ReactNode; data?: unknown[] }) => (
+    <div data-testid="bar-chart" data-points={JSON.stringify(data)}>
+      {children}
+    </div>
+  ),
+  Bar: ({ name, dataKey }: { name?: string; dataKey?: string }) => (
+    <div data-testid={`bar-${dataKey ?? 'unknown'}`} data-name={name} />
+  ),
   LineChart: ({ children, data }: { children?: ReactNode; data?: unknown[] }) => (
     <div data-testid="line-chart" data-points={JSON.stringify(data)}>
       {children}
@@ -204,5 +212,69 @@ describe('DashboardPage', () => {
     const points = JSON.parse(chart.getAttribute('data-points') ?? '[]') as Array<{ efficiency: number }>;
     // 400 km, 25 L -> 6.25 L/100km
     expect(points[0].efficiency).toBeCloseTo(6.25, 4);
+  });
+
+  it('converts VehicleComparisonChart efficiency to the user preference (mpg_us)', async () => {
+    mockProfile = { homeCurrency: 'USD', efficiencyUnit: 'mpg_us', distanceUnit: 'mi' };
+    const vehicles = [
+      { id: 'v1', name: 'Car 1', make: 'Toyota', userId: 'user-1', isArchived: false },
+      { id: 'v2', name: 'Car 2', make: 'Honda', userId: 'user-1', isArchived: false },
+    ] as unknown as Vehicle[];
+    mockGetLifetimeStats.mockImplementation((_uid: string, vehicleId?: string) => {
+      if (vehicleId === 'v1') return Promise.resolve({ totalCost: 100, totalLitres: 50, totalDistanceKm: 500, logCount: 5 });
+      if (vehicleId === 'v2') return Promise.resolve({ totalCost: 200, totalLitres: 80, totalDistanceKm: 800, logCount: 8 });
+      return Promise.resolve({ totalCost: 0, totalLitres: 0, totalDistanceKm: 0, logCount: 0 });
+    });
+    vi.mocked(fetchVehicles).mockResolvedValue(vehicles);
+    vi.mocked(fetchLogsSince).mockResolvedValue([log('log1', 50, 400, 25)]);
+
+    renderPage();
+
+    await waitFor(() => expect(screen.getByTestId('bar-avgEfficiency')).toBeInTheDocument());
+    expect(screen.getByTestId('bar-avgEfficiency')).toHaveAttribute('data-name', 'MPG (US)');
+
+    const barCharts = screen.getAllByTestId('bar-chart');
+    const comparisonChart = barCharts[barCharts.length - 1];
+    const points = JSON.parse(comparisonChart.getAttribute('data-points') ?? '[]') as Array<{ avgEfficiency: number }>;
+    // 10 L/100km -> ~23.5215 MPG (US)
+    expect(points[0].avgEfficiency).toBeCloseTo(23.5215, 3);
+    expect(points[1].avgEfficiency).toBeCloseTo(23.5215, 3);
+  });
+
+  it('handles zero avgL100km cleanly in VehicleComparisonChart', () => {
+    render(
+      <VehicleComparisonChart
+        data={[
+          { vehicleId: 'v1', name: 'Car 1', avgL100km: 0, avgCostPerLitre: 1.5, totalSpend: 50 },
+          { vehicleId: 'v2', name: 'Car 2', avgL100km: 8, avgCostPerLitre: 1.6, totalSpend: 80 },
+        ]}
+        currencySymbol="€"
+        theme="light"
+      />,
+    );
+
+    expect(screen.getByTestId('bar-avgEfficiency')).toHaveAttribute('data-name', 'L/100km');
+    const points = JSON.parse(screen.getByTestId('bar-chart').getAttribute('data-points') ?? '[]') as Array<{ avgEfficiency: number }>;
+    expect(points[0].avgEfficiency).toBe(0);
+    expect(points[1].avgEfficiency).toBe(8);
+  });
+
+  it('preserves explicit null efficiency in TrendCharts instead of falling back to mpg', () => {
+    render(
+      <TrendCharts
+        data={[
+          { date: '2026-01-01', timestampValue: 1, mpg: 35, efficiency: null, cost: 50, fuelPrice: 1.5 },
+          { date: '2026-01-02', timestampValue: 2, mpg: 40, cost: 60, fuelPrice: 1.6 },
+        ]}
+        currencySymbol="€"
+        theme="light"
+      />,
+    );
+
+    expect(screen.getByTestId('line-efficiency')).toHaveAttribute('data-name', 'L/100km');
+    const chart = screen.getAllByTestId('line-chart')[0];
+    const points = JSON.parse(chart.getAttribute('data-points') ?? '[]') as Array<{ efficiency: number | null }>;
+    expect(points[0].efficiency).toBeNull();
+    expect(points[1].efficiency).toBe(40);
   });
 });

@@ -286,9 +286,9 @@
     "measurementUnits": "Unidades de Medida",
     "measurementUnitsSoon": "Próximamente: Cambio entre Métrico (Km/L) e Imperial (MPG).",
     "efficiencyUnit": "Unidad de eficiencia",
-    "efficiencyUnitDesc": "Elige cómo se muestra la eficiencia del combustible en los gráficos y registros.",
+    "efficiencyUnitDesc": "Elige tu unidad preferida para los gráficos y métricas de eficiencia del combustible.",
     "distanceUnit": "Unidad de distancia",
-    "distanceUnitDesc": "Elige cómo se muestran las distancias y el coste por distancia.",
+    "distanceUnitDesc": "Elige si las distancias se muestran en kilómetros o millas.",
     "dataImport": {
       "heading": "Importación de Datos",
       "description": "¿Ya llevas un registro de combustible en otro lugar? Importa tus registros anteriores desde un archivo CSV.",

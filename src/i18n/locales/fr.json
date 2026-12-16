@@ -56,7 +56,10 @@
     "noVehicles": {
       "heading": "Aucun véhicule trouvé",
       "subtext": "Vous avez besoin d'au moins un véhicule pour commencer à enregistrer du carburant.",
-      "cta": "Ajouter Votre Premier Véhicule"
+      "cta": "Ajouter Votre Premier Véhicule",
+      "title": "Enregistrez votre premier véhicule",
+      "importLink": "Ou importer d'anciens relevés depuis CSV/TSV",
+      "profileLink": "Gérer la flotte dans le Profil"
     },
     "sections": {
       "vehicleStation": "Véhicule et Station",
@@ -80,11 +83,16 @@
       "odometerHintBaseline": "First odometer entry for this vehicle. Enter distance manually to establish a baseline.",
       "odometerHintCalculating": "Calculated from last log (Odo: {{last}} Km).",
       "odometerErrorLower": "Odometer must be greater than previous ({{last}} Km).",
+      "odometerErrorHigher": "Le compteur kilométrique doit être inférieur à la saisie suivante ({{next}} Km).",
       "dateTime": "Date et heure du plein",
       "fillType": "Plein",
       "fillType_full": "Plein complet",
       "fillType_partial": "Partiel",
       "missedPrevious": "J'ai oublié d'enregistrer un plein avant celui-ci"
+    },
+    "sanityPreview": {
+      "unitPrice": "{{symbol}}{{price}}/L",
+      "efficiency": "Env. {{value}} {{unit}}"
     },
     "submit": {
       "save": "Enregistrer la Saisie",
@@ -122,8 +130,11 @@
       "coords": "{{lat}}, {{lng}}",
       "manualBadge": "Épinglé",
       "gpsBadge": "GPS",
-      "none": "Aucun emplacement pour l’instant — définissez-le sur la carte."
-    }
+      "none": "Aucun emplacement pour l’instant — définissez-le sur la carte.",
+      "autoOnSave": "GPS détecté automatiquement lors de l'enregistrement",
+      "detectNow": "Détecter maintenant"
+    },
+    "viewInHistory": "Voir dans l'Historique"
   },
   "history": {
     "title": "Historique de Carburant",

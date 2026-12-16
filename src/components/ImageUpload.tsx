@@ -43,10 +43,10 @@ const ImageUpload: React.FC<ImageUploadProps> = ({ onFileSelect, label }) => {
         <button
           type="button"
           onClick={() => fileInputRef.current?.click()}
-          className="w-full flex flex-col items-center justify-center p-4 border-2 border-dashed border-gray-300 dark:border-gray-700 rounded-xl hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors"
+          className="w-full flex flex-col items-center justify-center p-3 border-2 border-dashed border-gray-300 dark:border-gray-700 rounded-xl hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors"
         >
-          <Camera className="w-8 h-8 text-gray-400 dark:text-gray-500 mb-2" />
-          <span className="text-xs font-bold text-gray-400 dark:text-gray-500 uppercase tracking-widest">
+          <Camera className="w-8 h-8 text-gray-700 dark:text-gray-400 mb-2" />
+          <span className="text-xs font-bold text-gray-700 dark:text-gray-400 uppercase tracking-widest">
             {t('imageUpload.snapOrSelect')}
           </span>
         </button>

@@ -12,22 +12,36 @@ export default function LocationSection({ pin, isSaving }: { pin: LocationPinSta
   return (
     <div className="nocturne-card p-4">
       <div className="flex items-center justify-between gap-2 mb-3">
-        <span className="text-[11px] font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">{t('quickLog.sections.location', { defaultValue: 'Location' })}</span>
-        <button
-          type="button"
-          onClick={() => pin.setShowMap(s => !s)}
-          disabled={isSaving}
-          className="text-xs font-medium text-amber-700 dark:text-amber-300 hover:text-brand-primary-hover dark:hover:text-brand-primary disabled:opacity-50"
-        >
-          {pin.showMap
-            ? t('quickLog.location.hideMap', { defaultValue: 'Hide map' })
-            : t('quickLog.location.adjustOnMap', { defaultValue: 'Adjust on map' })}
-        </button>
+        <span className="text-[11px] font-medium text-gray-700 dark:text-gray-400 uppercase tracking-wider">{t('quickLog.sections.location', { defaultValue: 'Location' })}</span>
+        <div className="flex items-center gap-3">
+          {!location && (
+            <button
+              type="button"
+              onClick={() => void pin.detectNow()}
+              disabled={isSaving || pin.isDetecting}
+              className="text-xs font-medium text-amber-700 dark:text-brand-primary hover:text-brand-primary-hover dark:hover:text-brand-primary-glow disabled:opacity-50"
+            >
+              {pin.isDetecting
+                ? t('quickLog.submit.locating')
+                : t('quickLog.location.detectNow')}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => pin.setShowMap(s => !s)}
+            disabled={isSaving}
+            className="text-xs font-medium text-amber-700 dark:text-amber-300 hover:text-brand-primary-hover dark:hover:text-brand-primary disabled:opacity-50"
+          >
+            {pin.showMap
+              ? t('quickLog.location.hideMap', { defaultValue: 'Hide map' })
+              : t('quickLog.location.adjustOnMap', { defaultValue: 'Adjust on map' })}
+          </button>
+        </div>
       </div>
 
-      <div className="text-sm text-gray-600 dark:text-gray-400 mb-3 flex items-center gap-2 flex-wrap">
+      <div className="text-sm text-gray-700 dark:text-gray-400 mb-3 flex items-center gap-2 flex-wrap">
         {pin.isResolvingStation ? (
-          <span className="flex items-center gap-1.5 text-gray-500">
+          <span className="flex items-center gap-1.5 text-gray-700 dark:text-gray-400">
             <svg className="animate-spin h-3.5 w-3.5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
             {t('quickLog.location.resolving', { defaultValue: 'Finding nearest station…' })}
           </span>
@@ -49,7 +63,7 @@ export default function LocationSection({ pin, isSaving }: { pin: LocationPinSta
             </span>
           </>
         ) : (
-          <span className="text-gray-500">{t('quickLog.location.none', { defaultValue: 'No location yet — adjust on map to set one.' })}</span>
+          <span className="text-gray-700 dark:text-gray-400">{t('quickLog.location.autoOnSave')}</span>
         )}
       </div>
 

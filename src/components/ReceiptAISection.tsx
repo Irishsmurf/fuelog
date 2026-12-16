@@ -28,8 +28,8 @@ const ReceiptAISection: React.FC<ReceiptAISectionProps> = ({
   const { t } = useTranslation();
 
   return (
-    <div className="border-[1.5px] border-dashed border-gray-300 dark:border-gray-700 bg-brand-primary/[0.04] p-4 rounded-xl space-y-4">
-      <h3 className="text-[11px] font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-0">{t('quickLog.sections.receipt')}</h3>
+    <div className="border-[1.5px] border-dashed border-gray-300 dark:border-gray-700 bg-brand-primary/[0.04] p-3.5 sm:p-4 rounded-xl space-y-3">
+      <h3 className="text-[11px] font-medium text-gray-700 dark:text-gray-400 uppercase tracking-wider mb-0">{t('quickLog.sections.receipt')}</h3>
       <ImageUpload
         onFileSelect={(file) => {
           setReceiptFile(file);
@@ -64,7 +64,7 @@ const ReceiptAISection: React.FC<ReceiptAISectionProps> = ({
           ) : (
             <div className="nocturne-card p-3 text-sm">
               <div className="mb-2"><span className="nocturne-tag">{t('receipt.extractionResults')}</span></div>
-              <ul className="space-y-1 mb-3 text-gray-600 dark:text-gray-400">
+              <ul className="space-y-1 mb-3 text-gray-700 dark:text-gray-400">
                 <li><span className="font-medium">{t('receipt.cost')}:</span> {extractedData.cost !== null ? extractedData.cost : t('receipt.notFound')}</li>
                 <li><span className="font-medium">{t('receipt.litres')}:</span> {extractedData.fuelAmountLiters !== null ? extractedData.fuelAmountLiters : t('receipt.notFound')}</li>
                 <li><span className="font-medium">{t('receipt.brand')}:</span> {extractedData.brand !== null ? extractedData.brand : t('receipt.notFound')}</li>

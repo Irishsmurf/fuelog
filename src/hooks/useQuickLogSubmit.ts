@@ -23,6 +23,9 @@ interface Options {
   user: User | null;
   hasVehicles: boolean;
   vehicleId: string;
+  homeCurrency: string;
+  lastOdometerReading: number | null;
+  nextOdometerReading: number | null;
   fields: QuickLogFields;
   rate: ExchangeRateState;
   pin: LocationPinState;
@@ -53,6 +56,21 @@ export function useQuickLogSubmit(o: Options) {
     if (!user) return fail(t('quickLog.messages.mustBeLoggedIn'));
     if (!o.hasVehicles) return fail(t('quickLog.messages.addVehicleFirst'));
     if (!o.vehicleId) return fail(t('quickLog.messages.selectVehicle'));
+
+    const odometerTrimmed = fields.odometerKm.trim();
+    const odometer = odometerTrimmed ? Number(odometerTrimmed) : NaN;
+    if (odometerTrimmed !== '') {
+      if (!Number.isFinite(odometer) || odometer < 0) {
+        return fail(t('quickLog.messages.validNumbers'));
+      }
+      if (o.lastOdometerReading !== null && odometer <= o.lastOdometerReading) {
+        return fail(t('quickLog.fields.odometerErrorLower', { last: o.lastOdometerReading }));
+      }
+      if (o.nextOdometerReading !== null && odometer >= o.nextOdometerReading) {
+        return fail(t('quickLog.fields.odometerErrorHigher', { next: o.nextOdometerReading }));
+      }
+    }
+
     if (!fields.cost || !fields.distanceKm || !fields.fuelAmountLiters) return fail(t('quickLog.messages.fillRequired'));
 
     const cost = parseFloat(fields.cost);
@@ -68,17 +86,37 @@ export function useQuickLogSubmit(o: Options) {
     if (loggedDate.getTime() > Date.now() + 60_000) {
       return fail(t('quickLog.messages.futureDate', { defaultValue: 'The fuelling date/time cannot be in the future.' }));
     }
-    return { user, cost, distanceKm, fuel, odometer: parseFloat(fields.odometerKm), loggedDate };
+    return { user, cost, distanceKm, fuel, odometer, loggedDate };
   };
 
   /**
    * Manual pin: the user explicitly chose where they fuelled, use it as-is
-   * (no GPS accuracy gate). GPS mode: a fresh fix at submit time, the fast
-   * at-pump path. Station problems are non-fatal and reported as warnings.
+   * (no GPS accuracy gate). Pre-detected GPS (`Detect now`): reuse the fix
+   * already in state without re-polling geolocation. Otherwise: capture a fresh
+   * GPS fix at submit time. Station problems are non-fatal warnings.
    */
   const resolveLocation = async (saveWarnings: string[]) => {
     let locationData: LocationData | null = null;
     let station: { id: string; name: string } | null = null;
+
+    const resolveGpsStation = async (coords: LocationData) => {
+      const accuracy = coords.locationAccuracy ?? Infinity;
+      if (!isAccurateEnoughForStationMatch(accuracy)) {
+        setStationWarning(t('quickLog.messages.lowAccuracySkippedStation', {
+          accuracy: accuracy.toFixed(0),
+          defaultValue: 'GPS accuracy is low ({{accuracy}}m); skipping station detection.',
+        }));
+        return null;
+      }
+      try {
+        return await linkStation(await findNearestStation(coords.latitude, coords.longitude));
+      } catch (err) {
+        console.error("Station lookup failed:", err);
+        setStationWarning(t('quickLog.messages.stationLookupWarning'));
+        return null;
+      }
+    };
+
     if (pin.locationMode === 'manual' && pin.location) {
       locationData = pin.location;
       try {
@@ -87,25 +125,15 @@ export function useQuickLogSubmit(o: Options) {
         console.error("Station lookup failed:", err);
         saveWarnings.push(t('quickLog.messages.stationLookupWarning'));
       }
+    } else if (pin.location) {
+      locationData = pin.location;
+      station = await resolveGpsStation(locationData);
     } else {
       setSavingStep('locating');
       setMessage({ type: 'info', text: t('quickLog.messages.gettingLocation') });
       locationData = await getCurrentLocation();
       if (locationData) {
-        const accuracy = locationData.locationAccuracy ?? Infinity;
-        if (!isAccurateEnoughForStationMatch(accuracy)) {
-          setStationWarning(t('quickLog.messages.lowAccuracySkippedStation', {
-            accuracy: accuracy.toFixed(0),
-            defaultValue: 'GPS accuracy is low ({{accuracy}}m); skipping station detection.',
-          }));
-        } else {
-          try {
-            station = await linkStation(await findNearestStation(locationData.latitude, locationData.longitude));
-          } catch (err) {
-            console.error("Station lookup failed:", err);
-            setStationWarning(t('quickLog.messages.stationLookupWarning'));
-          }
-        }
+        station = await resolveGpsStation(locationData);
       }
     }
     if (station && !fields.brand.trim()) fields.setBrand(station.name);
@@ -155,6 +183,7 @@ export function useQuickLogSubmit(o: Options) {
         distanceKm: v.distanceKm,
         fuelAmountLiters: v.fuel,
         currency: rate.currency,
+        homeCurrency: o.homeCurrency.trim() || 'EUR',
         originalCost: v.cost,
         exchangeRate: rate.exchangeRate,
         fillType: fields.fillType,
@@ -186,8 +215,8 @@ export function useQuickLogSubmit(o: Options) {
       }
       const base = locationData ? t('quickLog.messages.savedSuccess') : t('quickLog.messages.savedNoLocation');
       setMessage(saveWarnings.length > 0
-        ? { type: 'warning', text: `${base} ${saveWarnings.join(' ')}` }
-        : { type: 'success', text: base });
+        ? { type: 'warning', text: `${base} ${saveWarnings.join(' ')}`, showHistoryLink: true }
+        : { type: 'success', text: base, showHistoryLink: true });
 
       // Haptic feedback for mobile
       if ('vibrate' in navigator) window.navigator.vibrate(50);

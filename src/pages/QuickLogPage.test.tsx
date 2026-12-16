@@ -1,12 +1,15 @@
-import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { render, renderHook, screen, waitFor, fireEvent, act } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { addDoc } from 'firebase/firestore';
 import { addLog, fetchRecentBrands } from '../data/logs';
+import { addVehicle } from '../data/vehicles';
 import { fetchExchangeRate } from '../utils/currencyApi';
-import { getLastOdometerReading, getOrCreateStation, fetchVehicles } from '../firebase/firestoreService';
+import { getLastOdometerReading, getNextOdometerReading, getOrCreateStation, fetchVehicles } from '../firebase/firestoreService';
 import { extractDataFromReceipt } from '../utils/gemini';
 import { findNearestStation, geocodeAddress, isAccurateEnoughForStationMatch } from '../utils/locationService';
+import OdometerHint from '../components/quicklog/OdometerHint';
+import { useQuickLogSubmit } from '../hooks/useQuickLogSubmit';
 import QuickLogPage from './QuickLogPage';
 import { MemoryRouter } from 'react-router-dom';
 
@@ -21,6 +24,12 @@ vi.mock('../components/LocationPicker', () => ({
 }));
 
 const mockT = (key: string, opts?: Record<string, unknown>) => {
+  if (key === 'quickLog.sanityPreview.unitPrice' && opts) {
+    return `${opts.symbol ?? ''}${opts.price ?? ''}/L`;
+  }
+  if (key === 'quickLog.sanityPreview.efficiency' && opts) {
+    return `${opts.value ?? ''} ${opts.unit ?? ''}`;
+  }
   const template = opts && 'defaultValue' in opts ? (opts.defaultValue as string) : key;
   if (!opts) return template;
   return template.replace(/\{\{(\w+)\}\}/g, (_match, name) => String(opts[name] ?? ''));
@@ -73,10 +82,19 @@ vi.mock('../firebase/storageService', () => ({
 
 vi.mock('../firebase/firestoreService', () => ({
   getLastOdometerReading: vi.fn().mockResolvedValue(null),
+  getNextOdometerReading: vi.fn().mockResolvedValue(null),
   getOrCreateStation: vi.fn(),
   fetchVehicles: vi.fn(),
   pickDefaultVehicle: (vs: { isDefault?: boolean }[]) => vs.find(v => v.isDefault) ?? vs[0],
 }));
+
+vi.mock('../data/vehicles', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../data/vehicles')>();
+  return {
+    ...actual,
+    addVehicle: vi.fn(),
+  };
+});
 
 vi.mock('../utils/gemini', () => ({
   extractDataFromReceipt: vi.fn(),
@@ -103,7 +121,10 @@ describe('QuickLogPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(addLog).mockResolvedValue({ savedOffline: false });
+    vi.mocked(addVehicle).mockResolvedValue();
     vi.mocked(getLastOdometerReading).mockResolvedValue(null);
+    vi.mocked(getNextOdometerReading).mockResolvedValue(null);
+    vi.mocked(findNearestStation).mockResolvedValue(null);
     vi.mocked(fetchVehicles).mockResolvedValue([mockVehicle] as never);
 
     mockGetCurrentPosition = vi.fn((_success, error) => error?.({ code: 1, message: 'denied' }));
@@ -601,5 +622,405 @@ describe('QuickLogPage', () => {
 
     const [payload] = vi.mocked(addLog).mock.calls[0];
     expect(payload).not.toHaveProperty('stationId');
+  });
+
+  it('allows typing brand and saving while recent brands are still loading', async () => {
+    vi.mocked(fetchRecentBrands).mockReturnValueOnce(new Promise(() => {}) as never);
+
+    renderPage();
+
+    const brandInput = await screen.findByLabelText(/quickLog\.fields\.fillingStation/);
+    const saveButton = screen.getByRole('button', { name: /quickLog.submit.save/ });
+    expect(brandInput).not.toBeDisabled();
+    expect(saveButton).not.toBeDisabled();
+
+    fireEvent.change(brandInput, { target: { value: 'Circle K' } });
+    expect((brandInput as HTMLInputElement).value).toBe('Circle K');
+  });
+
+  it('renders inline first-vehicle setup in NoVehiclesPrompt and transitions to Quick Log on submit', async () => {
+    vi.mocked(fetchVehicles)
+      .mockResolvedValueOnce([] as never)
+      .mockResolvedValue([mockVehicle] as never);
+
+    renderPage();
+
+    expect(await screen.findByText('quickLog.noVehicles.title')).toBeInTheDocument();
+    expect(screen.queryByRole('checkbox', { name: 'profile.vehicleForm.setAsDefault' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'quickLog.noVehicles.importLink' })).toHaveAttribute('href', '/import');
+    expect(screen.getByRole('link', { name: 'quickLog.noVehicles.profileLink' })).toHaveAttribute('href', '/profile');
+
+    fireEvent.change(screen.getByPlaceholderText('profile.vehicleForm.nicknamePlaceholder'), { target: { value: 'My Polo' } });
+    fireEvent.change(screen.getByPlaceholderText('profile.vehicleForm.makePlaceholder'), { target: { value: 'VW' } });
+    fireEvent.change(screen.getByPlaceholderText('profile.vehicleForm.modelPlaceholder'), { target: { value: 'Polo' } });
+    fireEvent.click(screen.getByRole('button', { name: 'profile.vehicleForm.register' }));
+
+    await waitFor(() => expect(addVehicle).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(addVehicle).mock.calls[0][0]).toBe('user-1');
+    expect(vi.mocked(addVehicle).mock.calls[0][1]).toMatchObject({
+      name: 'My Polo',
+      make: 'VW',
+      model: 'Polo',
+      isDefault: true,
+    });
+    expect(vi.mocked(addVehicle).mock.calls[0][2]).toEqual([]);
+
+    // Once vehicle query invalidates & refetches, Quick Log form appears inline on /.
+    expect(await screen.findByLabelText('quickLog.fields.totalCost')).toBeInTheDocument();
+  });
+
+  it('shows GBP transaction symbol prefix on cost while stamping EUR homeCurrency on save', async () => {
+    vi.mocked(fetchExchangeRate).mockResolvedValue(1.18);
+
+    renderPage();
+
+    const costInput = await screen.findByLabelText('quickLog.fields.totalCost');
+    const costPrefixContainer = costInput.parentElement!;
+    expect(costPrefixContainer).toHaveTextContent('€');
+
+    fireEvent.change(screen.getByLabelText('quickLog.fields.currency'), { target: { value: 'GBP' } });
+    expect(costPrefixContainer).toHaveTextContent('£');
+    expect(costPrefixContainer).not.toHaveTextContent('€');
+
+    await waitFor(() => expect(fetchExchangeRate).toHaveBeenCalledWith(expect.any(Date), 'GBP', 'EUR'));
+    await waitFor(() => expect((screen.getByLabelText(/quickLog.fields.exchangeRate/) as HTMLInputElement).value).toBe('1.18'));
+
+    fireEvent.change(costInput, { target: { value: '50' } });
+    fireEvent.change(screen.getByLabelText('quickLog.fields.distance'), { target: { value: '400' } });
+    fireEvent.change(screen.getByLabelText('quickLog.fields.fuel'), { target: { value: '30' } });
+    fireEvent.click(screen.getByRole('button', { name: /quickLog.submit.save/ }));
+
+    await waitFor(() => expect(addLog).toHaveBeenCalledTimes(1));
+    const [payload] = vi.mocked(addLog).mock.calls[0];
+    expect(payload).toMatchObject({
+      currency: 'GBP',
+      homeCurrency: 'EUR',
+      originalCost: 50,
+      exchangeRate: 1.18,
+    });
+    expect((payload as { cost: number }).cost).toBeCloseTo(59);
+  });
+
+  it('displays live sanity preview for unit price and full-tank efficiency', async () => {
+    renderPage();
+
+    await waitFor(() => expect(screen.getByLabelText('quickLog.fields.totalCost')).toBeInTheDocument());
+    expect(screen.queryByTestId('live-sanity-preview')).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('quickLog.fields.totalCost'), { target: { value: '50' } });
+    fireEvent.change(screen.getByLabelText('quickLog.fields.fuel'), { target: { value: '30' } });
+
+    const preview = await screen.findByTestId('live-sanity-preview');
+    expect(preview).toHaveTextContent('€1.667/L');
+    expect(preview).not.toHaveTextContent('L/100km');
+
+    fireEvent.change(screen.getByLabelText('quickLog.fields.distance'), { target: { value: '400' } });
+    expect(preview).toHaveTextContent('€1.667/L');
+    expect(preview).toHaveTextContent('7.50 L/100km');
+
+    fireEvent.click(screen.getByRole('radio', { name: 'quickLog.fields.fillType_partial' }));
+    expect(preview).toHaveTextContent('€1.667/L');
+    expect(preview).not.toHaveTextContent('7.50 L/100km');
+
+    fireEvent.click(screen.getByRole('radio', { name: 'quickLog.fields.fillType_full' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'quickLog.fields.missedPrevious' }));
+    expect(preview).not.toHaveTextContent('7.50 L/100km');
+  });
+
+  it('blocks submit when odometer violates lower or upper bracketing readings', async () => {
+    vi.mocked(getLastOdometerReading).mockResolvedValue(10000);
+    vi.mocked(getNextOdometerReading).mockResolvedValue(11000);
+
+    renderPage();
+
+    const odoInput = await screen.findByLabelText('quickLog.fields.odometer');
+    await waitFor(() => expect(getNextOdometerReading).toHaveBeenCalled());
+
+    fireEvent.change(screen.getByLabelText('quickLog.fields.totalCost'), { target: { value: '50' } });
+    fireEvent.change(screen.getByLabelText('quickLog.fields.distance'), { target: { value: '400' } });
+    fireEvent.change(screen.getByLabelText('quickLog.fields.fuel'), { target: { value: '30' } });
+
+    // Equal to previous reading -> blocked.
+    fireEvent.change(odoInput, { target: { value: '10000' } });
+    expect(await screen.findByText('quickLog.fields.odometerErrorLower')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /quickLog.submit.save/ }));
+    await waitFor(() => expect(screen.getAllByText('quickLog.fields.odometerErrorLower').length).toBeGreaterThanOrEqual(2));
+    expect(addLog).not.toHaveBeenCalled();
+
+    // Lower than previous reading -> blocked.
+    fireEvent.change(odoInput, { target: { value: '9999' } });
+    fireEvent.click(screen.getByRole('button', { name: /quickLog.submit.save/ }));
+    await waitFor(() => expect(screen.getAllByText('quickLog.fields.odometerErrorLower').length).toBeGreaterThanOrEqual(2));
+    expect(addLog).not.toHaveBeenCalled();
+
+    // Equal to next reading -> blocked.
+    fireEvent.change(odoInput, { target: { value: '11000' } });
+    expect(await screen.findByText('quickLog.fields.odometerErrorHigher')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /quickLog.submit.save/ }));
+    await waitFor(() => expect(screen.getAllByText('quickLog.fields.odometerErrorHigher').length).toBeGreaterThanOrEqual(2));
+    expect(addLog).not.toHaveBeenCalled();
+
+    // Higher than next reading -> blocked.
+    fireEvent.change(odoInput, { target: { value: '11500' } });
+    fireEvent.click(screen.getByRole('button', { name: /quickLog.submit.save/ }));
+    await waitFor(() => expect(screen.getAllByText('quickLog.fields.odometerErrorHigher').length).toBeGreaterThanOrEqual(2));
+    expect(addLog).not.toHaveBeenCalled();
+
+    // Strictly between 10000 and 11000 -> succeeds.
+    fireEvent.change(odoInput, { target: { value: '10500' } });
+    expect(await screen.findByText('quickLog.fields.odometerHintCalculating')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /quickLog.submit.save/ }));
+
+    await waitFor(() => expect(addLog).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(addLog).mock.calls[0][0]).toMatchObject({ odometerKm: 10500, distanceKm: 500 });
+  });
+
+  it('shows honest GPS status without auto-polling on mount, reuses Detect now fix on save, and renders View in History after save', async () => {
+    mockGetCurrentPosition.mockImplementation((success) =>
+      success({ coords: { latitude: 53.35, longitude: -6.26, accuracy: 12 } })
+    );
+
+    renderPage();
+
+    await waitFor(() => expect(screen.getByLabelText('quickLog.fields.totalCost')).toBeInTheDocument());
+    expect(mockGetCurrentPosition).not.toHaveBeenCalled();
+    expect(screen.getByText('quickLog.location.autoOnSave')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'quickLog.location.detectNow' }));
+    await waitFor(() => expect(mockGetCurrentPosition).toHaveBeenCalledTimes(1));
+    expect(await screen.findByText('53.3500, -6.2600')).toBeInTheDocument();
+    expect(screen.getByText('GPS')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('quickLog.fields.totalCost'), { target: { value: '50' } });
+    fireEvent.change(screen.getByLabelText('quickLog.fields.distance'), { target: { value: '400' } });
+    fireEvent.change(screen.getByLabelText('quickLog.fields.fuel'), { target: { value: '30' } });
+    fireEvent.click(screen.getByRole('button', { name: /quickLog.submit.save/ }));
+
+    await waitFor(() => expect(addLog).toHaveBeenCalledTimes(1));
+    expect(mockGetCurrentPosition).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(addLog).mock.calls[0][0]).toMatchObject({
+      latitude: 53.35,
+      longitude: -6.26,
+      locationAccuracy: 12,
+    });
+    const historyLink = await screen.findByRole('link', { name: 'quickLog.viewInHistory' });
+    expect(historyLink).toHaveAttribute('href', '/history');
+  });
+
+  it('supersedes an in-flight Detect now lookup when a manual pin is placed', async () => {
+    let resolvePosition!: (pos: { coords: { latitude: number; longitude: number; accuracy: number } }) => void;
+    mockGetCurrentPosition.mockImplementation((success) => {
+      resolvePosition = success;
+    });
+
+    renderPage();
+    await waitFor(() => expect(screen.getByLabelText('quickLog.fields.totalCost')).toBeInTheDocument());
+
+    fireEvent.click(screen.getByRole('button', { name: 'quickLog.location.detectNow' }));
+    await waitFor(() => expect(mockGetCurrentPosition).toHaveBeenCalledTimes(1));
+    expect(screen.getByRole('button', { name: 'quickLog.submit.locating' })).toBeDisabled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Adjust on map' }));
+    fireEvent.click(screen.getByTestId('pick-location'));
+    expect(await screen.findByText('Pinned')).toBeInTheDocument();
+    expect(screen.getByText('1.5000, 2.5000')).toBeInTheDocument();
+
+    await act(async () => {
+      resolvePosition({ coords: { latitude: 53.35, longitude: -6.26, accuracy: 12 } });
+    });
+
+    expect(screen.getByText('Pinned')).toBeInTheDocument();
+    expect(screen.getByText('1.5000, 2.5000')).toBeInTheDocument();
+    expect(screen.queryByText('GPS')).not.toBeInTheDocument();
+    expect(screen.queryByText('53.3500, -6.2600')).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('quickLog.fields.totalCost'), { target: { value: '50' } });
+    fireEvent.change(screen.getByLabelText('quickLog.fields.distance'), { target: { value: '400' } });
+    fireEvent.change(screen.getByLabelText('quickLog.fields.fuel'), { target: { value: '30' } });
+    fireEvent.click(screen.getByRole('button', { name: /quickLog.submit.save/ }));
+
+    await waitFor(() => expect(addLog).toHaveBeenCalledTimes(1));
+    expect(mockGetCurrentPosition).toHaveBeenCalledTimes(1);
+    const [payload] = vi.mocked(addLog).mock.calls[0];
+    expect(payload).toMatchObject({ latitude: 1.5, longitude: 2.5 });
+    expect(payload).not.toHaveProperty('locationAccuracy');
+  });
+
+  it('does not render View in History link on AI receipt auto-fill banner, only after saving', async () => {
+    vi.mocked(extractDataFromReceipt).mockResolvedValue({
+      cost: 42.5,
+      fuelAmountLiters: 28,
+      brand: 'Esso',
+      purchaseDate: null,
+      purchaseTime: null,
+      address: null,
+    });
+    mockGetCurrentPosition.mockImplementation((success) =>
+      success({ coords: { latitude: 53.35, longitude: -6.26, accuracy: 12 } })
+    );
+
+    renderPage();
+    await waitFor(() => expect(screen.getByLabelText('quickLog.fields.totalCost')).toBeInTheDocument());
+
+    const file = new File(['mock'], 'receipt.jpg', { type: 'image/jpeg' });
+    fireEvent.change(document.querySelector('input[type="file"]') as HTMLInputElement, { target: { files: [file] } });
+    fireEvent.click(await screen.findByRole('button', { name: 'receipt.autoFillWithAI' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'receipt.useValues' }));
+
+    expect(await screen.findByText('receipt.autoFilled')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'quickLog.viewInHistory' })).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('quickLog.fields.distance'), { target: { value: '400' } });
+    fireEvent.click(screen.getByRole('button', { name: /quickLog.submit.save/ }));
+
+    await waitFor(() => expect(addLog).toHaveBeenCalledTimes(1));
+    expect(await screen.findByText('quickLog.messages.savedSuccess')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'quickLog.viewInHistory' })).toHaveAttribute('href', '/history');
+  });
+
+  it('reports a failed next-odometer lookup', async () => {
+    vi.mocked(getNextOdometerReading).mockRejectedValue(new Error('down'));
+    renderPage();
+    await waitFor(() => expect(screen.getByText('Failed to load last odometer reading.')).toBeInTheDocument());
+  });
+
+  it('clears previous vehicle odometer bounds immediately when switching vehicles', async () => {
+    vi.mocked(fetchVehicles).mockResolvedValue([
+      { ...mockVehicle, id: 'vehicle-a', name: 'Alpha', isDefault: true },
+      { ...mockVehicle, id: 'vehicle-b', name: 'Beta', isDefault: false },
+    ] as never);
+    vi.mocked(getLastOdometerReading).mockImplementation((vehicleId) =>
+      vehicleId === 'vehicle-a' ? Promise.resolve(10000) : new Promise(() => {})
+    );
+    vi.mocked(getNextOdometerReading).mockImplementation((vehicleId) =>
+      vehicleId === 'vehicle-a' ? Promise.resolve(11000) : new Promise(() => {})
+    );
+
+    renderPage();
+
+    const odoInput = await screen.findByLabelText('quickLog.fields.odometer');
+    await waitFor(() => expect(getNextOdometerReading).toHaveBeenCalledWith('vehicle-a', expect.any(Date)));
+
+    fireEvent.change(odoInput, { target: { value: '11500' } });
+    expect(await screen.findByText('quickLog.fields.odometerErrorHigher')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Beta' }));
+
+    expect(await screen.findByText('quickLog.fields.odometerHintBaseline')).toBeInTheDocument();
+    expect(screen.queryByText('quickLog.fields.odometerErrorHigher')).not.toBeInTheDocument();
+    expect(screen.queryByText('quickLog.fields.odometerErrorLower')).not.toBeInTheDocument();
+  });
+
+  it('rejects negative odometer readings in hint and submit validation', async () => {
+    renderPage();
+
+    const odoInput = await screen.findByLabelText('quickLog.fields.odometer');
+    fireEvent.change(screen.getByLabelText('quickLog.fields.totalCost'), { target: { value: '50' } });
+    fireEvent.change(screen.getByLabelText('quickLog.fields.distance'), { target: { value: '400' } });
+    fireEvent.change(screen.getByLabelText('quickLog.fields.fuel'), { target: { value: '30' } });
+
+    fireEvent.change(odoInput, { target: { value: '-5' } });
+    expect(await screen.findByText('quickLog.messages.validNumbers')).toBeInTheDocument();
+    expect(screen.queryByText('quickLog.fields.odometerHintBaseline')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /quickLog.submit.save/ }));
+    await waitFor(() => expect(screen.getAllByText('quickLog.messages.validNumbers').length).toBeGreaterThanOrEqual(2));
+    expect(addLog).not.toHaveBeenCalled();
+  });
+
+  it('rejects non-finite and negative strings in OdometerHint and useQuickLogSubmit', async () => {
+    const { rerender } = render(<OdometerHint odometerKm="abc" lastReading={null} />);
+    expect(screen.getByText('quickLog.messages.validNumbers')).toBeInTheDocument();
+    expect(screen.queryByText('quickLog.fields.odometerHintBaseline')).not.toBeInTheDocument();
+
+    rerender(<OdometerHint odometerKm="Infinity" lastReading={10000} nextReading={null} />);
+    expect(screen.getByText('quickLog.messages.validNumbers')).toBeInTheDocument();
+
+    rerender(<OdometerHint odometerKm="100abc" lastReading={10000} nextReading={11000} />);
+    expect(screen.getByText('quickLog.messages.validNumbers')).toBeInTheDocument();
+
+    rerender(<OdometerHint odometerKm="-1" lastReading={10000} nextReading={11000} />);
+    expect(screen.getByText('quickLog.messages.validNumbers')).toBeInTheDocument();
+
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const wrapper = ({ children }: { children: React.ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+    const setMessage = vi.fn();
+    for (const badOdo of ['Infinity', '100abc', '-5']) {
+      setMessage.mockClear();
+      const { result } = renderHook(
+        () =>
+          useQuickLogSubmit({
+            user: mockUser as never,
+            hasVehicles: true,
+            vehicleId: 'vehicle-1',
+            homeCurrency: 'EUR',
+            lastOdometerReading: null,
+            nextOdometerReading: null,
+            fields: {
+              brand: '',
+              setBrand: vi.fn(),
+              cost: '50',
+              setCost: vi.fn(),
+              distanceKm: '400',
+              setDistanceKm: vi.fn(),
+              odometerKm: badOdo,
+              setOdometerKm: vi.fn(),
+              fuelAmountLiters: '30',
+              setFuelAmountLiters: vi.fn(),
+              fillType: 'full',
+              setFillType: vi.fn(),
+              missedPrevious: false,
+              setMissedPrevious: vi.fn(),
+              loggedAt: '2026-12-01T10:00',
+              setLoggedAt: vi.fn(),
+              loggedAtDate: new Date('2026-12-01T10:00'),
+              reset: vi.fn(),
+            },
+            rate: {
+              currency: 'EUR',
+              setCurrency: vi.fn(),
+              exchangeRate: 1,
+              isFetchingRate: false,
+              handleRateChange: vi.fn(),
+              clearManualRate: vi.fn(),
+            },
+            pin: {
+              location: null,
+              locationMode: 'gps',
+              showMap: false,
+              setShowMap: vi.fn(),
+              matchedStation: null,
+              isResolvingStation: false,
+              isDetecting: false,
+              handlePinChange: vi.fn(),
+              pinAndShow: vi.fn(),
+              detectNow: vi.fn(),
+              reset: vi.fn(),
+            },
+            receipt: {
+              receiptFile: null,
+              setReceiptFile: vi.fn(),
+              isExtracting: false,
+              extractedData: null,
+              setExtractedData: vi.fn(),
+              handleExtractData: vi.fn(),
+              handleConfirmExtraction: vi.fn(),
+              handleCancelExtraction: vi.fn(),
+            },
+            setMessage,
+            setStationWarning: vi.fn(),
+            t: mockT as never,
+          }),
+        { wrapper }
+      );
+
+      await act(async () => {
+        await result.current.handleSubmit({ preventDefault: vi.fn() } as never);
+      });
+      expect(setMessage).toHaveBeenCalledWith({ type: 'error', text: 'quickLog.messages.validNumbers' });
+      expect(addLog).not.toHaveBeenCalled();
+    }
   });
 });

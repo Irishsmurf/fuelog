@@ -4,9 +4,10 @@
 // the user can review it and override it on a map before saving. This fixes
 // late entries getting the submission-time location instead of the fuelling
 // location.
-import { Dispatch, SetStateAction, useState } from 'react';
+import { Dispatch, SetStateAction, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { TFunction } from 'i18next';
+import { getCurrentLocation } from '../utils/geolocation';
 import { findNearestStation } from '../utils/locationService';
 import type { PickerCoords } from '../components/LocationPicker';
 import type { LocationData, LocationMode } from '../components/quicklog/types';
@@ -21,6 +22,8 @@ export function useLocationPin({ setBrand, setStationWarning, t }: Options) {
   const [location, setLocation] = useState<LocationData | null>(null);
   const [locationMode, setLocationMode] = useState<LocationMode>('gps');
   const [showMap, setShowMap] = useState<boolean>(false);
+  const [isDetecting, setIsDetecting] = useState<boolean>(false);
+  const epochRef = useRef(0);
 
   // --- Station preview for a MANUAL pin ---
   // A manually placed pin is authoritative (no GPS accuracy gate). This is
@@ -54,6 +57,8 @@ export function useLocationPin({ setBrand, setStationWarning, t }: Options) {
 
   /** The user dropped or moved the pin. */
   const handlePinChange = (coords: PickerCoords) => {
+    epochRef.current += 1;
+    setIsDetecting(false);
     setLocation({ latitude: coords.latitude, longitude: coords.longitude });
     setLocationMode('manual');
     setStationWarning('');
@@ -65,7 +70,35 @@ export function useLocationPin({ setBrand, setStationWarning, t }: Options) {
     setShowMap(true);
   };
 
+  /** Explicit user-initiated GPS detection (never run automatically on mount). */
+  const detectNow = async () => {
+    if (isDetecting) return;
+    const myEpoch = ++epochRef.current;
+    setIsDetecting(true);
+    try {
+      const pos = await getCurrentLocation();
+      if (epochRef.current !== myEpoch) return;
+      if (pos) {
+        setLocation({
+          latitude: pos.latitude,
+          longitude: pos.longitude,
+          locationAccuracy: pos.locationAccuracy,
+        });
+        setLocationMode('gps');
+        setStationWarning('');
+      } else if (!location) {
+        setStationWarning(t('quickLog.messages.locationNotSupported'));
+      }
+    } finally {
+      if (epochRef.current === myEpoch) {
+        setIsDetecting(false);
+      }
+    }
+  };
+
   const reset = () => {
+    epochRef.current += 1;
+    setIsDetecting(false);
     setLocation(null);
     setLocationMode('gps');
     setShowMap(false);
@@ -74,7 +107,8 @@ export function useLocationPin({ setBrand, setStationWarning, t }: Options) {
   return {
     location, locationMode, showMap, setShowMap, matchedStation,
     isResolvingStation: !!manualPin && stationQuery.isFetching,
-    handlePinChange, pinAndShow, reset,
+    isDetecting,
+    handlePinChange, pinAndShow, detectNow, reset,
   };
 }
 

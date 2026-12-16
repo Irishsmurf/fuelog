@@ -56,7 +56,10 @@
     "noVehicles": {
       "heading": "No vehicles found",
       "subtext": "You need at least one vehicle to start logging fuel.",
-      "cta": "Add Your First Vehicle"
+      "cta": "Add Your First Vehicle",
+      "title": "Register your first vehicle",
+      "importLink": "Or import past logs from CSV/TSV",
+      "profileLink": "Manage fleet in Profile"
     },
     "sections": {
       "vehicleStation": "Vehicle & Station",
@@ -80,11 +83,16 @@
       "odometerHintBaseline": "First odometer entry for this vehicle. Enter distance manually to establish a baseline.",
       "odometerHintCalculating": "Calculated from last log (Odo: {{last}} Km).",
       "odometerErrorLower": "Odometer must be greater than previous ({{last}} Km).",
+      "odometerErrorHigher": "Odometer must be less than later log ({{next}} Km).",
       "dateTime": "Date & time of fuelling",
       "fillType": "Fill",
       "fillType_full": "Full tank",
       "fillType_partial": "Partial",
       "missedPrevious": "I missed logging a fill-up before this one"
+    },
+    "sanityPreview": {
+      "unitPrice": "{{symbol}}{{price}}/L",
+      "efficiency": "Est. {{value}} {{unit}}"
     },
     "submit": {
       "save": "Save Fuel Log",
@@ -122,8 +130,11 @@
       "coords": "{{lat}}, {{lng}}",
       "manualBadge": "Pinned",
       "gpsBadge": "GPS",
-      "none": "No location yet — adjust on map to set one."
-    }
+      "none": "No location yet — adjust on map to set one.",
+      "autoOnSave": "GPS auto-detected on save",
+      "detectNow": "Detect now"
+    },
+    "viewInHistory": "View in History"
   },
   "history": {
     "title": "Fuel History",

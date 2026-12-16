@@ -56,7 +56,10 @@
     "noVehicles": {
       "heading": "Níl aon fheithicil ann",
       "subtext": "Teastaíonn feithicil amháin ar a laghad uait chun breosla a logáil.",
-      "cta": "Cuir Do Chéad Fheithicil Leis"
+      "cta": "Cuir Do Chéad Fheithicil Leis",
+      "title": "Cláraigh do chéad fheithicil",
+      "importLink": "Nó iompórtáil sean-logaí ó CSV/TSV",
+      "profileLink": "Bainistigh cabhlach sa Phróifíl"
     },
     "sections": {
       "vehicleStation": "Feithicil & Stáisiún",
@@ -80,11 +83,16 @@
       "odometerHintBaseline": "First odometer entry for this vehicle. Enter distance manually to establish a baseline.",
       "odometerHintCalculating": "Calculated from last log (Odo: {{last}} Km).",
       "odometerErrorLower": "Odometer must be greater than previous ({{last}} Km).",
+      "odometerErrorHigher": "Caithfidh an t-odaiméadar a bheith níos lú ná an logáil níos déanaí ({{next}} Km).",
       "dateTime": "Dáta & am an bhreoslaithe",
       "fillType": "Líonadh",
       "fillType_full": "Umar lán",
       "fillType_partial": "Páirteach",
       "missedPrevious": "Níor logáil mé líonadh roimh an gceann seo"
+    },
+    "sanityPreview": {
+      "unitPrice": "{{symbol}}{{price}}/L",
+      "efficiency": "Meast. {{value}} {{unit}}"
     },
     "submit": {
       "save": "Sábháil Iontráil Breosla",
@@ -122,8 +130,11 @@
       "coords": "{{lat}}, {{lng}}",
       "manualBadge": "Greamaithe",
       "gpsBadge": "GPS",
-      "none": "Gan suíomh fós – socraigh ar an léarscáil é."
-    }
+      "none": "Gan suíomh fós – socraigh ar an léarscáil é.",
+      "autoOnSave": "Aimsítear GPS go huathoibríoch ar shábháil",
+      "detectNow": "Aimsigh anois"
+    },
+    "viewInHistory": "Féach sa Stair"
   },
   "history": {
     "title": "Stair Breosla",

@@ -577,5 +577,14 @@
     "kmPerL": "km/L",
     "km": "Kilomètres (km)",
     "mi": "Miles (mi)"
+  },
+  "places": {
+    "searchPlaceholder": "Rechercher des stations par nom ou marque…",
+    "stationCount": "{{count}} stations",
+    "noMatches": "Aucune station ne correspond à votre recherche.",
+    "viewInHistory": "Voir les pleins dans l'Historique",
+    "closeDetail": "Fermer les détails de la station",
+    "emptyMap": "Aucune entrée de carburant avec des données de localisation trouvée.",
+    "loadError": "Échec du chargement des données de lieux. Veuillez réessayer."
   }
 }

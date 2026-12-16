@@ -577,5 +577,14 @@
     "kmPerL": "km/L",
     "km": "Kilometrit (km)",
     "mi": "Mailit (mi)"
+  },
+  "places": {
+    "searchPlaceholder": "Hae asemia nimen tai merkin perusteella…",
+    "stationCount": "{{count}} asemaa",
+    "noMatches": "Hakua vastaavia asemia ei löytynyt.",
+    "viewInHistory": "Näytä tankkaukset historiassa",
+    "closeDetail": "Sulje aseman tiedot",
+    "emptyMap": "Sijaintitietoja sisältäviä polttoainemerkintöjä ei löytynyt.",
+    "loadError": "Paikkojen tietojen lataaminen epäonnistui. Yritä uudelleen."
   }
 }

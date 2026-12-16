@@ -577,5 +577,14 @@
     "kmPerL": "km/L",
     "km": "Kilometer (km)",
     "mi": "Miles (mi)"
+  },
+  "places": {
+    "searchPlaceholder": "Sök stationer efter namn eller märke…",
+    "stationCount": "{{count}} stationer",
+    "noMatches": "Inga stationer matchar din sökning.",
+    "viewInHistory": "Visa tankningar i Historik",
+    "closeDetail": "Stäng stationsdetaljer",
+    "emptyMap": "Inga bränsleloggar med platsdata hittades.",
+    "loadError": "Det gick inte att läsa in platsdata. Försök igen."
   }
 }

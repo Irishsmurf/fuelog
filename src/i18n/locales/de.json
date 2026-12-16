@@ -577,5 +577,14 @@
     "kmPerL": "km/L",
     "km": "Kilometer (km)",
     "mi": "Meilen (mi)"
+  },
+  "places": {
+    "searchPlaceholder": "Tankstellen nach Name oder Marke suchen…",
+    "stationCount": "{{count}} Tankstellen",
+    "noMatches": "Keine Tankstellen entsprechen deiner Suche.",
+    "viewInHistory": "Tankungen im Verlauf anzeigen",
+    "closeDetail": "Tankstellendetails schließen",
+    "emptyMap": "Keine Tankeinträge mit Standortdaten gefunden.",
+    "loadError": "Ortsdaten konnten nicht geladen werden. Bitte versuche es erneut."
   }
 }

@@ -9,6 +9,9 @@ import type { LogFilters } from './logs';
 export const logKeys = {
   all: (uid: string | undefined) => ['logs', uid] as const,
   list: (uid: string | undefined, filters: LogFilters) => ['logs', uid, 'list', filters] as const,
+  locations: (uid: string | undefined) => ['logs', uid, 'locations'] as const,
+  userStations: (uid: string | undefined, logCount: number, stationIdsKey: string) =>
+    ['logs', uid, 'userStations', logCount, stationIdsKey] as const,
   recentBrands: (uid: string | undefined) => ['logs', uid, 'recentBrands'] as const,
   lastOdometer: (uid: string | undefined, vehicleId: string, beforeMs: number) =>
     ['logs', uid, 'lastOdometer', vehicleId, beforeMs] as const,

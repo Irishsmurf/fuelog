@@ -577,5 +577,14 @@
     "kmPerL": "km/L",
     "km": "Kilómetros (km)",
     "mi": "Millas (mi)"
+  },
+  "places": {
+    "searchPlaceholder": "Buscar gasolineras por nombre o marca…",
+    "stationCount": "{{count}} gasolineras",
+    "noMatches": "Ninguna gasolinera coincide con tu búsqueda.",
+    "viewInHistory": "Ver repostajes en el Historial",
+    "closeDetail": "Cerrar detalles de la gasolinera",
+    "emptyMap": "No se encontraron registros de combustible con datos de ubicación.",
+    "loadError": "No se pudieron cargar los datos de lugares. Inténtalo de nuevo."
   }
 }

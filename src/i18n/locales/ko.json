@@ -209,7 +209,8 @@
       "delete": "삭제",
       "efficiency": "연비 ({{unit}})",
       "costPerDist": "비용/{{unit}}",
-      "distanceUnit": "거리 ({{unit}})"
+      "distanceUnit": "거리 ({{unit}})",
+      "odometerUnit": "주행거리계 ({{unit}})"
     },
     "viewMode": {
       "list": "목록",
@@ -308,7 +309,8 @@
     "deleteEntry": "기록 삭제",
     "closeReceipt": "닫기",
     "missedBadge": "누락됨",
-    "costPerDistance": "비용/{{unit}}"
+    "costPerDistance": "비용/{{unit}}",
+    "odometer": "주행거리계"
   },
   "profile": {
     "appPreferences": "앱 설정",

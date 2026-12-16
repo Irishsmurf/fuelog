@@ -116,7 +116,9 @@ export const exportLogsToPDF = (
       log.timestamp?.toDate() ? formatDate(log.timestamp.toDate()) : 'N/A',
       log.brand || 'Unknown',
       `${homeCurrencySymbol}${log.cost?.toFixed(2)}`,
-      log.currency && log.currency !== homeCurrency ? `${log.originalCost?.toFixed(2)} ${log.currency}` : '-',
+      log.currency && log.currency !== homeCurrency && log.originalCost != null
+        ? `${log.originalCost.toFixed(2)} ${log.currency}`
+        : '-',
       log.odometerKm != null ? convertDistance(log.odometerKm, distanceUnit).toFixed(0) : '-',
       log.distanceKm != null ? convertDistance(log.distanceKm, distanceUnit).toFixed(1) : '-',
       log.fuelAmountLiters?.toFixed(2),

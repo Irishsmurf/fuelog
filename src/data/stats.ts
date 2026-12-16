@@ -46,7 +46,11 @@ export async function fetchVehicleComparison(userId: string, vehicles: Vehicle[]
   return buildVehicleComparison(results);
 }
 
-function pickIntervalEfficiency(eff: IntervalEfficiency | null, unit: EfficiencyUnit): number | null {
+/** Extracts the numeric efficiency value matching `unit` from an interval efficiency record. */
+export function pickIntervalEfficiency(
+  eff: IntervalEfficiency | null | undefined,
+  unit: EfficiencyUnit,
+): number | null {
   if (!eff) return null;
   switch (unit) {
     case 'L/100km':

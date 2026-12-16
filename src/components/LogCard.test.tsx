@@ -18,6 +18,7 @@ vi.mock('react-i18next', () => ({
     t: (key: string, opts?: Record<string, unknown>) => {
       const strings: Record<string, string> = {
         'logCard.distance': 'Distance',
+        'logCard.odometer': 'Odometer',
         'logCard.fuelAdded': 'Fuel Added',
         'logCard.mpg': 'MPG',
         'logCard.kmL': 'km/L',
@@ -215,6 +216,39 @@ describe('LogCard', () => {
     expect(screen.getByText('100.0 mi')).toBeInTheDocument();
     expect(screen.getByText('MPG (US)')).toBeInTheDocument();
     expect(screen.getByText('Cost/mi')).toBeInTheDocument();
+  });
+
+  it('renders converted odometer in miles with localized odometer label when distanceUnit is mi', () => {
+    mockProfile.current = { homeCurrency: 'EUR', distanceUnit: 'mi' };
+    render(
+      <LogCard
+        log={{ ...mockLog, odometerKm: 16093.4, distanceKm: 160.934 }}
+        onEdit={vi.fn()}
+        onDelete={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText('Odometer')).toBeInTheDocument();
+    expect(screen.getByText('10000 mi')).toBeInTheDocument();
+  });
+
+  it('omits originalCost display when foreign currency lacks originalCost instead of rendering "undefined USD"', () => {
+    const foreignMissingOriginal: Log = { ...mockLog, currency: 'USD' };
+    const { rerender } = render(
+      <LogCard log={foreignMissingOriginal} onEdit={vi.fn()} onDelete={vi.fn()} />,
+    );
+
+    expect(screen.queryByText(/undefined/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/USD/)).not.toBeInTheDocument();
+
+    rerender(
+      <LogCard
+        log={{ ...mockLog, currency: 'USD', originalCost: 54.5 }}
+        onEdit={vi.fn()}
+        onDelete={vi.fn()}
+      />,
+    );
+    expect(screen.getByText('54.50 USD')).toBeInTheDocument();
   });
 });
 

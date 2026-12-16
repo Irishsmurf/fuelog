@@ -131,4 +131,28 @@ describe('pdfExport utility', () => {
     expect(textCalls).toContain('Total Distance: 250.0 mi');
     expect(textCalls).toContain('Average Efficiency: 8.05 km/L');
   });
+
+  it('renders "-" instead of "undefined USD" when a foreign-currency log has no originalCost', () => {
+    const logs: Log[] = [
+      {
+        ...mockLogs[0],
+        id: 'foreign-no-orig',
+        currency: 'USD',
+      },
+      {
+        ...mockLogs[0],
+        id: 'foreign-with-orig',
+        currency: 'USD',
+        originalCost: 65.4,
+      },
+    ];
+
+    exportLogsToPDF(logs, 'Test User', 'Jan 2024', undefined, 'EUR', '€');
+
+    const autoTableArgs = vi.mocked(autoTable).mock.calls[0][1];
+    const body = autoTableArgs?.body as string[][];
+    expect(body[0][3]).toBe('-');
+    expect(body[0].join(' ')).not.toContain('undefined');
+    expect(body[1][3]).toBe('65.40 USD');
+  });
 });

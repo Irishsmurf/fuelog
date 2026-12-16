@@ -209,7 +209,8 @@
       "delete": "Poista",
       "efficiency": "Tehokkuus ({{unit}})",
       "costPerDist": "Kulu/{{unit}}",
-      "distanceUnit": "Matka ({{unit}})"
+      "distanceUnit": "Matka ({{unit}})",
+      "odometerUnit": "Matkamittari ({{unit}})"
     },
     "viewMode": {
       "list": "Lista",
@@ -308,7 +309,8 @@
     "deleteEntry": "Poista",
     "closeReceipt": "Sulje",
     "missedBadge": "Puuttuva",
-    "costPerDistance": "Kulu/{{unit}}"
+    "costPerDistance": "Kulu/{{unit}}",
+    "odometer": "Matkamittari"
   },
   "profile": {
     "appPreferences": "Sovelluksen asetukset",

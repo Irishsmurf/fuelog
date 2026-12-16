@@ -209,7 +209,8 @@
       "delete": "Radera",
       "efficiency": "Effektivitet ({{unit}})",
       "costPerDist": "Kostnad/{{unit}}",
-      "distanceUnit": "Sträcka ({{unit}})"
+      "distanceUnit": "Sträcka ({{unit}})",
+      "odometerUnit": "Vägmätare ({{unit}})"
     },
     "viewMode": {
       "list": "Lista",
@@ -308,7 +309,8 @@
     "deleteEntry": "Radera inlägg",
     "closeReceipt": "Stäng",
     "missedBadge": "Missad",
-    "costPerDistance": "Kostnad/{{unit}}"
+    "costPerDistance": "Kostnad/{{unit}}",
+    "odometer": "Vägmätare"
   },
   "profile": {
     "appPreferences": "Appinställningar",

@@ -3,17 +3,14 @@ import { JSX, useMemo, useState } from 'react';
 import { useInfiniteQuery, useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Link, useInRouterContext, useSearchParams } from 'react-router-dom';
-import {
-  computeLogEfficiencies,
-  type EfficiencyUnit,
-  type IntervalEfficiency,
-} from '@fuelog/core';
+import { computeLogEfficiencies } from '@fuelog/core';
 import { ArrowRight, FileText, MapPin, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { useUnits } from '../hooks/useUnits';
 import { logKeys } from '../data/keys';
 import { useDeleteLog, useUpdateLog } from '../data/logHooks';
+import { pickIntervalEfficiency } from '../data/stats';
 import { useVehicles } from '../data/vehicleHooks';
 import {
   fetchLogsPage,
@@ -31,23 +28,6 @@ import { exportLogsToPDF } from '../utils/pdfExport';
 import { sanitizeUrl } from '../utils/sanitize';
 import { formatDate } from '../utils/formatDate';
 import type { FuelLogData, Log, Station, Vehicle, ViewMode } from '../utils/types';
-
-function pickIntervalEfficiency(
-  eff: IntervalEfficiency | null | undefined,
-  unit: EfficiencyUnit,
-): number | null {
-  if (!eff) return null;
-  switch (unit) {
-    case 'L/100km':
-      return eff.litresPer100km;
-    case 'mpg_uk':
-      return eff.mpgUK;
-    case 'mpg_us':
-      return eff.mpgUS;
-    case 'km/L':
-      return eff.kmPerLitre;
-  }
-}
 
 interface HistoryPageInnerProps {
   stationId: string;
@@ -285,7 +265,7 @@ function HistoryPageInner({
       'Vehicle',
       'Brand',
       `Cost (${homeCurrency})`,
-      'Odometer (Km)',
+      `Odometer (${distanceUnit === 'mi' ? 'mi' : 'Km'})`,
       `Distance (${distanceUnit})`,
       'Fuel (L)',
       'km/L',
@@ -302,7 +282,7 @@ function HistoryPageInner({
       const vehicleStr = (vehicleMap[log.vehicleId || ''] || '').replace(/\t|\n|\r/g, ' ');
       const brandStr = log.brand?.replace(/\t|\n|\r/g, ' ') ?? '';
       const costStr = log.cost?.toFixed(2) ?? '';
-      const odometerStr = log.odometerKm?.toFixed(0) ?? '';
+      const odometerStr = log.odometerKm != null ? convertDistance(log.odometerKm).toFixed(0) : '';
       const distStr = log.distanceKm != null ? convertDistance(log.distanceKm).toFixed(1) : '';
       const fuelLitersStr = log.fuelAmountLiters?.toFixed(2) ?? '';
       const eff = exportEffMap.get(log.id) ?? null;
@@ -679,7 +659,7 @@ function HistoryPageInner({
                       scope="col"
                       className="px-3 py-3 text-right text-xs font-medium text-gray-700 dark:text-gray-400 uppercase tracking-wider"
                     >
-                      {t('history.table.odometer')}
+                      {t('history.table.odometerUnit', { unit: distanceUnit === 'mi' ? 'mi' : 'Km' })}
                     </th>
                     <th
                       scope="col"
@@ -750,18 +730,22 @@ function HistoryPageInner({
                               {currencySymbol}
                               {log.cost?.toFixed(2)}
                             </span>
-                            {log.currency && log.currency !== homeCurrency && (
+                            {log.currency && log.currency !== homeCurrency && log.originalCost != null && (
                               <span
                                 className="text-[10px] text-gray-700 dark:text-gray-400 font-medium italic"
-                                title={`1 ${log.currency} = ${log.exchangeRate} ${homeCurrency}`}
+                                title={
+                                  log.exchangeRate != null
+                                    ? `1 ${log.currency} = ${log.exchangeRate} ${homeCurrency}`
+                                    : undefined
+                                }
                               >
-                                {log.originalCost?.toFixed(2)} {log.currency}
+                                {log.originalCost.toFixed(2)} {log.currency}
                               </span>
                             )}
                           </div>
                         </td>
                         <td className="px-3 py-3 whitespace-nowrap text-sm text-gray-700 dark:text-gray-300 text-right font-mono tracking-tighter">
-                          {log.odometerKm?.toFixed(0) || '-'}
+                          {log.odometerKm != null ? convertDistance(log.odometerKm).toFixed(0) : '-'}
                         </td>
                         <td className="px-3 py-3 whitespace-nowrap text-sm text-gray-700 dark:text-gray-300 text-right font-mono tracking-tighter">
                           {log.distanceKm != null ? convertDistance(log.distanceKm).toFixed(1) : '-'}
@@ -809,7 +793,7 @@ function HistoryPageInner({
                               </div>
                             </button>
                           ) : (
-                            <span className="text-[10px] text-gray-500 dark:text-gray-500">-</span>
+                            <span className="text-[10px] text-gray-700 dark:text-gray-400">-</span>
                           )}
                         </td>
 

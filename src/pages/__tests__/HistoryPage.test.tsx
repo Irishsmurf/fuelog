@@ -383,5 +383,91 @@ describe('HistoryPage (data layer)', () => {
       expect(await screen.findByRole('alert')).toHaveTextContent('quickLog.fields.odometerErrorHigher');
       expect(updateLog).not.toHaveBeenCalled();
     });
+
+    it('renders EditLogSheet above BottomNav and allows editing a baseline log with distanceKm 0', async () => {
+      const baseline = log('base', 'Circle K', {
+        timestamp: ts('2026-11-01T10:00:00Z'),
+        vehicleId: 'v1',
+        distanceKm: 0,
+        odometerKm: 10000,
+      });
+      vi.mocked(fetchLogsPage).mockResolvedValue({ logs: [baseline], nextCursor: null, brands: ['Circle K'] });
+
+      renderPage();
+
+      fireEvent.click(await screen.findByTitle('history.table.editLog'));
+      const dialog = screen.getByRole('dialog');
+      expect(dialog).toHaveClass('z-[1200]');
+
+      const distInput = screen.getByLabelText('history.edit.distance') as HTMLInputElement;
+      expect(distInput.value).toBe('0');
+      expect(distInput).toHaveAttribute('min', '0');
+
+      fireEvent.change(screen.getByLabelText('history.edit.brand'), { target: { value: 'Maxol' } });
+      fireEvent.click(screen.getByRole('button', { name: 'history.edit.save' }));
+
+      await waitFor(() => expect(updateLog).toHaveBeenCalledTimes(1));
+      expect(vi.mocked(updateLog).mock.calls[0][1]).toMatchObject({
+        brand: 'Maxol',
+        distanceKm: 0,
+        odometerKm: 10000,
+      });
+    });
+  });
+
+  describe('foreign originalCost guard and odometer unit conversion', () => {
+    it('omits originalCost when missing on a foreign-currency log and guards missing exchangeRate title', async () => {
+      auth.profile = { homeCurrency: 'EUR' };
+      vi.mocked(fetchLogsPage).mockResolvedValue({
+        logs: [
+          log('foreign-no-orig', 'Esso', { currency: 'USD' }),
+          log('foreign-no-rate', 'Shell', { currency: 'USD', originalCost: 54.5 }),
+        ],
+        nextCursor: null,
+        brands: ['Esso', 'Shell'],
+      });
+
+      renderPage();
+
+      expect(await screen.findByText('54.50 USD')).toBeInTheDocument();
+      expect(screen.queryByText(/undefined/i)).not.toBeInTheDocument();
+      expect(screen.getByText('54.50 USD')).not.toHaveAttribute('title');
+    });
+
+    it('converts odometerKm to miles in the desktop table and TSV export when distanceUnit is mi', async () => {
+      auth.profile = { homeCurrency: 'EUR', efficiencyUnit: 'mpg_uk', distanceUnit: 'mi' };
+      const writeText = vi.fn().mockResolvedValue(undefined);
+      Object.defineProperty(navigator, 'clipboard', {
+        value: { writeText },
+        configurable: true,
+      });
+
+      vi.mocked(fetchLogsPage).mockResolvedValue({
+        logs: [
+          log('mi-1', 'Circle K', {
+            odometerKm: 16093.4,
+            distanceKm: 160.934,
+          }),
+        ],
+        nextCursor: null,
+        brands: ['Circle K'],
+      });
+
+      renderPage();
+
+      expect(await screen.findByRole('columnheader', { name: 'history.table.odometerUnit' })).toBeInTheDocument();
+      expect(mockT).toHaveBeenCalledWith('history.table.odometerUnit', { unit: 'mi' });
+      expect(screen.getByText('10000')).toBeInTheDocument();
+      expect(screen.getByText('100.0')).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: 'history.copyStatus.idle' }));
+      await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
+      const tsv = writeText.mock.calls[0][0] as string;
+      const [headerLine, rowLine] = tsv.split('\n');
+      expect(headerLine).toContain('Odometer (mi)');
+      expect(headerLine).toContain('Distance (mi)');
+      expect(rowLine.split('\t')[4]).toBe('10000');
+      expect(rowLine.split('\t')[5]).toBe('100.0');
+    });
   });
 });

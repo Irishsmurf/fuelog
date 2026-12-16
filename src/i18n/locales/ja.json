@@ -209,7 +209,8 @@
       "delete": "削除",
       "efficiency": "燃費 ({{unit}})",
       "costPerDist": "コスト/{{unit}}",
-      "distanceUnit": "距離 ({{unit}})"
+      "distanceUnit": "距離 ({{unit}})",
+      "odometerUnit": "オドメーター ({{unit}})"
     },
     "viewMode": {
       "list": "リスト",
@@ -308,7 +309,8 @@
     "deleteEntry": "記録を削除",
     "closeReceipt": "閉じる",
     "missedBadge": "記録漏れ",
-    "costPerDistance": "コスト/{{unit}}"
+    "costPerDistance": "コスト/{{unit}}",
+    "odometer": "オドメーター"
   },
   "profile": {
     "appPreferences": "アプリ設定",

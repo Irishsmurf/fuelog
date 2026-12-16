@@ -193,6 +193,8 @@ export default function EditLogSheet({
     }));
   };
 
+  const allowZeroDistance = editingLog.distanceKm === 0 || formData.odometerKm.trim() !== '';
+
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const { brand, cost, distanceKm, fuelAmountLiters, odometerKm, latitude, longitude, loggedAt } = formData;
@@ -209,7 +211,7 @@ export default function EditLogSheet({
       isNaN(parsedDistanceKm) ||
       isNaN(parsedFuel) ||
       parsedCost <= 0 ||
-      parsedDistanceKm <= 0 ||
+      (allowZeroDistance ? parsedDistanceKm < 0 : parsedDistanceKm <= 0) ||
       parsedFuel <= 0
     ) {
       setModalError(t('history.edit.positiveNumbersError'));
@@ -321,7 +323,7 @@ export default function EditLogSheet({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex justify-end bg-black/50 backdrop-blur-xs transition-opacity"
+      className="fixed inset-0 z-[1200] flex justify-end bg-black/50 backdrop-blur-xs transition-opacity"
       aria-labelledby="modal-title"
       role="dialog"
       aria-modal="true"
@@ -451,7 +453,7 @@ export default function EditLogSheet({
                   value={formData.distanceKm}
                   onChange={handleFormChange}
                   step="0.1"
-                  min="0.1"
+                  min={allowZeroDistance ? '0' : '0.1'}
                   required
                   className="nocturne-input fuel-numeral"
                 />

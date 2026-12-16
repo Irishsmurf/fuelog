@@ -116,7 +116,9 @@ function LogCard({
 
   const costValue = log.cost?.toFixed(2);
   const originalCostInfo =
-    log.currency && log.currency !== homeCurrency ? `${log.originalCost?.toFixed(2)} ${log.currency}` : null;
+    log.currency && log.currency !== homeCurrency && log.originalCost != null
+      ? `${log.originalCost.toFixed(2)} ${log.currency}`
+      : null;
 
   return (
     <>
@@ -161,7 +163,7 @@ function LogCard({
           <div className="grid grid-cols-2 gap-3 py-3 border-y border-gray-200 dark:border-gray-700/60 mb-3">
             {odoDisplay !== undefined ? (
               <>
-                {renderMetric(t('history.table.odometer'), odoDisplay, distUnitSuffix)}
+                {renderMetric(t('logCard.odometer'), odoDisplay, distUnitSuffix)}
                 {renderMetric(t('logCard.distance'), distDisplay, distUnitSuffix)}
               </>
             ) : (

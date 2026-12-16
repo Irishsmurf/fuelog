@@ -209,7 +209,8 @@
       "delete": "Löschen",
       "efficiency": "Effizienz ({{unit}})",
       "costPerDist": "Kosten/{{unit}}",
-      "distanceUnit": "Distanz ({{unit}})"
+      "distanceUnit": "Distanz ({{unit}})",
+      "odometerUnit": "Kilometerstand ({{unit}})"
     },
     "viewMode": {
       "list": "Liste",
@@ -308,7 +309,8 @@
     "deleteEntry": "Eintrag löschen",
     "closeReceipt": "Schließen",
     "missedBadge": "Ausgelassen",
-    "costPerDistance": "Kosten/{{unit}}"
+    "costPerDistance": "Kosten/{{unit}}",
+    "odometer": "Kilometerstand"
   },
   "profile": {
     "appPreferences": "App-Einstellungen",

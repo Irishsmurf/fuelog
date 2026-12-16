@@ -209,7 +209,8 @@
       "delete": "Slett",
       "efficiency": "Effektivitet ({{unit}})",
       "costPerDist": "Kostnad/{{unit}}",
-      "distanceUnit": "Distanse ({{unit}})"
+      "distanceUnit": "Distanse ({{unit}})",
+      "odometerUnit": "Kilometerstand ({{unit}})"
     },
     "viewMode": {
       "list": "Liste",
@@ -308,7 +309,8 @@
     "deleteEntry": "Slett oppføring",
     "closeReceipt": "Lukk",
     "missedBadge": "Glemt",
-    "costPerDistance": "Kostnad/{{unit}}"
+    "costPerDistance": "Kostnad/{{unit}}",
+    "odometer": "Kilometerstand"
   },
   "profile": {
     "appPreferences": "App-innstillinger",

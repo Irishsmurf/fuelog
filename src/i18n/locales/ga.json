@@ -209,7 +209,8 @@
       "delete": "Scrios",
       "efficiency": "Éifeachtacht ({{unit}})",
       "costPerDist": "Costas/{{unit}}",
-      "distanceUnit": "Fad ({{unit}})"
+      "distanceUnit": "Fad ({{unit}})",
+      "odometerUnit": "Odaiméadar ({{unit}})"
     },
     "viewMode": {
       "list": "Liosta",
@@ -308,7 +309,8 @@
     "deleteEntry": "Scrios Iontráil",
     "closeReceipt": "Dún",
     "missedBadge": "Ar lár",
-    "costPerDistance": "Costas/{{unit}}"
+    "costPerDistance": "Costas/{{unit}}",
+    "odometer": "Odaiméadar"
   },
   "profile": {
     "appPreferences": "Roghanna an Aip",

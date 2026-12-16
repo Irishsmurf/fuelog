@@ -6,12 +6,13 @@ import type { TFunction } from 'i18next';
 import { fetchVehicles } from '../../firebase/firestoreService';
 import { addVehicle } from '../../data/vehicles';
 import type { Vehicle } from '../../utils/types';
-import ImportPage, {
+import {
   detectDelimiter,
   parseDelimitedRows,
   parseImportContent,
   parseImportDate,
-} from '../ImportPage';
+} from '../../utils/importParser';
+import ImportPage from '../ImportPage';
 
 const mockT = ((key: string, opts?: Record<string, unknown>) => {
   if (!opts) return key;
@@ -235,10 +236,22 @@ describe('ImportPage component', () => {
     });
     expect(firstWrittenDoc.timestamp).toBeInstanceOf(Timestamp);
     expect('odometerKm' in firstWrittenDoc).toBe(false);
+    expect('originalCost' in firstWrittenDoc).toBe(false);
 
     // Row 2 had empty currency -> optional currency omitted, never undefined.
     const secondWrittenDoc = mockBatchSet.mock.calls[1][1] as Record<string, unknown>;
     expect('currency' in secondWrittenDoc).toBe(false);
+    expect('originalCost' in secondWrittenDoc).toBe(false);
+
+    // Row 3 had foreign currency EUR under homeCurrency GBP -> stamps originalCost.
+    const thirdWrittenDoc = mockBatchSet.mock.calls[2][1] as Record<string, unknown>;
+    expect(thirdWrittenDoc).toMatchObject({
+      brand: 'Applegreen',
+      cost: 58.1,
+      currency: 'EUR',
+      homeCurrency: 'GBP',
+      originalCost: 58.1,
+    });
 
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['logs', 'u1'] });
     expect(await screen.findByRole('status')).toHaveTextContent('import.messages.success:count=6');

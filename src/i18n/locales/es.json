@@ -263,7 +263,8 @@
       "requiredFieldsError": "El Coste, la Distancia y la Cantidad de Combustible no pueden estar vacíos.",
       "positiveNumbersError": "El Coste, la Distancia y la Cantidad de Combustible deben ser números positivos válidos.",
       "invalidLatitudeError": "La latitud debe ser un número entre -90 y 90.",
-      "invalidLongitudeError": "La longitud debe ser un número entre -180 y 180."
+      "invalidLongitudeError": "La longitud debe ser un número entre -180 y 180.",
+      "unassignedVehicle": "Sin asignar"
     },
     "delete": {
       "confirm": "¿Eliminar esta entrada? Esta acción no se puede deshacer."
@@ -483,7 +484,7 @@
       "warning": "Este token no se mostrará de nuevo. Cópialo ahora.",
       "tokenLabel": "Tu Token API",
       "configLabel": "Configuración de Claude Desktop",
-      "configDesc": "Añade esto a tu <code class=\"bg-gray-100 dark:bg-gray-700 px-1 rounded\">claude_desktop_config.json</code> bajo <code class=\"bg-gray-100 dark:bg-gray-700 px-1 rounded\">mcpServers</code>.",
+      "configDesc": "Añade esto a tu <code>claude_desktop_config.json</code> bajo <code>mcpServers</code>.",
       "copy": "Copiar",
       "copied": "¡Copiado!",
       "done": "Listo, he guardado mi token"
@@ -602,7 +603,9 @@
     "heatmap": "Mapa de Calor",
     "avgPrice": "Promedio: {{currency}}{{price}}/L",
     "olderFuelings": "+ {{count}} repostajes anteriores",
-    "fuelingsAtStation": "{{count}} repostajes en esta estación"
+    "fuelingsAtStation": "{{count}} repostajes en esta estación",
+    "locateMe": "Ubicarme",
+    "youAreHere": "Estás aquí"
   },
   "locationPicker": {
     "useCurrentLocation": "Usar mi ubicación",

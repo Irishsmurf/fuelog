@@ -263,7 +263,8 @@
       "requiredFieldsError": "Le Coût, la Distance et la Quantité de Carburant ne peuvent pas être vides.",
       "positiveNumbersError": "Le Coût, la Distance et la Quantité de Carburant doivent être des nombres positifs valides.",
       "invalidLatitudeError": "La latitude doit être un nombre compris entre -90 et 90.",
-      "invalidLongitudeError": "La longitude doit être un nombre compris entre -180 et 180."
+      "invalidLongitudeError": "La longitude doit être un nombre compris entre -180 et 180.",
+      "unassignedVehicle": "Non assigné"
     },
     "delete": {
       "confirm": "Supprimer cette saisie ? Cette action est irréversible."
@@ -483,7 +484,7 @@
       "warning": "Ce token ne sera plus affiché. Copiez-le maintenant.",
       "tokenLabel": "Votre Token API",
       "configLabel": "Configuration Claude Desktop",
-      "configDesc": "Ajoutez ceci à votre {{file}} sous {{section}}.",
+      "configDesc": "Ajoutez ceci à votre <code>claude_desktop_config.json</code> sous <code>mcpServers</code>.",
       "copy": "Copier",
       "copied": "Copié !",
       "done": "Terminé, j'ai sauvegardé mon token"
@@ -602,7 +603,9 @@
     "heatmap": "Carte de Chaleur",
     "avgPrice": "Moy. : {{currency}}{{price}}/L",
     "olderFuelings": "+ {{count}} anciens ravitaillements",
-    "fuelingsAtStation": "{{count}} ravitaillements à cette station"
+    "fuelingsAtStation": "{{count}} ravitaillements à cette station",
+    "locateMe": "Me localiser",
+    "youAreHere": "Vous êtes ici"
   },
   "locationPicker": {
     "useCurrentLocation": "Utiliser ma position",

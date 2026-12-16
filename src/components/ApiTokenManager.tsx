@@ -88,9 +88,10 @@ function TokenRevealModal({ rawToken, onClose }: TokenRevealModalProps): JSX.Ele
             </button>
           </div>
           <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
-            <Trans i18nKey="apiTokens.reveal.configDesc">
-              Add this to your <code className="bg-gray-100 dark:bg-gray-700 px-1 rounded">claude_desktop_config.json</code> under <code className="bg-gray-100 dark:bg-gray-700 px-1 rounded">mcpServers</code>.
-            </Trans>
+            <Trans
+              i18nKey="apiTokens.reveal.configDesc"
+              components={{ code: <code className="bg-gray-100 dark:bg-gray-700 px-1 rounded" /> }}
+            />
           </p>
         </div>
 

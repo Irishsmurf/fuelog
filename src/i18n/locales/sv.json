@@ -263,7 +263,8 @@
       "requiredFieldsError": "Kostnad, sträcka och bränslemängd får inte vara tomma.",
       "positiveNumbersError": "Kostnad, sträcka och bränslemängd måste vara giltiga positiva tal.",
       "invalidLatitudeError": "Latituden måste vara ett tal mellan -90 och 90.",
-      "invalidLongitudeError": "Longituden måste vara ett tal mellan -180 och 180."
+      "invalidLongitudeError": "Longituden måste vara ett tal mellan -180 och 180.",
+      "unassignedVehicle": "Ej tilldelad"
     },
     "delete": {
       "confirm": "Radera detta logginlägg? Denna åtgärd kan inte ångras."
@@ -483,7 +484,7 @@
       "warning": "Denna token kommer inte att visas igen. Kopiera den nu.",
       "tokenLabel": "Din API-token",
       "configLabel": "Konfiguration för Claude Desktop",
-      "configDesc": "Lägg till detta i din <code class=\"bg-gray-100 dark:bg-gray-700 px-1 rounded\">claude_desktop_config.json</code> under <code class=\"bg-gray-100 dark:bg-gray-700 px-1 rounded\">mcpServers</code>.",
+      "configDesc": "Lägg till detta i din <code>claude_desktop_config.json</code> under <code>mcpServers</code>.",
       "copy": "Kopiera",
       "copied": "Kopierad!",
       "done": "Klart, jag har sparat min token"
@@ -602,7 +603,9 @@
     "heatmap": "Värmekarta",
     "avgPrice": "Genomsnitt: {{currency}}{{price}}/L",
     "olderFuelings": "+ {{count}} äldre tankning",
-    "fuelingsAtStation": "{{count}} tankning på denna station"
+    "fuelingsAtStation": "{{count}} tankning på denna station",
+    "locateMe": "Hitta min plats",
+    "youAreHere": "Du är här"
   },
   "locationPicker": {
     "useCurrentLocation": "Använd min plats",

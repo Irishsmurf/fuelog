@@ -263,7 +263,8 @@
       "requiredFieldsError": "費用、距離、燃料量は空にできません。",
       "positiveNumbersError": "費用、距離、燃料量は有効な正の数でなければなりません。",
       "invalidLatitudeError": "緯度は -90 から 90 の間の数値である必要があります。",
-      "invalidLongitudeError": "経度は -180 から 180 の間の数値である必要があります。"
+      "invalidLongitudeError": "経度は -180 から 180 の間の数値である必要があります。",
+      "unassignedVehicle": "未割り当て"
     },
     "delete": {
       "confirm": "この記録を削除しますか？この操作は元に戻せません。"
@@ -483,7 +484,7 @@
       "warning": "このトークンは再表示されません。今すぐコピーしてください。",
       "tokenLabel": "あなたのAPIトークン",
       "configLabel": "Claude Desktop設定",
-      "configDesc": "これを <code class=\"bg-gray-100 dark:bg-gray-700 px-1 rounded\">claude_desktop_config.json</code> の <code class=\"bg-gray-100 dark:bg-gray-700 px-1 rounded\">mcpServers</code> の下に追加してください。",
+      "configDesc": "これを <code>claude_desktop_config.json</code> の <code>mcpServers</code> の下に追加してください。",
       "copy": "コピー",
       "copied": "コピーしました！",
       "done": "完了、トークンを保存しました"
@@ -602,7 +603,9 @@
     "heatmap": "ヒートマップ",
     "avgPrice": "平均: {{currency}}{{price}}/L",
     "olderFuelings": "+ {{count}} 件の過去の給油",
-    "fuelingsAtStation": "このステーションでの給油 {{count}} 件"
+    "fuelingsAtStation": "このステーションでの給油 {{count}} 件",
+    "locateMe": "現在地を表示",
+    "youAreHere": "現在地"
   },
   "locationPicker": {
     "useCurrentLocation": "現在地を使用",

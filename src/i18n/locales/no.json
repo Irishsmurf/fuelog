@@ -263,7 +263,8 @@
       "requiredFieldsError": "Kostnad, distanse og drivstoffmengde kan ikke være tomme.",
       "positiveNumbersError": "Kostnad, distanse og drivstoffmengde må være gyldige positive tall.",
       "invalidLatitudeError": "Breddegraden må være et tall mellom -90 og 90.",
-      "invalidLongitudeError": "Lengdegraden må være et tall mellom -180 og 180."
+      "invalidLongitudeError": "Lengdegraden må være et tall mellom -180 og 180.",
+      "unassignedVehicle": "Ikke tilordnet"
     },
     "delete": {
       "confirm": "Slett denne loggoppføringen? Denne handlingen kan ikke angres."
@@ -483,7 +484,7 @@
       "warning": "Denne tokenen vil ikke bli vist igjen. Kopier den nå.",
       "tokenLabel": "Din API-token",
       "configLabel": "Konfigurasjon for Claude Desktop",
-      "configDesc": "Legg til dette i din <code class=\"bg-gray-100 dark:bg-gray-700 px-1 rounded\">claude_desktop_config.json</code> under <code class=\"bg-gray-100 dark:bg-gray-700 px-1 rounded\">mcpServers</code>.",
+      "configDesc": "Legg til dette i din <code>claude_desktop_config.json</code> under <code>mcpServers</code>.",
       "copy": "Kopier",
       "copied": "Kopiert!",
       "done": "Ferdig, jeg har lagret tokenen min"
@@ -602,7 +603,9 @@
     "heatmap": "Varmekart",
     "avgPrice": "Gjennomsnitt: {{currency}}{{price}}/L",
     "olderFuelings": "+ {{count}} eldre tanking",
-    "fuelingsAtStation": "{{count}} tanking på denne stasjonen"
+    "fuelingsAtStation": "{{count}} tanking på denne stasjonen",
+    "locateMe": "Finn posisjonen min",
+    "youAreHere": "Du er her"
   },
   "locationPicker": {
     "useCurrentLocation": "Bruk min posisjon",

@@ -263,7 +263,8 @@
       "requiredFieldsError": "Kustannus, matka ja polttoainemäärä eivät voi olla tyhjiä.",
       "positiveNumbersError": "Kustannuksen, matkan ja polttoainemäärän on oltava kelvollisia positiivisia lukuja.",
       "invalidLatitudeError": "Leveysasteen on oltava luku väliltä -90 ja 90.",
-      "invalidLongitudeError": "Pituusasteen on oltava luku väliltä -180 ja 180."
+      "invalidLongitudeError": "Pituusasteen on oltava luku väliltä -180 ja 180.",
+      "unassignedVehicle": "Ei määritetty"
     },
     "delete": {
       "confirm": "Poistetaanko tämä merkintä? Toimintoa ei voi peruuttaa."
@@ -483,7 +484,7 @@
       "warning": "Tätä avainta ei näytetä uudelleen. Kopioi se nyt.",
       "tokenLabel": "API-avaimesi",
       "configLabel": "Claude Desktop -konfiguraatio",
-      "configDesc": "Lisää tämä tiedostoosi <code class=\"bg-gray-100 dark:bg-gray-700 px-1 rounded\">claude_desktop_config.json</code> osioon <code class=\"bg-gray-100 dark:bg-gray-700 px-1 rounded\">mcpServers</code>.",
+      "configDesc": "Lisää tämä tiedostoosi <code>claude_desktop_config.json</code> osioon <code>mcpServers</code>.",
       "copy": "Kopioi",
       "copied": "Kopioitu!",
       "done": "Valmis, tallensin avaimen"
@@ -602,7 +603,9 @@
     "heatmap": "Lämpökartta",
     "avgPrice": "Keskim.: {{currency}}{{price}}/L",
     "olderFuelings": "+ {{count}} vanhempaa tankkaamista",
-    "fuelingsAtStation": "{{count}} tankkaamista tällä asemalla"
+    "fuelingsAtStation": "{{count}} tankkaamista tällä asemalla",
+    "locateMe": "Paikanna minut",
+    "youAreHere": "Olet tässä"
   },
   "locationPicker": {
     "useCurrentLocation": "Käytä sijaintiani",

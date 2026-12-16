@@ -263,7 +263,8 @@
       "requiredFieldsError": "비용, 거리, 연료량은 비워 둘 수 없습니다.",
       "positiveNumbersError": "비용, 거리, 연료량은 유효한 양수여야 합니다.",
       "invalidLatitudeError": "위도는 -90에서 90 사이의 숫자여야 합니다.",
-      "invalidLongitudeError": "경도는 -180에서 180 사이의 숫자여야 합니다."
+      "invalidLongitudeError": "경도는 -180에서 180 사이의 숫자여야 합니다.",
+      "unassignedVehicle": "미지정"
     },
     "delete": {
       "confirm": "이 기록을 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다."
@@ -483,7 +484,7 @@
       "warning": "이 토큰은 다시 표시되지 않습니다. 지금 복사하세요.",
       "tokenLabel": "내 API 토큰",
       "configLabel": "Claude Desktop 설정",
-      "configDesc": "이것을 <code class=\"bg-gray-100 dark:bg-gray-700 px-1 rounded\">claude_desktop_config.json</code>의 <code class=\"bg-gray-100 dark:bg-gray-700 px-1 rounded\">mcpServers</code> 아래에 추가하세요.",
+      "configDesc": "이것을 <code>claude_desktop_config.json</code>의 <code>mcpServers</code> 아래에 추가하세요.",
       "copy": "복사",
       "copied": "복사됨!",
       "done": "완료, 토큰을 저장했습니다"
@@ -602,7 +603,9 @@
     "heatmap": "히트맵",
     "avgPrice": "평균: {{currency}}{{price}}/L",
     "olderFuelings": "+ {{count}} 건의 이전 주유",
-    "fuelingsAtStation": "이 주유소에서의 주유 {{count}} 건"
+    "fuelingsAtStation": "이 주유소에서의 주유 {{count}} 건",
+    "locateMe": "내 위치 찾기",
+    "youAreHere": "현재 위치"
   },
   "locationPicker": {
     "useCurrentLocation": "내 위치 사용",

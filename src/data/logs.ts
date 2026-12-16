@@ -12,6 +12,8 @@ import type { FuelLogData, Log } from '../utils/types';
 
 export interface LogFilters {
   vehicleId?: string;
+  /** Station ID filter. Uses Firestore composite index when vehicleId is unset, client-side otherwise. */
+  stationId?: string;
   /** Inclusive local date, YYYY-MM-DD. */
   startDate?: string;
   /** Inclusive local date, YYYY-MM-DD. */
@@ -45,10 +47,11 @@ const localDayEnd = (ymd: string) => {
   return new Date(y, m - 1, d, 23, 59, 59, 999);
 };
 
-/** Firestore constraints for a user's logs (newest first) under `filters`, excluding brand. */
+/** Firestore constraints for a user's logs (newest first) under `filters`, excluding client-side brand (and stationId when combined with vehicleId). */
 export function logQueryConstraints(userId: string, filters: LogFilters): QueryConstraint[] {
   const c: QueryConstraint[] = [where('userId', '==', userId), orderBy('timestamp', 'desc')];
   if (filters.vehicleId) c.push(where('vehicleId', '==', filters.vehicleId));
+  if (filters.stationId && !filters.vehicleId) c.push(where('stationId', '==', filters.stationId));
   if (filters.startDate) c.push(where('timestamp', '>=', Timestamp.fromDate(localDayStart(filters.startDate))));
   if (filters.endDate) c.push(where('timestamp', '<=', Timestamp.fromDate(localDayEnd(filters.endDate))));
   return c;
@@ -57,9 +60,10 @@ export function logQueryConstraints(userId: string, filters: LogFilters): QueryC
 const isRealBrand = (b?: string) => !!b && b.trim() !== '' && b.trim().toLowerCase() !== 'unknown';
 
 /**
- * Fetches one page of logs. With a brand filter it keeps reading raw pages
- * until it has `pageSize` matches or runs out, so a filter that matches
- * nothing on the first raw page no longer looks like "no more logs".
+ * Fetches one page of logs. With client-side filters (brand, or stationId
+ * combined with vehicleId) it keeps reading raw pages until it has `pageSize`
+ * matches or runs out, so a filter that matches nothing on the first raw page
+ * no longer looks like "no more logs".
  */
 export async function fetchLogsPage(
   userId: string,
@@ -68,6 +72,7 @@ export async function fetchLogsPage(
   pageSize: number = DEFAULT_PAGE_SIZE,
 ): Promise<LogsPage> {
   const base = logQueryConstraints(userId, filters);
+  const needsClientScan = !!filters.brand || (!!filters.stationId && !!filters.vehicleId);
   const logs: Log[] = [];
   const brands = new Set<string>();
   let next: LogCursor | null = cursor;
@@ -81,7 +86,10 @@ export async function fetchLogsPage(
     for (let i = 0; i < docs.length; i++) {
       const log = withId(fuelLogSchema, 'fuelLog', docs[i]) as Log;
       if (isRealBrand(log.brand)) brands.add(log.brand!.trim());
-      if (!filters.brand || log.brand === filters.brand) {
+      if (
+        (!filters.brand || log.brand === filters.brand)
+        && (!filters.stationId || log.stationId === filters.stationId)
+      ) {
         logs.push(log);
         if (logs.length >= pageSize) {
           // Page is full mid-batch: resume right after this document.
@@ -95,7 +103,7 @@ export async function fetchLogsPage(
     const exhausted = docs.length < pageSize;
     next = docs.length ? docs[docs.length - 1] : next;
     if (exhausted) return { logs, nextCursor: null, brands: [...brands] };
-    if (!filters.brand || scanned >= MAX_SCAN_PER_PAGE) {
+    if (!needsClientScan || scanned >= MAX_SCAN_PER_PAGE) {
       return { logs, nextCursor: next, brands: [...brands] };
     }
   }

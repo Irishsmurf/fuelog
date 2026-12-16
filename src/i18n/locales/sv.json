@@ -151,7 +151,9 @@
       "startDate": "Startdatum",
       "endDate": "Slutdatum",
       "brand": "Märke",
-      "allBrands": "Alla märken"
+      "allBrands": "Alla märken",
+      "stationActive": "Stationsfilter: {{station}}",
+      "clearStation": "Rensa stationsfilter"
     },
     "viewToggle": {
       "viewCards": "Visa kort",
@@ -204,7 +206,10 @@
       "editLog": "Redigera logg",
       "deleteLog": "Radera logg",
       "edit": "Redigera",
-      "delete": "Radera"
+      "delete": "Radera",
+      "efficiency": "Effektivitet ({{unit}})",
+      "costPerDist": "Kostnad/{{unit}}",
+      "distanceUnit": "Sträcka ({{unit}})"
     },
     "viewMode": {
       "list": "Lista",
@@ -249,7 +254,15 @@
       "dateTime": "Datum och tid",
       "location": "Plats",
       "invalidDate": "Ange ett giltigt datum och tid.",
-      "futureDate": "Datum/tid kan inte vara i framtiden."
+      "futureDate": "Datum/tid kan inte vara i framtiden.",
+      "close": "Stäng",
+      "latitude": "Latitud",
+      "longitude": "Longitud",
+      "advancedCoords": "Manuella koordinater (avancerat)",
+      "requiredFieldsError": "Kostnad, sträcka och bränslemängd får inte vara tomma.",
+      "positiveNumbersError": "Kostnad, sträcka och bränslemängd måste vara giltiga positiva tal.",
+      "invalidLatitudeError": "Latituden måste vara ett tal mellan -90 och 90.",
+      "invalidLongitudeError": "Longituden måste vara ett tal mellan -180 och 180."
     },
     "delete": {
       "confirm": "Radera detta logginlägg? Denna åtgärd kan inte ångras."
@@ -268,6 +281,14 @@
     "pagination": {
       "loadMore": "Load More",
       "loading": "Loading..."
+    },
+    "offlineError": "Du är offline. Kontrollera din anslutning och försök igen.",
+    "summaryStrip": {
+      "loaded": "Inlästa ({{count}}):",
+      "totalSpent": "{{symbol}}{{amount}} spenderat",
+      "totalFuel": "{{amount}} L",
+      "avgPrice": "{{symbol}}{{price}}/L",
+      "fullInsights": "Fullständiga summor och trender i Insikter"
     }
   },
   "imageUpload": {
@@ -285,7 +306,9 @@
     "unknownStation": "Okänd station",
     "editEntry": "Redigera inlägg",
     "deleteEntry": "Radera inlägg",
-    "closeReceipt": "Stäng"
+    "closeReceipt": "Stäng",
+    "missedBadge": "Missad",
+    "costPerDistance": "Kostnad/{{unit}}"
   },
   "profile": {
     "appPreferences": "Appinställningar",
@@ -380,12 +403,14 @@
     "noVehicles": {
       "heading": "Inga aktiva fordon hittades.",
       "subtext": "Du behöver ett aktivt fordon för att importera loggar.",
-      "cta": "Gå till profil"
+      "cta": "Gå till profil",
+      "addInline": "Lägg till ditt första fordon nedan för att börja importera:"
     },
     "fields": {
       "targetVehicle": "Målfordon",
       "targetVehicleDesc": "Alla loggar i filen kommer att tilldelas detta fordon.",
-      "tsvFile": "TSV-fil"
+      "tsvFile": "TSV-fil",
+      "dataFile": "CSV- eller TSV-fil"
     },
     "description": "Välj en tabulatorseparerad (.tsv eller .txt) fil. Se till att rubrikerna inkluderar: Date, Litres, Total Cost, Garage och Distance since fueled (i Km).",
     "submit": {
@@ -410,7 +435,19 @@
       "invalidCost": "Rad {{row}}: Ogiltig kostnad \"{{value}}\".",
       "invalidDistance": "Rad {{row}}: Ogiltig sträcka \"{{value}}\".",
       "insufficientColumns": "Rad {{row}}: Otillräckliga kolumner.",
-      "foundErrors": "Hittade {{count}} fel under analysen. Första få: {{errors}}"
+      "foundErrors": "Hittade {{count}} fel under analysen. Första få: {{errors}}",
+      "missingDistanceOrOdometer": "Obligatorisk kolumn för sträcka eller vägmätare saknas (\"Distance\" / \"Odometer\").",
+      "derivedFromOdometer": "Rad {{row}}: Kunde inte härleda sträcka från vägmätaren.",
+      "skippedNotice": "Importerade {{imported}} loggar ({{skipped}} rader hoppades över)."
+    },
+    "descriptionCsvTsv": "Välj en CSV- (.csv) eller tabulatorseparerad (.tsv / .txt) fil. Obligatoriska kolumner: Date, Litres, Total Cost och Distance eller Odometer (samt valfria Brand/Garage och Currency).",
+    "preview": {
+      "heading": "Förhandsgranskning (testkörning)",
+      "validCount": "{{count}} giltiga rader redo att importeras",
+      "skippedCount": "{{count}} överhoppade rader",
+      "moreErrors": "+ {{count}} fler fel",
+      "showingFirst": "Visar de första {{shown}} av {{total}} giltiga rader:",
+      "confirmCta": "Importera {{count}} loggar"
     }
   },
   "importOnboarding": {

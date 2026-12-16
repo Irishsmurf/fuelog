@@ -151,7 +151,9 @@
       "startDate": "Start Date",
       "endDate": "End Date",
       "brand": "Brand",
-      "allBrands": "All Brands"
+      "allBrands": "All Brands",
+      "stationActive": "Station filter: {{station}}",
+      "clearStation": "Clear station filter"
     },
     "viewToggle": {
       "viewCards": "View Cards",
@@ -208,7 +210,10 @@
       "editLog": "Edit Log",
       "deleteLog": "Delete Log",
       "edit": "Edit",
-      "delete": "Delete"
+      "delete": "Delete",
+      "efficiency": "Efficiency ({{unit}})",
+      "costPerDist": "Cost/{{unit}}",
+      "distanceUnit": "Distance ({{unit}})"
     },
     "viewMode": {
       "list": "List",
@@ -253,7 +258,15 @@
       "dateTime": "Date & time",
       "location": "Location",
       "invalidDate": "Please enter a valid date and time.",
-      "futureDate": "The date/time cannot be in the future."
+      "futureDate": "The date/time cannot be in the future.",
+      "close": "Close",
+      "latitude": "Latitude",
+      "longitude": "Longitude",
+      "advancedCoords": "Manual coordinates (advanced)",
+      "requiredFieldsError": "Cost, Distance, and Fuel Amount cannot be empty.",
+      "positiveNumbersError": "Cost, Distance, and Fuel Amount must be valid positive numbers.",
+      "invalidLatitudeError": "Latitude must be a number between -90 and 90.",
+      "invalidLongitudeError": "Longitude must be a number between -180 and 180."
     },
     "delete": {
       "confirm": "Delete this log entry? This action cannot be undone."
@@ -268,6 +281,14 @@
       "totalLitres": "Total Litres",
       "totalDistance": "Total Distance",
       "logCount": "Fill-ups"
+    },
+    "offlineError": "You are offline. Please check your connection and try again.",
+    "summaryStrip": {
+      "loaded": "Loaded ({{count}}):",
+      "totalSpent": "{{symbol}}{{amount}} spent",
+      "totalFuel": "{{amount}} L",
+      "avgPrice": "{{symbol}}{{price}}/L",
+      "fullInsights": "Full totals & trends in Insights"
     }
   },
   "imageUpload": {
@@ -285,7 +306,9 @@
     "unknownStation": "Unknown Station",
     "editEntry": "Edit Entry",
     "deleteEntry": "Delete Entry",
-    "closeReceipt": "Close"
+    "closeReceipt": "Close",
+    "missedBadge": "Missed",
+    "costPerDistance": "Cost/{{unit}}"
   },
   "profile": {
     "appPreferences": "App Preferences",
@@ -380,12 +403,14 @@
     "noVehicles": {
       "heading": "No active vehicles found.",
       "subtext": "You need an active vehicle to import logs.",
-      "cta": "Go to Profile"
+      "cta": "Go to Profile",
+      "addInline": "Add your first vehicle below to start importing:"
     },
     "fields": {
       "targetVehicle": "Target Vehicle",
       "targetVehicleDesc": "All logs in the file will be assigned to this vehicle.",
-      "tsvFile": "TSV File"
+      "tsvFile": "TSV File",
+      "dataFile": "CSV or TSV File"
     },
     "description": "Select a Tab-Separated Value (.tsv or .txt) file. Ensure headers include: Date, Litres, Total Cost, Garage, and Distance since fueled (in Km).",
     "submit": {
@@ -410,7 +435,19 @@
       "invalidCost": "Row {{row}}: Invalid Cost \"{{value}}\".",
       "invalidDistance": "Row {{row}}: Invalid Distance \"{{value}}\".",
       "insufficientColumns": "Row {{row}}: Insufficient columns.",
-      "foundErrors": "Found {{count}} errors during parsing. First few: {{errors}}"
+      "foundErrors": "Found {{count}} errors during parsing. First few: {{errors}}",
+      "missingDistanceOrOdometer": "Missing required distance or odometer column (\"Distance\" / \"Odometer\").",
+      "derivedFromOdometer": "Row {{row}}: Unable to derive distance from odometer.",
+      "skippedNotice": "Imported {{imported}} logs ({{skipped}} rows skipped)."
+    },
+    "descriptionCsvTsv": "Select a CSV (.csv) or Tab-Separated Value (.tsv / .txt) file. Required columns: Date, Litres, Total Cost, and Distance or Odometer (plus optional Brand/Garage and Currency).",
+    "preview": {
+      "heading": "Dry-Run Preview",
+      "validCount": "{{count}} valid rows ready to import",
+      "skippedCount": "{{count}} skipped rows",
+      "moreErrors": "+ {{count}} more errors",
+      "showingFirst": "Showing first {{shown}} of {{total}} valid rows:",
+      "confirmCta": "Import {{count}} Logs"
     }
   },
   "importOnboarding": {

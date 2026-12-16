@@ -1,14 +1,21 @@
 import { render, screen, fireEvent } from '@testing-library/react';
 import LogCard from './LogCard';
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { Log } from '../utils/types';
 import { Timestamp } from 'firebase/firestore';
 
+const mockProfile = vi.hoisted(() => ({
+  current: { homeCurrency: 'EUR' } as {
+    homeCurrency: string;
+    efficiencyUnit?: 'L/100km' | 'mpg_uk' | 'mpg_us' | 'km/L';
+    distanceUnit?: 'km' | 'mi';
+  },
+}));
 
 // Mock react-i18next so tests don't need a real i18n instance
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
-    t: (key: string) => {
+    t: (key: string, opts?: Record<string, unknown>) => {
       const strings: Record<string, string> = {
         'logCard.distance': 'Distance',
         'logCard.fuelAdded': 'Fuel Added',
@@ -21,7 +28,12 @@ vi.mock('react-i18next', () => ({
         'logCard.editEntry': 'Edit Entry',
         'logCard.deleteEntry': 'Delete Entry',
         'logCard.closeReceipt': 'Close',
+        'quickLog.fields.fillType_partial': 'Partial',
+        'logCard.missedBadge': 'Missed',
       };
+      if (key === 'logCard.costPerDistance') {
+        return `Cost/${String(opts?.unit ?? 'km')}`;
+      }
       return strings[key] ?? key;
     },
     i18n: { language: 'en' },
@@ -31,8 +43,8 @@ vi.mock('react-i18next', () => ({
 // Mock AuthContext
 vi.mock('../context/AuthContext', () => ({
   useAuth: () => ({
-    profile: { homeCurrency: 'EUR' }
-  })
+    profile: mockProfile.current,
+  }),
 }));
 
 // Mock the Log type structure needed for the component
@@ -47,6 +59,10 @@ const mockLog: Log = {
 };
 
 describe('LogCard', () => {
+  beforeEach(() => {
+    mockProfile.current = { homeCurrency: 'EUR' };
+  });
+
   it('renders log details correctly', () => {
     const onEdit = vi.fn();
     const onDelete = vi.fn();
@@ -54,7 +70,7 @@ describe('LogCard', () => {
     render(<LogCard log={mockLog} onEdit={onEdit} onDelete={onDelete} />);
 
     expect(screen.getAllByText('Test Brand').length).toBeGreaterThan(0);
-    
+
     // Check for the new labels
     expect(screen.getByText('Distance')).toBeInTheDocument();
     expect(screen.getByText('100.0 Km')).toBeInTheDocument();
@@ -150,6 +166,55 @@ describe('LogCard', () => {
     fireEvent.click(screen.getByLabelText('Close'));
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('uses natural height without fixed h-[320px] wrapper', () => {
+    const { container } = render(<LogCard log={mockLog} onEdit={vi.fn()} onDelete={vi.fn()} />);
+    expect(container.firstChild).not.toHaveClass('h-[320px]');
+    expect(screen.getByTestId('log-card-body')).not.toHaveClass('absolute');
+  });
+
+  it('renders "-" and badge without fake efficiency when intervalEfficiency is null', () => {
+    const partialLog: Log = { ...mockLog, fillType: 'partial' };
+    render(<LogCard log={partialLog} onEdit={vi.fn()} onDelete={vi.fn()} intervalEfficiency={null} />);
+
+    expect(screen.getByText('Partial')).toBeInTheDocument();
+    expect(screen.queryByText('28.25')).not.toBeInTheDocument();
+    expect(screen.getAllByText('-').length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('renders Missed badge when missedPrevious is true or interval is tainted', () => {
+    const missedLog: Log = { ...mockLog, missedPrevious: true };
+    render(<LogCard log={missedLog} onEdit={vi.fn()} onDelete={vi.fn()} intervalEfficiency={null} />);
+
+    expect(screen.getByText('Missed')).toBeInTheDocument();
+    expect(screen.queryByText('28.25')).not.toBeInTheDocument();
+  });
+
+  it('uses receiptThumbUrl for thumbnail image while ReceiptModal opens full receiptUrl', () => {
+    const logWithThumb: Log = {
+      ...mockLog,
+      receiptUrl: 'https://example.com/full.jpg',
+      receiptThumbUrl: 'https://example.com/thumb.jpg',
+    };
+    render(<LogCard log={logWithThumb} onEdit={vi.fn()} onDelete={vi.fn()} />);
+
+    const thumbImg = screen.getByAltText('Receipt');
+    expect(thumbImg).toHaveAttribute('src', 'https://example.com/thumb.jpg');
+
+    fireEvent.click(thumbImg);
+    const images = screen.getAllByAltText('Receipt');
+    expect(images).toHaveLength(2);
+    expect(images[1]).toHaveAttribute('src', 'https://example.com/full.jpg');
+  });
+
+  it('renders distance in miles and highlights mpg_us when configured in user units', () => {
+    mockProfile.current = { homeCurrency: 'USD', efficiencyUnit: 'mpg_us', distanceUnit: 'mi' };
+    render(<LogCard log={{ ...mockLog, distanceKm: 160.934 }} onEdit={vi.fn()} onDelete={vi.fn()} />);
+
+    expect(screen.getByText('100.0 mi')).toBeInTheDocument();
+    expect(screen.getByText('MPG (US)')).toBeInTheDocument();
+    expect(screen.getByText('Cost/mi')).toBeInTheDocument();
   });
 });
 

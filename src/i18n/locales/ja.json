@@ -151,7 +151,9 @@
       "startDate": "開始日",
       "endDate": "終了日",
       "brand": "ブランド",
-      "allBrands": "すべてのブランド"
+      "allBrands": "すべてのブランド",
+      "stationActive": "スタンドフィルター: {{station}}",
+      "clearStation": "スタンドフィルターを解除"
     },
     "viewToggle": {
       "viewCards": "カード表示",
@@ -204,7 +206,10 @@
       "editLog": "記録を編集",
       "deleteLog": "記録を削除",
       "edit": "編集",
-      "delete": "削除"
+      "delete": "削除",
+      "efficiency": "燃費 ({{unit}})",
+      "costPerDist": "コスト/{{unit}}",
+      "distanceUnit": "距離 ({{unit}})"
     },
     "viewMode": {
       "list": "リスト",
@@ -249,7 +254,15 @@
       "dateTime": "日時",
       "location": "場所",
       "invalidDate": "有効な日付と時刻を入力してください。",
-      "futureDate": "日時を未来に設定することはできません。"
+      "futureDate": "日時を未来に設定することはできません。",
+      "close": "閉じる",
+      "latitude": "緯度",
+      "longitude": "経度",
+      "advancedCoords": "手動座標（詳細設定）",
+      "requiredFieldsError": "費用、距離、燃料量は空にできません。",
+      "positiveNumbersError": "費用、距離、燃料量は有効な正の数でなければなりません。",
+      "invalidLatitudeError": "緯度は -90 から 90 の間の数値である必要があります。",
+      "invalidLongitudeError": "経度は -180 から 180 の間の数値である必要があります。"
     },
     "delete": {
       "confirm": "この記録を削除しますか？この操作は元に戻せません。"
@@ -268,6 +281,14 @@
     "pagination": {
       "loadMore": "Load More",
       "loading": "Loading..."
+    },
+    "offlineError": "オフラインです。接続を確認して再試行してください。",
+    "summaryStrip": {
+      "loaded": "読み込み済み ({{count}}件):",
+      "totalSpent": "支出 {{symbol}}{{amount}}",
+      "totalFuel": "{{amount}} L",
+      "avgPrice": "{{symbol}}{{price}}/L",
+      "fullInsights": "全体の合計とトレンドはインサイトで確認"
     }
   },
   "imageUpload": {
@@ -285,7 +306,9 @@
     "unknownStation": "不明なスタンド",
     "editEntry": "記録を編集",
     "deleteEntry": "記録を削除",
-    "closeReceipt": "閉じる"
+    "closeReceipt": "閉じる",
+    "missedBadge": "記録漏れ",
+    "costPerDistance": "コスト/{{unit}}"
   },
   "profile": {
     "appPreferences": "アプリ設定",
@@ -380,12 +403,14 @@
     "noVehicles": {
       "heading": "アクティブな車両が見つかりません。",
       "subtext": "記録をインポートするには、アクティブな車両が必要です。",
-      "cta": "プロフィールへ移動"
+      "cta": "プロフィールへ移動",
+      "addInline": "インポートを開始するには、下に最初の車両を追加してください："
     },
     "fields": {
       "targetVehicle": "対象車両",
       "targetVehicleDesc": "ファイル内のすべての記録はこの車両に割り当てられます。",
-      "tsvFile": "TSVファイル"
+      "tsvFile": "TSVファイル",
+      "dataFile": "CSVまたはTSVファイル"
     },
     "description": "タブ区切り値（.tsvまたは.txt）ファイルを選択してください。ヘッダーに Date, Litres, Total Cost, Garage, Distance since fueled (Km) が含まれていることを確認してください。",
     "submit": {
@@ -410,7 +435,19 @@
       "invalidCost": "{{row}}行目：無効な費用 \"{{value}}\"",
       "invalidDistance": "{{row}}行目：無効な距離 \"{{value}}\"",
       "insufficientColumns": "{{row}}行目：列が不足しています。",
-      "foundErrors": "解析中に{{count}}個のエラーが見つかりました。最初の数件：{{errors}}"
+      "foundErrors": "解析中に{{count}}個のエラーが見つかりました。最初の数件：{{errors}}",
+      "missingDistanceOrOdometer": "必須の距離またはオドメーター列（\"Distance\" / \"Odometer\"）がありません。",
+      "derivedFromOdometer": "{{row}}行目：オドメーターから距離を算出できませんでした。",
+      "skippedNotice": "{{imported}}件の記録をインポートしました（{{skipped}}行スキップ）。"
+    },
+    "descriptionCsvTsv": "CSV（.csv）またはタブ区切り（.tsv / .txt）ファイルを選択してください。必須列：Date、Litres、Total Cost、および Distance または Odometer（任意で Brand/Garage、Currency）。",
+    "preview": {
+      "heading": "テスト実行プレビュー",
+      "validCount": "{{count}}件の有効な行をインポートできます",
+      "skippedCount": "{{count}}件のスキップされた行",
+      "moreErrors": "+ さらに{{count}}件のエラー",
+      "showingFirst": "有効な{{total}}件中、最初の{{shown}}件を表示：",
+      "confirmCta": "{{count}}件の記録をインポート"
     }
   },
   "importOnboarding": {

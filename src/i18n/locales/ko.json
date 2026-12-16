@@ -151,7 +151,9 @@
       "startDate": "시작 날짜",
       "endDate": "종료 날짜",
       "brand": "브랜드",
-      "allBrands": "모든 브랜드"
+      "allBrands": "모든 브랜드",
+      "stationActive": "주유소 필터: {{station}}",
+      "clearStation": "주유소 필터 지우기"
     },
     "viewToggle": {
       "viewCards": "카드 보기",
@@ -204,7 +206,10 @@
       "editLog": "기록 수정",
       "deleteLog": "기록 삭제",
       "edit": "수정",
-      "delete": "삭제"
+      "delete": "삭제",
+      "efficiency": "연비 ({{unit}})",
+      "costPerDist": "비용/{{unit}}",
+      "distanceUnit": "거리 ({{unit}})"
     },
     "viewMode": {
       "list": "목록",
@@ -249,7 +254,15 @@
       "dateTime": "날짜 및 시간",
       "location": "위치",
       "invalidDate": "유효한 날짜와 시간을 입력하세요.",
-      "futureDate": "날짜/시간은 미래일 수 없습니다."
+      "futureDate": "날짜/시간은 미래일 수 없습니다.",
+      "close": "닫기",
+      "latitude": "위도",
+      "longitude": "경도",
+      "advancedCoords": "수동 좌표 (고급)",
+      "requiredFieldsError": "비용, 거리, 연료량은 비워 둘 수 없습니다.",
+      "positiveNumbersError": "비용, 거리, 연료량은 유효한 양수여야 합니다.",
+      "invalidLatitudeError": "위도는 -90에서 90 사이의 숫자여야 합니다.",
+      "invalidLongitudeError": "경도는 -180에서 180 사이의 숫자여야 합니다."
     },
     "delete": {
       "confirm": "이 기록을 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다."
@@ -268,6 +281,14 @@
     "pagination": {
       "loadMore": "Load More",
       "loading": "Loading..."
+    },
+    "offlineError": "오프라인 상태입니다. 연결을 확인하고 다시 시도하세요.",
+    "summaryStrip": {
+      "loaded": "불러옴 ({{count}}건):",
+      "totalSpent": "지출 {{symbol}}{{amount}}",
+      "totalFuel": "{{amount}} L",
+      "avgPrice": "{{symbol}}{{price}}/L",
+      "fullInsights": "전체 합계 및 트렌드는 인사이트에서 확인"
     }
   },
   "imageUpload": {
@@ -285,7 +306,9 @@
     "unknownStation": "알 수 없는 주유소",
     "editEntry": "기록 수정",
     "deleteEntry": "기록 삭제",
-    "closeReceipt": "닫기"
+    "closeReceipt": "닫기",
+    "missedBadge": "누락됨",
+    "costPerDistance": "비용/{{unit}}"
   },
   "profile": {
     "appPreferences": "앱 설정",
@@ -380,12 +403,14 @@
     "noVehicles": {
       "heading": "활성 차량을 찾을 수 없습니다.",
       "subtext": "기록을 가져오려면 활성 차량이 필요합니다.",
-      "cta": "프로필로 이동"
+      "cta": "프로필로 이동",
+      "addInline": "가져오기를 시작하려면 아래에 첫 번째 차량을 추가하세요:"
     },
     "fields": {
       "targetVehicle": "대상 차량",
       "targetVehicleDesc": "파일의 모든 기록이 이 차량에 할당됩니다.",
-      "tsvFile": "TSV 파일"
+      "tsvFile": "TSV 파일",
+      "dataFile": "CSV 또는 TSV 파일"
     },
     "description": "탭 구분 값(.tsv 또는 .txt) 파일을 선택하세요. 헤더에 Date, Litres, Total Cost, Garage, Distance since fueled(Km)가 포함되어 있는지 확인하세요.",
     "submit": {
@@ -410,7 +435,19 @@
       "invalidCost": "{{row}}행: 잘못된 비용 \"{{value}}\"",
       "invalidDistance": "{{row}}행: 잘못된 거리 \"{{value}}\"",
       "insufficientColumns": "{{row}}행: 열이 부족합니다.",
-      "foundErrors": "구문 분석 중 {{count}}개의 오류가 발견되었습니다. 처음 몇 개: {{errors}}"
+      "foundErrors": "구문 분석 중 {{count}}개의 오류가 발견되었습니다. 처음 몇 개: {{errors}}",
+      "missingDistanceOrOdometer": "필수 거리 또는 주행거리계 열(\"Distance\" / \"Odometer\")이 누락되었습니다.",
+      "derivedFromOdometer": "{{row}}행: 주행거리계 값에서 거리를 계산할 수 없습니다.",
+      "skippedNotice": "기록 {{imported}}개를 가져왔습니다({{skipped}}개 행 건너뜀)."
+    },
+    "descriptionCsvTsv": "CSV(.csv) 또는 탭 구분 값(.tsv / .txt) 파일을 선택하세요. 필수 열: Date, Litres, Total Cost 및 Distance 또는 Odometer(선택 사항: Brand/Garage, Currency).",
+    "preview": {
+      "heading": "사전 실행 미리보기",
+      "validCount": "가져올 수 있는 유효한 행 {{count}}개",
+      "skippedCount": "건너뛴 행 {{count}}개",
+      "moreErrors": "+ {{count}}개의 추가 오류",
+      "showingFirst": "유효한 행 {{total}}개 중 처음 {{shown}}개 표시:",
+      "confirmCta": "기록 {{count}}개 가져오기"
     }
   },
   "importOnboarding": {

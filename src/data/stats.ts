@@ -1,8 +1,8 @@
 // Dashboard statistics: server-side lifetime aggregates plus the pure
 // transforms the dashboard charts use. No React; hooks are in statsHooks.ts.
-import { efficiencyForUnit, type EfficiencyUnit } from '@fuelog/core';
+import { computeLogEfficiencies, type EfficiencyUnit, type IntervalEfficiency } from '@fuelog/core';
 import { getLifetimeStats, type LifetimeStats } from '../firebase/aggregationService';
-import { getNumericFuelPrice, getNumericMPG } from '../utils/calculations';
+import { getNumericFuelPrice } from '../utils/calculations';
 import { formatDate } from '../utils/formatDate';
 import type { ChartDataPoint, Log, Vehicle } from '../utils/types';
 
@@ -46,17 +46,47 @@ export async function fetchVehicleComparison(userId: string, vehicles: Vehicle[]
   return buildVehicleComparison(results);
 }
 
-/** One chart point per log, oldest first. */
+function pickIntervalEfficiency(eff: IntervalEfficiency | null, unit: EfficiencyUnit): number | null {
+  if (!eff) return null;
+  switch (unit) {
+    case 'L/100km':
+      return eff.litresPer100km;
+    case 'mpg_uk':
+      return eff.mpgUK;
+    case 'mpg_us':
+      return eff.mpgUS;
+    case 'km/L':
+      return eff.kmPerLitre;
+  }
+}
+
+/** One chart point per log, oldest first, using full-to-full interval efficiencies. */
 export function buildTrendChartData(logs: Log[], efficiencyUnit: EfficiencyUnit = 'L/100km'): ChartDataPoint[] {
   if (logs.length === 0) return [];
-  return [...logs]
-    .sort((a, b) => a.timestamp.toMillis() - b.timestamp.toMillis())
-    .map(log => ({
+  const sorted = [...logs].sort(
+    (a, b) => (a.timestamp?.toMillis?.() ?? 0) - (b.timestamp?.toMillis?.() ?? 0),
+  );
+  const efficiencyMap = computeLogEfficiencies(
+    sorted.map(l => ({
+      id: l.id,
+      at: l.timestamp?.toMillis?.() ?? 0,
+      vehicleId: l.vehicleId,
+      distanceKm: l.distanceKm,
+      fuelAmountLiters: l.fuelAmountLiters,
+      fillType: l.fillType,
+      missedPrevious: l.missedPrevious,
+    })),
+  );
+
+  return sorted.map(log => {
+    const eff = efficiencyMap.get(log.id) ?? null;
+    return {
       date: log.timestamp?.toDate() ? formatDate(log.timestamp.toDate()) : 'N/A',
       timestampValue: log.timestamp?.toMillis(),
-      mpg: getNumericMPG(log.distanceKm, log.fuelAmountLiters),
-      efficiency: efficiencyForUnit(log.distanceKm, log.fuelAmountLiters, efficiencyUnit),
+      mpg: eff ? eff.mpgUK : null,
+      efficiency: pickIntervalEfficiency(eff, efficiencyUnit),
       cost: log.cost > 0 ? log.cost : null,
       fuelPrice: getNumericFuelPrice(log.cost, log.fuelAmountLiters),
-    }));
+    };
+  });
 }

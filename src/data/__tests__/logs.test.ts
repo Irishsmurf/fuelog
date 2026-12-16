@@ -1,7 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { getDocs, startAfter } from 'firebase/firestore';
-import { fetchLogsPage, fetchAllLogs, fetchRecentBrands, MAX_EXPORT_LOGS } from '../logs';
-import { limit } from 'firebase/firestore';
+import { getDocs, startAfter, where, limit } from 'firebase/firestore';
+import { fetchLogsPage, fetchAllLogs, fetchRecentBrands, logQueryConstraints, MAX_EXPORT_LOGS } from '../logs';
 
 vi.mock('../../firebase/config', () => ({ db: {} }));
 vi.mock('@sentry/react', () => ({ captureMessage: vi.fn() }));
@@ -14,16 +13,24 @@ vi.mock('firebase/firestore', async (importOriginal) => {
   return {
     ...actual,
     collection: vi.fn(() => ({})),
-    where: vi.fn(() => ({ type: 'where' })),
+    where: vi.fn((field: string, op: string, value: unknown) => ({ type: 'where', field, op, value })),
     orderBy: vi.fn(() => ({ type: 'orderBy' })),
     limit: vi.fn((n: number) => ({ type: 'limit', n })),
     startAfter: vi.fn((cursor: { id: string }) => ({ type: 'startAfter', cursor })),
-    query: vi.fn((_c: unknown, ...cs: { type: string; n?: number; cursor?: { id: string } }[]) => ({ cs })),
-    getDocs: vi.fn(async (q: { cs: { type: string; n?: number; cursor?: { id: string } }[] }) => {
+    query: vi.fn((_c: unknown, ...cs: { type: string; field?: string; value?: unknown; n?: number; cursor?: { id: string } }[]) => ({ cs })),
+    getDocs: vi.fn(async (q: { cs: { type: string; field?: string; value?: unknown; n?: number; cursor?: { id: string } }[] }) => {
+      const stationWhere = q.cs.find(c => c.type === 'where' && c.field === 'stationId');
+      const vehicleWhere = q.cs.find(c => c.type === 'where' && c.field === 'vehicleId');
+      const matching = store.docs.filter(d => {
+        const data = d.data();
+        if (stationWhere && data.stationId !== stationWhere.value) return false;
+        if (vehicleWhere && data.vehicleId !== vehicleWhere.value) return false;
+        return true;
+      });
       const after = q.cs.find(c => c.type === 'startAfter')?.cursor;
       const n = q.cs.find(c => c.type === 'limit')?.n ?? Infinity;
-      const start = after ? store.docs.findIndex(d => d.id === after.id) + 1 : 0;
-      const docs = store.docs.slice(start, start + n);
+      const start = after ? matching.findIndex(d => d.id === after.id) + 1 : 0;
+      const docs = matching.slice(start, start + n);
       return { docs, empty: docs.length === 0 };
     }),
     Timestamp: { fromDate: (d: Date) => ({ toDate: () => d }) },
@@ -31,10 +38,18 @@ vi.mock('firebase/firestore', async (importOriginal) => {
 });
 
 const ts = { toDate: () => new Date(), toMillis: () => 0 };
-const makeLogs = (n: number, brandOf: (i: number) => string) => {
+const makeLogs = (n: number, brandOf: (i: number) => string, extraOf?: (i: number) => Record<string, unknown>) => {
   store.docs = Array.from({ length: n }, (_, i) => ({
     id: `log${i}`,
-    data: () => ({ userId: 'u1', timestamp: ts, brand: brandOf(i), cost: 50, distanceKm: 400, fuelAmountLiters: 30 }),
+    data: () => ({
+      userId: 'u1',
+      timestamp: ts,
+      brand: brandOf(i),
+      cost: 50,
+      distanceKm: 400,
+      fuelAmountLiters: 30,
+      ...(extraOf ? extraOf(i) : {}),
+    }),
   }));
 };
 
@@ -73,6 +88,35 @@ describe('fetchLogsPage', () => {
     makeLogs(4, i => ['Esso', 'Unknown', 'Shell ', ''][i]);
     const page = await fetchLogsPage('u1', {}, null, 25);
     expect(page.brands.sort()).toEqual(['Esso', 'Shell']);
+  });
+
+  it('adds stationId Firestore constraint only when vehicleId is unset', () => {
+    logQueryConstraints('u1', { stationId: 'st-1' });
+    expect(vi.mocked(where)).toHaveBeenCalledWith('stationId', '==', 'st-1');
+
+    vi.clearAllMocks();
+    logQueryConstraints('u1', { stationId: 'st-1', vehicleId: 'v-1' });
+    expect(vi.mocked(where)).toHaveBeenCalledWith('vehicleId', '==', 'v-1');
+    expect(vi.mocked(where)).not.toHaveBeenCalledWith('stationId', '==', 'st-1');
+  });
+
+  it('filters by stationId on the Firestore query when vehicleId is unset', async () => {
+    makeLogs(10, () => 'Esso', i => ({ stationId: i % 2 === 0 ? 'st-1' : 'st-2' }));
+    const page = await fetchLogsPage('u1', { stationId: 'st-1' }, null, 25);
+    expect(page.logs.map(l => l.id)).toEqual(['log0', 'log2', 'log4', 'log6', 'log8']);
+    expect(page.nextCursor).toBeNull();
+  });
+
+  it('scans across pages client-side when both stationId and vehicleId are set', async () => {
+    // Only every 10th doc matches st-1 (all have vehicleId v-1); pageSize=3 forces scanning past raw page 1
+    makeLogs(35, () => 'Esso', i => ({ vehicleId: 'v-1', stationId: i % 10 === 9 ? 'st-1' : 'st-2' }));
+    const page = await fetchLogsPage('u1', { vehicleId: 'v-1', stationId: 'st-1' }, null, 3);
+    expect(page.logs.map(l => l.id)).toEqual(['log9', 'log19', 'log29']);
+    expect(page.nextCursor?.id).toBe('log29');
+
+    const next = await fetchLogsPage('u1', { vehicleId: 'v-1', stationId: 'st-1' }, page.nextCursor, 3);
+    expect(next.logs).toEqual([]);
+    expect(next.nextCursor).toBeNull();
   });
 });
 

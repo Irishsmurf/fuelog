@@ -151,7 +151,9 @@
       "startDate": "Startdatum",
       "endDate": "Enddatum",
       "brand": "Marke",
-      "allBrands": "Alle Marken"
+      "allBrands": "Alle Marken",
+      "stationActive": "Tankstellenfilter: {{station}}",
+      "clearStation": "Tankstellenfilter zurücksetzen"
     },
     "viewToggle": {
       "viewCards": "Karten anzeigen",
@@ -204,7 +206,10 @@
       "editLog": "Eintrag bearbeiten",
       "deleteLog": "Eintrag löschen",
       "edit": "Bearbeiten",
-      "delete": "Löschen"
+      "delete": "Löschen",
+      "efficiency": "Effizienz ({{unit}})",
+      "costPerDist": "Kosten/{{unit}}",
+      "distanceUnit": "Distanz ({{unit}})"
     },
     "viewMode": {
       "list": "Liste",
@@ -249,7 +254,15 @@
       "dateTime": "Datum & Uhrzeit",
       "location": "Standort",
       "invalidDate": "Bitte ein gültiges Datum und eine gültige Uhrzeit eingeben.",
-      "futureDate": "Datum/Uhrzeit darf nicht in der Zukunft liegen."
+      "futureDate": "Datum/Uhrzeit darf nicht in der Zukunft liegen.",
+      "close": "Schließen",
+      "latitude": "Breitengrad",
+      "longitude": "Längengrad",
+      "advancedCoords": "Manuelle Koordinaten (erweitert)",
+      "requiredFieldsError": "Kosten, Distanz und Kraftstoffmenge dürfen nicht leer sein.",
+      "positiveNumbersError": "Kosten, Distanz und Kraftstoffmenge müssen gültige positive Zahlen sein.",
+      "invalidLatitudeError": "Der Breitengrad muss eine Zahl zwischen -90 und 90 sein.",
+      "invalidLongitudeError": "Der Längengrad muss eine Zahl zwischen -180 und 180 sein."
     },
     "delete": {
       "confirm": "Diesen Eintrag löschen? Diese Aktion kann nicht rückgängig gemacht werden."
@@ -268,6 +281,14 @@
     "pagination": {
       "loadMore": "Load More",
       "loading": "Loading..."
+    },
+    "offlineError": "Du bist offline. Bitte überprüfe deine Verbindung und versuche es erneut.",
+    "summaryStrip": {
+      "loaded": "Geladen ({{count}}):",
+      "totalSpent": "{{symbol}}{{amount}} ausgegeben",
+      "totalFuel": "{{amount}} L",
+      "avgPrice": "{{symbol}}{{price}}/L",
+      "fullInsights": "Vollständige Summen & Trends in den Analysen"
     }
   },
   "imageUpload": {
@@ -285,7 +306,9 @@
     "unknownStation": "Unbekannte Tankstelle",
     "editEntry": "Eintrag bearbeiten",
     "deleteEntry": "Eintrag löschen",
-    "closeReceipt": "Schließen"
+    "closeReceipt": "Schließen",
+    "missedBadge": "Ausgelassen",
+    "costPerDistance": "Kosten/{{unit}}"
   },
   "profile": {
     "appPreferences": "App-Einstellungen",
@@ -380,12 +403,14 @@
     "noVehicles": {
       "heading": "Keine aktiven Fahrzeuge gefunden.",
       "subtext": "Sie benötigen ein aktives Fahrzeug, um Einträge zu importieren.",
-      "cta": "Zum Profil gehen"
+      "cta": "Zum Profil gehen",
+      "addInline": "Füge unten dein erstes Fahrzeug hinzu, um mit dem Import zu beginnen:"
     },
     "fields": {
       "targetVehicle": "Zielfahrzeug",
       "targetVehicleDesc": "Alle Einträge in der Datei werden diesem Fahrzeug zugeordnet.",
-      "tsvFile": "TSV-Datei"
+      "tsvFile": "TSV-Datei",
+      "dataFile": "CSV- oder TSV-Datei"
     },
     "description": "Wählen Sie eine Tab-Separated Value (.tsv oder .txt) Datei aus. Stellen Sie sicher, dass die Kopfzeilen enthalten: Date, Litres, Total Cost, Garage und Distance since fueled (in Km).",
     "submit": {
@@ -410,7 +435,19 @@
       "invalidCost": "Zeile {{row}}: Ungültige Kostenangabe \"{{value}}\".",
       "invalidDistance": "Zeile {{row}}: Ungültige Distanzangabe \"{{value}}\".",
       "insufficientColumns": "Zeile {{row}}: Unzureichende Spaltenanzahl.",
-      "foundErrors": "{{count}} Fehler bei der Verarbeitung gefunden. Erste Fehler: {{errors}}"
+      "foundErrors": "{{count}} Fehler bei der Verarbeitung gefunden. Erste Fehler: {{errors}}",
+      "missingDistanceOrOdometer": "Erforderliche Distanz- oder Kilometerstand-Spalte fehlt (\"Distance\" / \"Odometer\").",
+      "derivedFromOdometer": "Zeile {{row}}: Distanz konnte nicht aus dem Kilometerstand berechnet werden.",
+      "skippedNotice": "{{imported}} Einträge importiert ({{skipped}} Zeilen übersprungen)."
+    },
+    "descriptionCsvTsv": "Wähle eine CSV- (.csv) oder tabulatorgetrennte (.tsv / .txt) Datei aus. Erforderliche Spalten: Date, Litres, Total Cost sowie Distance oder Odometer (plus optional Brand/Garage und Currency).",
+    "preview": {
+      "heading": "Testlauf-Vorschau",
+      "validCount": "{{count}} gültige Zeilen bereit zum Import",
+      "skippedCount": "{{count}} übersprungene Zeilen",
+      "moreErrors": "+ {{count}} weitere Fehler",
+      "showingFirst": "Zeige die ersten {{shown}} von {{total}} gültigen Zeilen:",
+      "confirmCta": "{{count}} Einträge importieren"
     }
   },
   "importOnboarding": {

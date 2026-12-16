@@ -69,4 +69,66 @@ describe('pdfExport utility', () => {
     // Check that save was called
     expect(mockSave).toHaveBeenCalled();
   });
+
+  it('uses interval efficiency, aggregateIntervalEfficiency, and user units when options are passed', () => {
+    const logs: Log[] = [
+      {
+        id: 'full2',
+        userId: 'user1',
+        vehicleId: 'v1',
+        timestamp: Timestamp.fromDate(new Date('2024-01-10')),
+        brand: 'Maxol',
+        cost: 50,
+        distanceKm: 160.934, // 100 mi
+        fuelAmountLiters: 25,
+        fillType: 'full',
+      },
+      {
+        id: 'partial1',
+        userId: 'user1',
+        vehicleId: 'v1',
+        timestamp: Timestamp.fromDate(new Date('2024-01-05')),
+        brand: 'Circle K',
+        cost: 30,
+        distanceKm: 160.934, // 100 mi
+        fuelAmountLiters: 15,
+        fillType: 'partial',
+      },
+      {
+        id: 'trailing-partial',
+        userId: 'user1',
+        vehicleId: 'v1',
+        timestamp: Timestamp.fromDate(new Date('2024-01-15')),
+        brand: 'Esso',
+        cost: 20,
+        distanceKm: 80.467, // 50 mi (unclosed trailing partial: excluded from aggregate efficiency)
+        fuelAmountLiters: 10,
+        fillType: 'partial',
+      },
+    ];
+
+    exportLogsToPDF(logs, 'Test User', 'Jan 2024', 'Car', 'USD', '$', {
+      efficiencyUnit: 'km/L',
+      distanceUnit: 'mi',
+    });
+
+    const autoTableArgs = vi.mocked(autoTable).mock.calls[0][1];
+    expect(autoTableArgs?.head).toEqual([
+      ['Date', 'Brand', 'Cost (USD)', 'Original Cost', 'Odo (mi)', 'Dist (mi)', 'Fuel (L)', 'km/L'],
+    ]);
+
+    const body = autoTableArgs?.body as string[][];
+    // Row 0: closing full fill combines partial1 + full2 = 321.868 km / 40 L = 8.05 km/L
+    expect(body[0][5]).toBe('100.0');
+    expect(body[0][7]).toBe('8.05');
+    // Row 1: partial1 shows 'Partial' instead of fake efficiency
+    expect(body[1][7]).toBe('Partial');
+    // Row 2: trailing unclosed partial shows 'Partial'
+    expect(body[2][7]).toBe('Partial');
+
+    // Summary uses converted total distance (250.0 mi) and aggregateIntervalEfficiency (8.05 km/L, excluding trailing partial)
+    const textCalls = mockText.mock.calls.map(c => c[0] as string);
+    expect(textCalls).toContain('Total Distance: 250.0 mi');
+    expect(textCalls).toContain('Average Efficiency: 8.05 km/L');
+  });
 });

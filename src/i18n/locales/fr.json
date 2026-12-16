@@ -151,7 +151,9 @@
       "startDate": "Date de Début",
       "endDate": "Date de Fin",
       "brand": "Marque",
-      "allBrands": "Toutes les Marques"
+      "allBrands": "Toutes les Marques",
+      "stationActive": "Filtre de station : {{station}}",
+      "clearStation": "Effacer le filtre de station"
     },
     "viewToggle": {
       "viewCards": "Voir les Cartes",
@@ -204,7 +206,10 @@
       "editLog": "Modifier la Saisie",
       "deleteLog": "Supprimer la Saisie",
       "edit": "Modifier",
-      "delete": "Supprimer"
+      "delete": "Supprimer",
+      "efficiency": "Efficacité ({{unit}})",
+      "costPerDist": "Coût/{{unit}}",
+      "distanceUnit": "Distance ({{unit}})"
     },
     "viewMode": {
       "list": "Liste",
@@ -249,7 +254,15 @@
       "dateTime": "Date et heure",
       "location": "Emplacement",
       "invalidDate": "Veuillez saisir une date et une heure valides.",
-      "futureDate": "La date/heure ne peut pas être dans le futur."
+      "futureDate": "La date/heure ne peut pas être dans le futur.",
+      "close": "Fermer",
+      "latitude": "Latitude",
+      "longitude": "Longitude",
+      "advancedCoords": "Coordonnées manuelles (avancé)",
+      "requiredFieldsError": "Le Coût, la Distance et la Quantité de Carburant ne peuvent pas être vides.",
+      "positiveNumbersError": "Le Coût, la Distance et la Quantité de Carburant doivent être des nombres positifs valides.",
+      "invalidLatitudeError": "La latitude doit être un nombre compris entre -90 et 90.",
+      "invalidLongitudeError": "La longitude doit être un nombre compris entre -180 et 180."
     },
     "delete": {
       "confirm": "Supprimer cette saisie ? Cette action est irréversible."
@@ -268,6 +281,14 @@
     "pagination": {
       "loadMore": "Load More",
       "loading": "Loading..."
+    },
+    "offlineError": "Vous êtes hors ligne. Vérifiez votre connexion et réessayez.",
+    "summaryStrip": {
+      "loaded": "Chargés ({{count}}) :",
+      "totalSpent": "{{symbol}}{{amount}} dépensé",
+      "totalFuel": "{{amount}} L",
+      "avgPrice": "{{symbol}}{{price}}/L",
+      "fullInsights": "Totaux complets et tendances dans Analyses"
     }
   },
   "imageUpload": {
@@ -285,7 +306,9 @@
     "unknownStation": "Station Inconnue",
     "editEntry": "Modifier la Saisie",
     "deleteEntry": "Supprimer la Saisie",
-    "closeReceipt": "Fermer"
+    "closeReceipt": "Fermer",
+    "missedBadge": "Oublié",
+    "costPerDistance": "Coût/{{unit}}"
   },
   "profile": {
     "appPreferences": "Préférences de l'App",
@@ -380,12 +403,14 @@
     "noVehicles": {
       "heading": "Aucun véhicule actif trouvé.",
       "subtext": "Vous avez besoin d'un véhicule actif pour importer des saisies.",
-      "cta": "Aller au Profil"
+      "cta": "Aller au Profil",
+      "addInline": "Ajoutez votre premier véhicule ci-dessous pour commencer l'importation :"
     },
     "fields": {
       "targetVehicle": "Véhicule Cible",
       "targetVehicleDesc": "Toutes les saisies du fichier seront affectées à ce véhicule.",
-      "tsvFile": "Fichier TSV"
+      "tsvFile": "Fichier TSV",
+      "dataFile": "Fichier CSV ou TSV"
     },
     "description": "Sélectionnez un fichier de Valeurs Séparées par des Tabulations (.tsv ou .txt). Assurez-vous que les en-têtes incluent : Date, Litres, Total Cost, Garage et Distance since fueled (en Km).",
     "submit": {
@@ -410,7 +435,19 @@
       "invalidCost": "Ligne {{row}} : Coût Invalide \"{{value}}\".",
       "invalidDistance": "Ligne {{row}} : Distance Invalide \"{{value}}\".",
       "insufficientColumns": "Ligne {{row}} : Colonnes insuffisantes.",
-      "foundErrors": "{{count}} erreurs trouvées lors de l'analyse. Premières erreurs : {{errors}}"
+      "foundErrors": "{{count}} erreurs trouvées lors de l'analyse. Premières erreurs : {{errors}}",
+      "missingDistanceOrOdometer": "Colonne obligatoire de distance ou de compteur kilométrique manquante (\"Distance\" / \"Odometer\").",
+      "derivedFromOdometer": "Ligne {{row}} : Impossible de calculer la distance à partir du compteur kilométrique.",
+      "skippedNotice": "{{imported}} saisies importées ({{skipped}} lignes ignorées)."
+    },
+    "descriptionCsvTsv": "Sélectionnez un fichier CSV (.csv) ou de valeurs séparées par des tabulations (.tsv / .txt). Colonnes requises : Date, Litres, Total Cost et Distance ou Odometer (plus Brand/Garage et Currency en option).",
+    "preview": {
+      "heading": "Aperçu de simulation",
+      "validCount": "{{count}} lignes valides prêtes à être importées",
+      "skippedCount": "{{count}} lignes ignorées",
+      "moreErrors": "+ {{count}} autres erreurs",
+      "showingFirst": "Affichage des {{shown}} premières lignes valides sur {{total}} :",
+      "confirmCta": "Importer {{count}} saisies"
     }
   },
   "importOnboarding": {

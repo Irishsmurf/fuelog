@@ -155,4 +155,46 @@ describe('pdfExport utility', () => {
     expect(body[0].join(' ')).not.toContain('undefined');
     expect(body[1][3]).toBe('65.40 USD');
   });
+
+  it('renders "Missed" for tainted closing full fills and "-" for baseline 0 km full fills', () => {
+    const logs: Log[] = [
+      {
+        ...mockLogs[0],
+        id: 'tainted-closing-full',
+        vehicleId: 'v1',
+        timestamp: Timestamp.fromDate(new Date('2024-01-10')),
+        distanceKm: 300,
+        fuelAmountLiters: 25,
+        fillType: 'full',
+      },
+      {
+        ...mockLogs[0],
+        id: 'missed-partial',
+        vehicleId: 'v1',
+        timestamp: Timestamp.fromDate(new Date('2024-01-05')),
+        distanceKm: 200,
+        fuelAmountLiters: 15,
+        fillType: 'partial',
+        missedPrevious: true,
+      },
+      {
+        ...mockLogs[0],
+        id: 'baseline-full',
+        vehicleId: 'v1',
+        timestamp: Timestamp.fromDate(new Date('2024-01-01')),
+        distanceKm: 0,
+        odometerKm: 10000,
+        fuelAmountLiters: 40,
+        fillType: 'full',
+      },
+    ];
+
+    exportLogsToPDF(logs, 'Test User', 'Jan 2024', undefined, 'EUR', '€');
+
+    const autoTableArgs = vi.mocked(autoTable).mock.calls[0][1];
+    const body = autoTableArgs?.body as string[][];
+    expect(body[0][7]).toBe('Missed');
+    expect(body[1][7]).toBe('Partial');
+    expect(body[2][7]).toBe('-');
+  });
 });

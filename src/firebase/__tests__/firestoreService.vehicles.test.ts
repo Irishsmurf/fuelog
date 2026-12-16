@@ -86,6 +86,14 @@ describe('getLastOdometerReading', () => {
     vi.mocked(getDocs).mockResolvedValue(snapshot([log('a', '2026-11-10T10:00:00Z')]) as never);
     expect(await getLastOdometerReading('v1')).toBeNull();
   });
+
+  it('skips excludeLogId when provided and returns the earlier odometer reading', async () => {
+    vi.mocked(getDocs).mockResolvedValue(snapshot([
+      log('self', '2026-11-10T10:00:00Z', 12500),
+      log('earlier', '2026-11-01T10:00:00Z', 12000),
+    ]) as never);
+    expect(await getLastOdometerReading('v1', new Date('2026-11-15T00:00:00Z'), 'self')).toBe(12000);
+  });
 });
 
 describe('parseDoc', () => {

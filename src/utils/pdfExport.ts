@@ -104,11 +104,16 @@ export const exportLogsToPDF = (
     const effValue = eff
       ? efficiencyForUnit(eff.effectiveDistanceKm, eff.effectiveLitres, efficiencyUnit)
       : null;
+    const isPartial = log.fillType === 'partial';
+    const isMissed =
+      (eff === null || effValue === null) &&
+      !isPartial &&
+      (Boolean(log.missedPrevious) || (log.distanceKm > 0 && log.fuelAmountLiters > 0));
     const effDisplay = effValue !== null
       ? effValue.toFixed(2)
-      : log.fillType === 'partial'
+      : isPartial
         ? 'Partial'
-        : log.missedPrevious
+        : isMissed
           ? 'Missed'
           : '-';
 

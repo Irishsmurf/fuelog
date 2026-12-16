@@ -291,10 +291,14 @@ function resolveColumns(headers: string[]): ColumnIndices {
     return -1;
   };
 
+  const costIdx = findCol(HEADER_ALIASES.cost);
+  const cost =
+    costIdx !== -1 ? costIdx : normalized.findIndex((h) => /^cost \([a-z]{3}\)$/.test(h));
+
   return {
     date: findCol(HEADER_ALIASES.date),
     fuel: findCol(HEADER_ALIASES.fuel),
-    cost: findCol(HEADER_ALIASES.cost),
+    cost,
     brand: findCol(HEADER_ALIASES.brand),
     distance: findCol(HEADER_ALIASES.distance),
     odometer: findCol(HEADER_ALIASES.odometer),
@@ -377,19 +381,6 @@ export function parseImportContent(content: string, t: TFunction): ImportPreview
       continue;
     }
 
-    let explicitDistance: number | undefined;
-    if (distanceRaw.trim() !== '') {
-      const dist = parseStrictNumber(distanceRaw);
-      if (dist === null || dist <= 0) {
-        rowErrors.push({
-          rowNumber,
-          message: t('import.messages.invalidDistance', { row: rowNumber, value: distanceRaw.trim() }),
-        });
-        continue;
-      }
-      explicitDistance = dist;
-    }
-
     let odometerKm: number | undefined;
     if (odometerRaw.trim() !== '') {
       const odo = parseStrictNumber(odometerRaw);
@@ -401,6 +392,21 @@ export function parseImportContent(content: string, t: TFunction): ImportPreview
         continue;
       }
       odometerKm = odo;
+    }
+
+    let explicitDistance: number | undefined;
+    if (distanceRaw.trim() !== '') {
+      const dist = parseStrictNumber(distanceRaw);
+      if (dist === null || dist < 0 || (dist === 0 && odometerKm === undefined)) {
+        rowErrors.push({
+          rowNumber,
+          message: t('import.messages.invalidDistance', { row: rowNumber, value: distanceRaw.trim() }),
+        });
+        continue;
+      }
+      if (dist > 0) {
+        explicitDistance = dist;
+      }
     }
 
     if (explicitDistance === undefined && odometerKm === undefined) {
@@ -450,9 +456,12 @@ export function parseImportContent(content: string, t: TFunction): ImportPreview
         // Skipped odometer-only rows are not imported; keep prevOdometerKm at the last accepted reading.
         continue;
       }
+      acceptedOdometerEntries.push({ id: c.entryId, at: c.date.getTime(), odometerKm: odo });
+      prevOdometerKm = odo;
+    } else if (prevOdometerKm === undefined || distanceFromOdometer(odo, prevOdometerKm) !== null) {
+      acceptedOdometerEntries.push({ id: c.entryId, at: c.date.getTime(), odometerKm: odo });
+      prevOdometerKm = odo;
     }
-    acceptedOdometerEntries.push({ id: c.entryId, at: c.date.getTime(), odometerKm: odo });
-    prevOdometerKm = odo;
   }
 
   const derivedMap =

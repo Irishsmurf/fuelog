@@ -190,6 +190,40 @@ describe('ImportPage parsers', () => {
       'import.messages.derivedFromOdometer:row=4',
     ]);
   });
+
+  it('matches Cost (<CURRENCY>) headers from TSV exports, allows Distance = 0 when paired with Odometer, and prevents out-of-order odometer on explicit-distance rows from corrupting derivation', () => {
+    const tsv = [
+      'Date\tVehicle\tBrand\tCost (EUR)\tOdometer (Km)\tDistance (km)\tFuel (L)',
+      '2026-03-01\tPolo\tCircle K\t58.00\t10000\t0\t35.0',
+      '2026-03-05\tPolo\tMaxol\t32.00\t9500\t200\t18.0',
+      '2026-03-10\tPolo\tApplegreen\t66.00\t10450\t\t40.0',
+    ].join('\n');
+
+    const result = parseImportContent(tsv, mockT);
+    expect(result.skippedErrors).toEqual([]);
+    expect(result.validRows).toHaveLength(3);
+    expect(result.validRows[0]).toMatchObject({
+      rowNumber: 2,
+      cost: 58,
+      odometerKm: 10000,
+      distanceKm: 0,
+      derivedFromOdometer: false,
+    });
+    expect(result.validRows[1]).toMatchObject({
+      rowNumber: 3,
+      cost: 32,
+      odometerKm: 9500,
+      distanceKm: 200,
+      derivedFromOdometer: false,
+    });
+    expect(result.validRows[2]).toMatchObject({
+      rowNumber: 4,
+      cost: 66,
+      odometerKm: 10450,
+      distanceKm: 450,
+      derivedFromOdometer: true,
+    });
+  });
 });
 
 describe('ImportPage component', () => {

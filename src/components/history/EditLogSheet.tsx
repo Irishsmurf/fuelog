@@ -6,6 +6,7 @@ import { X } from 'lucide-react';
 import { validateOdometerReading, type OdometerEntry } from '@fuelog/core';
 import { calculateDistance } from '../../utils/calculations';
 import { formatDate, toDatetimeLocal } from '../../utils/formatDate';
+import { logKeys } from '../../data/keys';
 import * as firestoreService from '../../firebase/firestoreService';
 import { uploadReceipt } from '../../firebase/storageService';
 import ImageUpload from '../ImageUpload';
@@ -89,17 +90,17 @@ export default function EditLogSheet({
   const activeVehicleId = formData.vehicleId || '';
 
   const remotePrevQuery = useQuery({
-    queryKey: ['editLog', 'lastOdometer', userId, activeVehicleId, editedAtMs],
+    queryKey: [...logKeys.all(userId), 'editLog', 'lastOdometer', activeVehicleId, editedAtMs, editingLog.id],
     queryFn: () =>
       typeof firestoreService.getLastOdometerReading === 'function'
-        ? firestoreService.getLastOdometerReading(activeVehicleId, new Date(editedAtMs))
+        ? firestoreService.getLastOdometerReading(activeVehicleId, new Date(editedAtMs), editingLog.id)
         : Promise.resolve(null),
     enabled: !!userId && !!activeVehicleId,
     retry: false,
   });
 
   const remoteNextQuery = useQuery({
-    queryKey: ['editLog', 'nextOdometer', userId, activeVehicleId, editedAtMs, editingLog.id],
+    queryKey: [...logKeys.all(userId), 'editLog', 'nextOdometer', activeVehicleId, editedAtMs, editingLog.id],
     queryFn: () =>
       typeof firestoreService.getNextOdometerReading === 'function'
         ? firestoreService.getNextOdometerReading(activeVehicleId, new Date(editedAtMs), editingLog.id)
@@ -124,12 +125,7 @@ export default function EditLogSheet({
       }));
 
     const remotePrev = remotePrevQuery.data ?? null;
-    const isOwnStaleReading =
-      (editingLog.vehicleId || '') === activeVehicleId &&
-      editingLog.odometerKm !== undefined &&
-      remotePrev === editingLog.odometerKm &&
-      (editingLog.timestamp?.toMillis?.() ?? Infinity) < editedAtMs;
-    if (remotePrev !== null && !isOwnStaleReading) {
+    if (remotePrev !== null) {
       entries.push({ id: '__remote_prev__', at: editedAtMs - 1, odometerKm: remotePrev });
     }
 
@@ -338,7 +334,7 @@ export default function EditLogSheet({
       >
         <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-gray-200 dark:border-gray-700/60 shrink-0">
           <h3 id="modal-title" className="text-lg font-medium text-gray-900 dark:text-gray-100 truncate">
-            {t('history.edit.title')} ({formatDate(editingLog.timestamp.toDate())})
+            {t('history.edit.title')} ({editingLog.timestamp?.toDate ? formatDate(editingLog.timestamp.toDate()) : 'N/A'})
           </h3>
           <button
             type="button"
@@ -461,7 +457,7 @@ export default function EditLogSheet({
               </div>
             </div>
 
-            {formData.odometerKm && (
+            {formData.odometerKm.trim() !== '' && (
               <OdometerHint
                 odometerKm={formData.odometerKm}
                 lastReading={odoValidation.check.prev}

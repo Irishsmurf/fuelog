@@ -73,11 +73,11 @@ function LogCard({
   const distUnitSuffix = distanceUnit === 'mi' ? ' mi' : ' Km';
   const distDisplay =
     log.distanceKm !== undefined && log.distanceKm !== null
-      ? (distanceUnit === 'mi' ? convertDistance(log.distanceKm) : log.distanceKm).toFixed(1)
+      ? convertDistance(log.distanceKm).toFixed(1)
       : undefined;
   const odoDisplay =
     log.odometerKm !== undefined && log.odometerKm !== null
-      ? (distanceUnit === 'mi' ? convertDistance(log.odometerKm) : log.odometerKm).toFixed(0)
+      ? convertDistance(log.odometerKm).toFixed(0)
       : undefined;
 
   const renderMetric = (

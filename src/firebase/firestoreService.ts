@@ -53,11 +53,15 @@ const ODOMETER_LOOKBACK = 20;
 
 /**
  * The odometer reading a new fill-up at `before` should be measured from: the
- * closest *earlier* reading for the vehicle. Skips recent logs that have no
- * reading (previously one such log hid every earlier reading) and handles
- * back-dated fill-ups.
+ * closest *earlier* reading for the vehicle (optionally excluding `excludeLogId`
+ * when editing an existing log). Skips recent logs that have no reading and
+ * handles back-dated fill-ups.
  */
-export const getLastOdometerReading = async (vehicleId: string, before: Date = new Date()): Promise<number | null> => {
+export const getLastOdometerReading = async (
+    vehicleId: string,
+    before: Date = new Date(),
+    excludeLogId?: string,
+): Promise<number | null> => {
     if (!auth.currentUser) {
         throw new Error('No user logged in');
     }
@@ -78,7 +82,7 @@ export const getLastOdometerReading = async (vehicleId: string, before: Date = n
             const log = withId(fuelLogSchema, 'fuelLog', doc);
             return { id: log.id, at: log.timestamp.toMillis?.() ?? log.timestamp.toDate().getTime(), odometerKm: log.odometerKm };
         });
-        return previousReading(entries, before.getTime());
+        return previousReading(entries, before.getTime(), excludeLogId);
     } catch (error) {
         return rethrowFirestoreError(error, 'Error fetching last odometer reading:');
     }

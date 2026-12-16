@@ -481,6 +481,50 @@ describe('HistoryPage (data layer)', () => {
       expect(await screen.findByRole('alert')).toHaveTextContent('history.edit.positiveNumbersError');
       expect(updateLog).not.toHaveBeenCalled();
     });
+
+    it('passes editingLog.id to getLastOdometerReading and enforces remote prev when loggedAt moves forward', async () => {
+      vi.mocked(fetchVehicles).mockResolvedValue([
+        { id: 'v1', userId: 'u1', name: 'Polo', make: 'VW', model: 'Polo', year: '2020', fuelType: 'Petrol', isDefault: true },
+      ]);
+      const target = log('l2', 'Shell', {
+        timestamp: ts('2026-11-05T10:00:00Z'),
+        vehicleId: 'v1',
+        odometerKm: 10000,
+        distanceKm: 500,
+      });
+      vi.mocked(fetchLogsPage).mockResolvedValue({ logs: [target], nextCursor: null, brands: ['Shell'] });
+      vi.mocked(getLastOdometerReading).mockResolvedValue(10000);
+
+      renderPage();
+
+      fireEvent.click(await screen.findByTitle('history.table.editLog'));
+      await waitFor(() =>
+        expect(getLastOdometerReading).toHaveBeenCalledWith('v1', expect.any(Date), 'l2'),
+      );
+
+      fireEvent.change(screen.getByLabelText('history.edit.dateTime'), {
+        target: { value: '2026-11-10T12:00' },
+      });
+
+      await waitFor(() =>
+        expect(getLastOdometerReading).toHaveBeenLastCalledWith(
+          'v1',
+          new Date('2026-11-10T12:00'),
+          'l2',
+        ),
+      );
+
+      const odoInput = screen.getByLabelText('history.edit.odometer') as HTMLInputElement;
+      const distInput = screen.getByLabelText('history.edit.distance') as HTMLInputElement;
+
+      fireEvent.change(odoInput, { target: { value: '10600' } });
+      expect(distInput.value).toBe('600.0');
+
+      fireEvent.change(odoInput, { target: { value: '9900' } });
+      fireEvent.click(screen.getByRole('button', { name: 'history.edit.save' }));
+      expect(await screen.findByRole('alert')).toHaveTextContent('quickLog.fields.odometerErrorLower');
+      expect(updateLog).not.toHaveBeenCalled();
+    });
   });
 
   describe('foreign originalCost guard and odometer unit conversion', () => {

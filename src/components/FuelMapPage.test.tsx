@@ -293,14 +293,15 @@ describe('FuelMapPage', () => {
   });
 
   it('shows active Map indicator and links to /stations both standalone and inside a router', async () => {
-    await renderLoaded();
+    const { unmount } = render(<FuelMapPage />);
+    await waitFor(() => expect(mapInstances).toHaveLength(1));
 
     const mapBadge = screen.getByText('nav.map').closest('[aria-current="page"]');
     expect(mapBadge).toBeInTheDocument();
     const standaloneLink = screen.getByRole('link', { name: 'nav.stations' });
     expect(standaloneLink).toHaveAttribute('href', '/stations');
 
-    document.body.innerHTML = '';
+    unmount();
     resetMapLibreMock();
 
     render(

@@ -1,7 +1,7 @@
 // Multi-vehicle efficiency/cost comparison bar chart.
 import { useMemo, type JSX } from 'react';
 import { useTranslation } from 'react-i18next';
-import { efficiencyForUnit, type EfficiencyUnit } from '@fuelog/core';
+import { efficiencyForUnit, efficiencyUnitLabel, type EfficiencyUnit } from '@fuelog/core';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 import type { VehicleComparisonDatum } from '../../data/stats';
 import { chartStyles, fmtNum } from './chartStyles';
@@ -19,7 +19,7 @@ export default function VehicleComparisonChart({
   currencySymbol,
   theme,
   efficiencyUnit = 'L/100km',
-  efficiencyLabel = 'L/100km',
+  efficiencyLabel = efficiencyUnitLabel(efficiencyUnit),
 }: Props): JSX.Element {
   const { t } = useTranslation();
   const styles = chartStyles(theme);

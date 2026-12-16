@@ -3,7 +3,7 @@ import { JSX, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Coins, Gauge, Route, Settings, Wallet } from 'lucide-react';
 import type { DistanceUnit, EfficiencyUnit } from '@fuelog/core';
-import { useAuth } from '../../context/AuthContext';
+import { useAuth, type UserProfile } from '../../context/AuthContext';
 import { COMMON_CURRENCIES } from '../../utils/currencyApi';
 import LanguageSelector from '../LanguageSelector';
 
@@ -20,11 +20,17 @@ export default function AppPreferencesSection(): JSX.Element {
     setBudgetInput(savedBudget ? String(savedBudget) : '');
   }
 
+  const savePreference = (updates: Partial<UserProfile>) => {
+    void Promise.resolve(updateProfile(updates)).catch((err) => {
+      console.error('Failed to update preference:', err);
+    });
+  };
+
   const handleBudgetBlur = () => {
     const parsed = parseFloat(budgetInput);
     const monthlyBudget = !isNaN(parsed) && parsed > 0 ? parsed : 0;
     if (monthlyBudget !== (profile?.monthlyBudget ?? 0)) {
-      updateProfile({ monthlyBudget });
+      savePreference({ monthlyBudget });
     }
   };
 
@@ -48,7 +54,7 @@ export default function AppPreferencesSection(): JSX.Element {
           </p>
           <select
             value={profile?.homeCurrency || 'EUR'}
-            onChange={(e) => updateProfile({ homeCurrency: e.target.value })}
+            onChange={(e) => savePreference({ homeCurrency: e.target.value })}
             className="nocturne-input"
           >
             {COMMON_CURRENCIES.map((curr) => (
@@ -106,7 +112,7 @@ export default function AppPreferencesSection(): JSX.Element {
           <select
             aria-label={t('profile.efficiencyUnit')}
             value={profile?.efficiencyUnit ?? 'L/100km'}
-            onChange={(e) => updateProfile({ efficiencyUnit: e.target.value as EfficiencyUnit })}
+            onChange={(e) => savePreference({ efficiencyUnit: e.target.value as EfficiencyUnit })}
             className="nocturne-input"
           >
             <option value="L/100km">{t('units.lPer100km')}</option>
@@ -127,7 +133,7 @@ export default function AppPreferencesSection(): JSX.Element {
           <select
             aria-label={t('profile.distanceUnit')}
             value={profile?.distanceUnit ?? 'km'}
-            onChange={(e) => updateProfile({ distanceUnit: e.target.value as DistanceUnit })}
+            onChange={(e) => savePreference({ distanceUnit: e.target.value as DistanceUnit })}
             className="nocturne-input"
           >
             <option value="km">{t('units.km')}</option>

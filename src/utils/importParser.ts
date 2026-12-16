@@ -1,4 +1,4 @@
-import { deriveDistances, type OdometerEntry } from '@fuelog/core';
+import { deriveDistances, distanceFromOdometer, type OdometerEntry } from '@fuelog/core';
 import type { TFunction } from 'i18next';
 
 export interface ParsedImportRow {
@@ -429,20 +429,34 @@ export function parseImportContent(content: string, t: TFunction): ImportPreview
     candidates.push(candidate);
   }
 
-  const odometerEntries: OdometerEntry[] = candidates
+  const sortedOdometerCandidates = candidates
     .filter((c) => c.odometerKm !== undefined)
-    .map((c) => ({
-      id: c.entryId,
-      at: c.date.getTime(),
-      odometerKm: c.odometerKm,
-    }));
+    .sort((a, b) => a.date.getTime() - b.date.getTime() || a.entryId.localeCompare(b.entryId));
 
-  const derivedMap = odometerEntries.length > 0 ? deriveDistances(odometerEntries) : new Map<string, number>();
+  let prevOdometerKm: number | undefined;
   let baselineAnchorId: string | null = null;
-  if (odometerEntries.length > 0) {
-    const earliest = [...odometerEntries].sort((a, b) => a.at - b.at || a.id.localeCompare(b.id))[0];
-    baselineAnchorId = earliest.id;
+  const acceptedOdometerEntries: OdometerEntry[] = [];
+
+  for (const c of sortedOdometerCandidates) {
+    const odo = c.odometerKm!;
+    if (c.explicitDistance === undefined) {
+      if (prevOdometerKm === undefined) {
+        baselineAnchorId = c.entryId;
+        prevOdometerKm = odo;
+        acceptedOdometerEntries.push({ id: c.entryId, at: c.date.getTime(), odometerKm: odo });
+        continue;
+      }
+      if (distanceFromOdometer(odo, prevOdometerKm) === null) {
+        // Skipped odometer-only rows are not imported; keep prevOdometerKm at the last accepted reading.
+        continue;
+      }
+    }
+    acceptedOdometerEntries.push({ id: c.entryId, at: c.date.getTime(), odometerKm: odo });
+    prevOdometerKm = odo;
   }
+
+  const derivedMap =
+    acceptedOdometerEntries.length > 0 ? deriveDistances(acceptedOdometerEntries) : new Map<string, number>();
 
   const validRows: ParsedImportRow[] = [];
   for (const c of candidates) {

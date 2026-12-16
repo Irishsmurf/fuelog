@@ -171,6 +171,25 @@ describe('ImportPage parsers', () => {
     const csv = 'Date,Litres,Cost,Brand\n2026-03-01,40,65,Circle K\n';
     expect(() => parseImportContent(csv, mockT)).toThrow('import.messages.missingDistanceOrOdometer');
   });
+
+  it('does not let skipped non-increasing or equal odometer-only rows shift the baseline', () => {
+    const csv = [
+      'Date,Fuel,Cost,Station,Odometer',
+      '2026-03-01,35.0,58.00,Circle K,10000',
+      '2026-03-08,38.5,63.00,Maxol,9950',
+      '2026-03-10,36.0,60.00,Esso,10000',
+      '2026-03-15,40.0,66.00,Applegreen,10450',
+    ].join('\n');
+
+    const result = parseImportContent(csv, mockT);
+    expect(result.validRows).toHaveLength(2);
+    expect(result.validRows[0]).toMatchObject({ rowNumber: 2, distanceKm: 0, odometerKm: 10000 });
+    expect(result.validRows[1]).toMatchObject({ rowNumber: 5, distanceKm: 450, odometerKm: 10450 });
+    expect(result.skippedErrors).toEqual([
+      'import.messages.derivedFromOdometer:row=3',
+      'import.messages.derivedFromOdometer:row=4',
+    ]);
+  });
 });
 
 describe('ImportPage component', () => {
@@ -428,7 +447,7 @@ describe('ImportPage component', () => {
     expect(writeBatch).not.toHaveBeenCalled();
   });
 
-  it('reports non-increasing odometer rows via derivedFromOdometer and skips them in preview', async () => {
+  it('reports non-increasing odometer rows via derivedFromOdometer and skips them in preview without advancing baseline', async () => {
     renderImportPage();
     await screen.findByLabelText('import.fields.targetVehicle');
 
@@ -436,6 +455,7 @@ describe('ImportPage component', () => {
       'Date,Fuel,Cost,Station,Odometer',
       '2026-03-01,35.0,58.00,Circle K,10000',
       '2026-03-08,38.5,63.00,Maxol,9950',
+      '2026-03-10,36.0,60.00,Esso,10000',
       '2026-03-15,40.0,66.00,Applegreen,10450',
     ].join('\n');
 
@@ -443,8 +463,11 @@ describe('ImportPage component', () => {
 
     const preview = await screen.findByTestId('import-preview');
     expect(within(preview).getByText('import.preview.validCount:count=2')).toBeInTheDocument();
-    expect(within(preview).getByText('import.preview.skippedCount:count=1')).toBeInTheDocument();
+    expect(within(preview).getByText('import.preview.skippedCount:count=2')).toBeInTheDocument();
     expect(within(preview).getByText('import.messages.derivedFromOdometer:row=3')).toBeInTheDocument();
+    expect(within(preview).getByText('import.messages.derivedFromOdometer:row=4')).toBeInTheDocument();
+    expect(within(preview).getByText('450')).toBeInTheDocument();
+    expect(within(preview).queryByText('500')).not.toBeInTheDocument();
   });
 
   it('chunks Firestore batch writes at 499 documents per commit for large imports', async () => {

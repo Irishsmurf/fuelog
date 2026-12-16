@@ -350,11 +350,11 @@ function ImportPage(): JSX.Element {
                       <table className="w-full text-left text-xs">
                         <thead className="bg-gray-50 dark:bg-gray-900/60 text-gray-700 dark:text-gray-300">
                           <tr>
-                            <th className="px-3 py-2 font-medium">{t('history.table.date')}</th>
-                            <th className="px-3 py-2 font-medium">{t('history.table.brand')}</th>
-                            <th className="px-3 py-2 font-medium">{t('history.table.cost', { currency: homeCurrency })}</th>
-                            <th className="px-3 py-2 font-medium">{t('history.table.fuel')}</th>
-                            <th className="px-3 py-2 font-medium">
+                            <th scope="col" className="px-3 py-2 font-medium">{t('history.table.date')}</th>
+                            <th scope="col" className="px-3 py-2 font-medium">{t('history.table.brand')}</th>
+                            <th scope="col" className="px-3 py-2 font-medium">{t('history.table.cost', { currency: homeCurrency })}</th>
+                            <th scope="col" className="px-3 py-2 font-medium">{t('history.table.fuel')}</th>
+                            <th scope="col" className="px-3 py-2 font-medium">
                               {`${t('history.table.distance')} / ${t('history.table.odometer')}`}
                             </th>
                           </tr>

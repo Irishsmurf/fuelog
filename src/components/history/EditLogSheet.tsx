@@ -193,7 +193,8 @@ export default function EditLogSheet({
     }));
   };
 
-  const allowZeroDistance = editingLog.distanceKm === 0 || formData.odometerKm.trim() !== '';
+  const allowZeroDistance =
+    editingLog.distanceKm === 0 || (odoValidation.check.prev === null && formData.odometerKm.trim() !== '');
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();

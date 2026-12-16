@@ -413,6 +413,74 @@ describe('HistoryPage (data layer)', () => {
         odometerKm: 10000,
       });
     });
+
+    it('allows setting distanceKm to 0 on the first odometer baseline log (prev === null) but rejects 0 when a prior odometer reading exists', async () => {
+      vi.mocked(fetchVehicles).mockResolvedValue([
+        { id: 'v1', userId: 'u1', name: 'Polo', make: 'VW', model: 'Polo', year: '2020', fuelType: 'Petrol', isDefault: true },
+      ]);
+
+      // 1) First odometer baseline log (prev === null): saving distanceKm = 0 succeeds
+      const firstBaseline = log('first', 'Circle K', {
+        timestamp: ts('2026-11-01T10:00:00Z'),
+        vehicleId: 'v1',
+        distanceKm: 400,
+        odometerKm: 10000,
+      });
+      vi.mocked(fetchLogsPage).mockResolvedValueOnce({
+        logs: [firstBaseline],
+        nextCursor: null,
+        brands: ['Circle K'],
+      });
+      vi.mocked(getLastOdometerReading).mockResolvedValue(null);
+
+      const { unmount } = renderPage();
+
+      fireEvent.click(await screen.findByTitle('history.table.editLog'));
+      await screen.findByText('quickLog.fields.odometerHintBaseline');
+
+      const distInput1 = screen.getByLabelText('history.edit.distance') as HTMLInputElement;
+      expect(distInput1).toHaveAttribute('min', '0');
+      fireEvent.change(distInput1, { target: { value: '0' } });
+      fireEvent.click(screen.getByRole('button', { name: 'history.edit.save' }));
+
+      await waitFor(() => expect(updateLog).toHaveBeenCalledTimes(1));
+      expect(vi.mocked(updateLog).mock.calls[0][1]).toMatchObject({
+        distanceKm: 0,
+        odometerKm: 10000,
+      });
+      unmount();
+
+      // 2) Subsequent log with prior odometer reading (getLastOdometerReading -> 10000): saving distanceKm = 0 is rejected
+      vi.clearAllMocks();
+      vi.mocked(fetchVehicles).mockResolvedValue([
+        { id: 'v1', userId: 'u1', name: 'Polo', make: 'VW', model: 'Polo', year: '2020', fuelType: 'Petrol', isDefault: true },
+      ]);
+      const laterLog = log('later', 'Shell', {
+        timestamp: ts('2026-11-05T10:00:00Z'),
+        vehicleId: 'v1',
+        distanceKm: 500,
+        odometerKm: 10500,
+      });
+      vi.mocked(fetchLogsPage).mockResolvedValueOnce({
+        logs: [laterLog],
+        nextCursor: null,
+        brands: ['Shell'],
+      });
+      vi.mocked(getLastOdometerReading).mockResolvedValue(10000);
+
+      renderPage();
+
+      fireEvent.click(await screen.findByTitle('history.table.editLog'));
+      await screen.findByText('quickLog.fields.odometerHintCalculating');
+
+      const distInput2 = screen.getByLabelText('history.edit.distance') as HTMLInputElement;
+      expect(distInput2).toHaveAttribute('min', '0.1');
+      fireEvent.change(distInput2, { target: { value: '0' } });
+      fireEvent.click(screen.getByRole('button', { name: 'history.edit.save' }));
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('history.edit.positiveNumbersError');
+      expect(updateLog).not.toHaveBeenCalled();
+    });
   });
 
   describe('foreign originalCost guard and odometer unit conversion', () => {

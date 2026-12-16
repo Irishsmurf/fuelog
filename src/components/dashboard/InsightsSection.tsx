@@ -153,11 +153,16 @@ export default function InsightsSection({
       brand: typeof s.brand === 'string' ? s.brand : undefined,
     }));
 
+    const safeHomeCurrency =
+      typeof homeCurrency === 'string' && homeCurrency.trim()
+        ? homeCurrency.trim()
+        : 'EUR';
+
     return computeDriverInsights({
       logs: insightLogs,
       vehicles: insightVehicles,
       stations: insightStations,
-      homeCurrency,
+      homeCurrency: safeHomeCurrency,
       monthlyBudget: monthlyBudget ?? null,
     });
   }, [logs, vehicles, stations, homeCurrency, monthlyBudget]);

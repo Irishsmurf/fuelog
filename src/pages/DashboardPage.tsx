@@ -26,7 +26,10 @@ function DashboardPage(): JSX.Element {
     const { theme } = useTheme();
     const { t } = useTranslation();
     const uid = user?.uid;
-    const homeCurrency = profile?.homeCurrency || 'EUR';
+    const homeCurrency =
+        typeof profile?.homeCurrency === 'string' && profile.homeCurrency.trim()
+            ? profile.homeCurrency.trim()
+            : 'EUR';
     const monthlyBudget = profile?.monthlyBudget ?? null;
 
     const { currencySymbol, efficiencyUnit, efficiencyLabel, distanceUnit } = useUnits();

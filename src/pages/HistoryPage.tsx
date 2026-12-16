@@ -3,7 +3,7 @@ import { JSX, useMemo, useState } from 'react';
 import { useInfiniteQuery, useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Link, useInRouterContext, useSearchParams } from 'react-router-dom';
-import { buildCanonicalBrandList, computeLogEfficiencies } from '@fuelog/core';
+import { buildCanonicalBrandList, computeLogEfficiencies, normalizeBrandName } from '@fuelog/core';
 import { ArrowRight, FileText, MapPin, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
@@ -199,6 +199,14 @@ function HistoryPageInner({
       .map((c) => c.label)
       .sort((a, b) => a.localeCompare(b));
   }, [effectiveByFilter]);
+
+  const selectedBrandOption = useMemo(() => {
+    if (!filterBrand) return '';
+    if (uniqueBrands.includes(filterBrand)) return filterBrand;
+    const normalizedTarget = normalizeBrandName(filterBrand);
+    if (!normalizedTarget) return filterBrand;
+    return uniqueBrands.find((b) => normalizeBrandName(b) === normalizedTarget) ?? filterBrand;
+  }, [filterBrand, uniqueBrands]);
 
   /** Applies a local change to every cached page of the current list. */
   const updateCachedLogs = (fn: (logs: Log[]) => Log[]) => {
@@ -527,11 +535,16 @@ function HistoryPageInner({
             </label>
             <select
               id="filterBrand"
-              value={filterBrand}
+              value={selectedBrandOption}
               onChange={(e) => setFilterBrand(e.target.value)}
               className="nocturne-input cursor-pointer appearance-none"
             >
               <option value="">{t('history.filters.allBrands')}</option>
+              {selectedBrandOption !== '' && !uniqueBrands.includes(selectedBrandOption) && (
+                <option key={selectedBrandOption} value={selectedBrandOption}>
+                  {selectedBrandOption}
+                </option>
+              )}
               {uniqueBrands.map((brand) => (
                 <option key={brand} value={brand}>
                   {brand}

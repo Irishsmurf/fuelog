@@ -577,5 +577,14 @@
     "kmPerL": "km/L",
     "km": "킬로미터 (km)",
     "mi": "마일 (mi)"
+  },
+  "places": {
+    "searchPlaceholder": "이름 또는 브랜드로 주유소 검색…",
+    "stationCount": "주유소 {{count}}곳",
+    "noMatches": "검색어와 일치하는 주유소가 없습니다.",
+    "viewInHistory": "내역에서 주유 기록 보기",
+    "closeDetail": "주유소 세부 정보 닫기",
+    "emptyMap": "위치 데이터가 있는 주유 기록을 찾을 수 없습니다.",
+    "loadError": "장소 데이터를 불러오지 못했습니다. 다시 시도해 주세요."
   }
 }

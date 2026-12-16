@@ -26,6 +26,12 @@ export interface MapLibreHandle {
    * effects that add those depend on this to re-add them.
    */
   styleGeneration: number;
+  /**
+   * Increments whenever a ResizeObserver reports a non-zero container size,
+   * and resets to 0 when the container unmounts. Effects that frame bounds
+   * while a map may mount in a hidden (`0x0`) container can depend on this.
+   */
+  resizeVersion: number;
 }
 
 /**
@@ -43,6 +49,7 @@ export function useMapLibre(options: MapLibreOptions): MapLibreHandle {
 
   const [map, setMap] = useState<MapLibreMap | null>(null);
   const [styleGeneration, setStyleGeneration] = useState(0);
+  const [resizeVersion, setResizeVersion] = useState(0);
 
   // Initial-only settings, read when the container mounts.
   const initialRef = useRef({ ...options, styleUrl });
@@ -69,13 +76,32 @@ export function useMapLibre(options: MapLibreOptions): MapLibreHandle {
 
     const onStyleLoad = () => setStyleGeneration((g) => g + 1);
     instance.on('style.load', onStyleLoad);
+
+    let resizeObserver: ResizeObserver | undefined;
+    if (typeof ResizeObserver !== 'undefined') {
+      resizeObserver = new ResizeObserver((entries) => {
+        if (typeof instance.resize === 'function') {
+          instance.resize();
+        }
+        const hasNonZeroSize =
+          entries.some((entry) => entry.contentRect.width > 0 && entry.contentRect.height > 0) ||
+          (container.clientWidth > 0 && container.clientHeight > 0);
+        if (hasNonZeroSize) {
+          setResizeVersion((v) => v + 1);
+        }
+      });
+      resizeObserver.observe(container);
+    }
+
     setMap(instance);
 
     return () => {
+      resizeObserver?.disconnect();
       instance.off('style.load', onStyleLoad);
       instance.remove();
       setMap(null);
       setStyleGeneration(0);
+      setResizeVersion(0);
     };
   }, []);
 
@@ -87,5 +113,5 @@ export function useMapLibre(options: MapLibreOptions): MapLibreHandle {
     map.setStyle(styleUrl, { diff: false });
   }, [map, styleUrl]);
 
-  return { containerRef, map, styleGeneration };
+  return { containerRef, map, styleGeneration, resizeVersion };
 }

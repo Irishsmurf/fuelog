@@ -577,5 +577,14 @@
     "kmPerL": "km/L",
     "km": "Ciliméadair (km)",
     "mi": "Mílte (mi)"
+  },
+  "places": {
+    "searchPlaceholder": "Cuardaigh stáisiúin de réir ainm nó branda…",
+    "stationCount": "{{count}} stáisiún",
+    "noMatches": "Ní mheaitseálann aon stáisiún do chuardach.",
+    "viewInHistory": "Féach ar líonta sa Stair",
+    "closeDetail": "Dún sonraí an stáisiúin",
+    "emptyMap": "Níor aimsíodh aon logaí breosla le sonraí suímh.",
+    "loadError": "Theip ar lódáil sonraí áiteanna. Bain triail eile as."
   }
 }

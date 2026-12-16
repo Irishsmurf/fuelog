@@ -47,21 +47,20 @@ const ImportPage = lazyWithRetry(() => import('../pages/ImportPage'));
 const ProfilePage = lazyWithRetry(() => import('../pages/ProfilePage'));
 const PrivacyPolicyPage = lazyWithRetry(() => import('../pages/PrivacyPolicyPage'));
 const AboutPage = lazyWithRetry(() => import('../pages/AboutPage'));
-const FuelMapPage = lazyWithRetry(() => import('./FuelMapPage'));
-const StationsPage = lazyWithRetry(() => import('../pages/StationsPage'));
+const PlacesPage = lazyWithRetry(() => import('../pages/PlacesPage'));
 const DashboardPage = lazyWithRetry(() => import('../pages/DashboardPage'));
 const AdminConsolePage = lazyWithRetry(() => import('../pages/AdminConsolePage'));
 
 // Pages with wide data tables need more horizontal room than the default
 // max-w-5xl content column allows, or their tables overflow into a
 // horizontal scrollbar even on wide monitors.
-const WIDE_LAYOUT_PATHS = new Set(['/history', '/stations']);
+const WIDE_LAYOUT_PATHS = new Set(['/history']);
 
 // The map renders as a full-bleed, fixed full-viewport layer that sits
 // *behind* the chrome (the translucent header and the footer/bottom-nav
 // float over it). On this route the normal centered content column would
 // just be an empty padded box, so drop the container constraints.
-const FULL_BLEED_PATHS = new Set(['/map', '/places']);
+const FULL_BLEED_PATHS = new Set(['/places', '/map', '/stations']);
 
 /** Loading fallback for Suspense */
 const PageLoader = () => {
@@ -172,9 +171,9 @@ function AuthenticatedApp(): JSX.Element {
             <Route path="/profile" element={<ProfilePage />} />
             <Route path="/privacy" element={<PrivacyPolicyPage />} />
             <Route path="/about" element={<AboutPage />} />
-            <Route path="/places" element={<FuelMapPage />} />
-            <Route path="/map" element={<FuelMapPage />} />
-            <Route path="/stations" element={<StationsPage />} />
+            <Route path="/places" element={<PlacesPage initialView="map" />} />
+            <Route path="/map" element={<PlacesPage initialView="map" />} />
+            <Route path="/stations" element={<PlacesPage initialView="list" />} />
             <Route path="/admin" element={<AdminConsolePage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

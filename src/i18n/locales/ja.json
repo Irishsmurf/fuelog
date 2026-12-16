@@ -577,5 +577,14 @@
     "kmPerL": "km/L",
     "km": "キロメートル (km)",
     "mi": "マイル (mi)"
+  },
+  "places": {
+    "searchPlaceholder": "名前やブランドでスタンドを検索…",
+    "stationCount": "{{count}}件のスタンド",
+    "noMatches": "検索に一致するスタンドがありません。",
+    "viewInHistory": "履歴で給油を見る",
+    "closeDetail": "スタンドの詳細を閉じる",
+    "emptyMap": "位置情報付きの給油記録が見つかりません。",
+    "loadError": "場所データの読み込みに失敗しました。再試行してください。"
   }
 }

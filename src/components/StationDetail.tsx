@@ -3,7 +3,8 @@ import { useHomeCurrency } from '../hooks/useHomeCurrency';
 // src/components/StationDetail.tsx
 import React, { useState, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Loader, AlertCircle, MapPin } from 'lucide-react';
+import { Link, useInRouterContext } from 'react-router-dom';
+import { Loader, AlertCircle, MapPin, History } from 'lucide-react';
 import {
     LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer
 } from 'recharts';
@@ -53,6 +54,7 @@ interface StationDetailProps {
 
 const StationDetail: React.FC<StationDetailProps> = ({ stationId }) => {
     const { t } = useTranslation();
+    const inRouter = useInRouterContext();
     const { code: homeCurrency, symbol: currencySymbol } = useHomeCurrency();
     const [station, setStation] = useState<Station | null>(null);
     const [fuelLogs, setFuelLogs] = useState<Log[]>([]);
@@ -168,13 +170,31 @@ const StationDetail: React.FC<StationDetailProps> = ({ stationId }) => {
         );
     }
 
+    const historyHref = `/history?stationId=${encodeURIComponent(station.id)}`;
+    const historyLinkClass = 'brand-button-secondary text-sm py-1.5 px-3 shrink-0';
+
     return (
         <div className="nocturne-card p-6 h-full">
-            <h2 className="text-2xl font-medium tracking-tight text-gray-900 dark:text-gray-100 mb-2 flex items-center">
-                <MapPin className="w-6 h-6 mr-2 text-brand-primary" />
-                {station.name}
-            </h2>
-            <p className="text-gray-600 dark:text-gray-300 mb-4">{station.brand || t('stationDetail.unknownBrand')}</p>
+            <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
+                <div>
+                    <h2 className="text-2xl font-medium tracking-tight text-gray-900 dark:text-gray-100 mb-1 flex items-center">
+                        <MapPin className="w-6 h-6 mr-2 text-brand-primary shrink-0" aria-hidden="true" />
+                        <span>{station.name}</span>
+                    </h2>
+                    <p className="text-gray-600 dark:text-gray-300">{station.brand || t('stationDetail.unknownBrand')}</p>
+                </div>
+                {inRouter ? (
+                    <Link to={historyHref} className={historyLinkClass}>
+                        <History className="w-4 h-4" aria-hidden="true" />
+                        <span>{t('places.viewInHistory')}</span>
+                    </Link>
+                ) : (
+                    <a href={historyHref} className={historyLinkClass}>
+                        <History className="w-4 h-4" aria-hidden="true" />
+                        <span>{t('places.viewInHistory')}</span>
+                    </a>
+                )}
+            </div>
 
             <div className="grid grid-cols-2 gap-4 text-sm mb-6">
                 <div>

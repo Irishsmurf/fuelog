@@ -577,5 +577,14 @@
     "kmPerL": "km/L",
     "km": "Kilometer (km)",
     "mi": "Miles (mi)"
+  },
+  "places": {
+    "searchPlaceholder": "Søk etter stasjoner på navn eller merke…",
+    "stationCount": "{{count}} stasjoner",
+    "noMatches": "Ingen stasjoner samsvarer med søket ditt.",
+    "viewInHistory": "Vis fyllinger i historikk",
+    "closeDetail": "Lukk stasjonsdetaljer",
+    "emptyMap": "Ingen drivstofflogger med posisjonsdata funnet.",
+    "loadError": "Kunne ikke laste stedsdata. Prøv igjen."
   }
 }

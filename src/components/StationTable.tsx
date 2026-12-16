@@ -1,4 +1,4 @@
-import { localizeStation } from '@fuelog/core';
+import { convertDistance, localizeStation, type DistanceUnit } from '@fuelog/core';
 import { useHomeCurrency } from '../hooks/useHomeCurrency';
 // src/components/StationTable.tsx
 import React, { useMemo, useState } from 'react';
@@ -12,6 +12,7 @@ interface StationTableProps {
   onSelectStation: (stationId: string) => void;
   selectedStationId: string | null;
   origin?: Coordinates | null;
+  distanceUnit?: DistanceUnit;
 }
 
 type SortKey = 'name' | 'avgPrice' | 'logCount' | 'distance';
@@ -64,7 +65,7 @@ const usePriceTiers = (stations: Station[]): Map<string, PriceTier> => {
   }, [stations]);
 };
 
-const StationTable: React.FC<StationTableProps> = ({ stations: rawStations, onSelectStation, selectedStationId, origin }) => {
+const StationTable: React.FC<StationTableProps> = ({ stations: rawStations, onSelectStation, selectedStationId, origin, distanceUnit = 'km' }) => {
   const { t } = useTranslation();
   const { code: homeCurrency, symbol: currencySymbol } = useHomeCurrency();
   // Show each station's stats in the viewer's home currency.
@@ -129,7 +130,7 @@ const StationTable: React.FC<StationTableProps> = ({ stations: rawStations, onSe
   return (
     <div className="nocturne-card">
       <div className="flex flex-wrap items-center gap-1.5 p-3 border-b border-gray-200 dark:border-gray-700/60">
-        <span className="text-xs font-medium text-gray-500 dark:text-gray-400 mr-1">
+        <span className="text-xs font-medium text-gray-700 dark:text-gray-400 mr-1">
           {t('stationTable.sortBy')}
         </span>
         {SORT_OPTIONS.map(({ key, labelKey }) => {
@@ -144,7 +145,7 @@ const StationTable: React.FC<StationTableProps> = ({ stations: rawStations, onSe
               className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium transition-colors ${
                 isActive
                   ? 'bg-brand-primary text-gray-950'
-                  : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600'
+                  : 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600'
               }`}
             >
               {t(labelKey)}
@@ -176,9 +177,9 @@ const StationTable: React.FC<StationTableProps> = ({ stations: rawStations, onSe
                   <span className="block font-medium text-gray-900 dark:text-gray-100 truncate">
                     {station.name}
                   </span>
-                  <span className="block text-xs text-gray-500 dark:text-gray-400 truncate">
+                  <span className="block text-xs text-gray-700 dark:text-gray-400 truncate">
                     {station.brand || t('stationTable.unknownBrand')} · {station.logCount} {t('stationTable.logCount')}
-                    {typeof station.distance === 'number' && ` · ${station.distance.toFixed(1)} km`}
+                    {typeof station.distance === 'number' && ` · ${convertDistance(station.distance, distanceUnit).toFixed(1)} ${distanceUnit}`}
                   </span>
                 </span>
                 <span className="text-sm font-mono font-semibold text-gray-900 dark:text-gray-100 shrink-0 whitespace-nowrap">

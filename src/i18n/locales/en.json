@@ -577,5 +577,14 @@
     "kmPerL": "km/L",
     "km": "Kilometres (km)",
     "mi": "Miles (mi)"
+  },
+  "places": {
+    "searchPlaceholder": "Search stations by name or brand…",
+    "stationCount": "{{count}} stations",
+    "noMatches": "No stations match your search.",
+    "viewInHistory": "View fills in History",
+    "closeDetail": "Close station details",
+    "emptyMap": "No fuel logs with location data found.",
+    "loadError": "Failed to load places data. Please try again."
   }
 }

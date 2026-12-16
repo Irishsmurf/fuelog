@@ -110,9 +110,15 @@ vi.mock('../utils/locationService', () => ({
 
 const mockVehicle = { id: 'vehicle-1', name: 'Car', make: 'Toyota', isDefault: true, isArchived: false };
 
-function renderPage() {
+function renderPage(initialEntry?: string) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(<QueryClientProvider client={client}><MemoryRouter><QuickLogPage /></MemoryRouter></QueryClientProvider>);
+  return render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={initialEntry ? [initialEntry] : undefined}>
+        <QuickLogPage />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
 }
 
 describe('QuickLogPage', () => {
@@ -1022,5 +1028,41 @@ describe('QuickLogPage', () => {
       expect(setMessage).toHaveBeenCalledWith({ type: 'error', text: 'quickLog.messages.validNumbers' });
       expect(addLog).not.toHaveBeenCalled();
     }
+  });
+
+  it('preselects the vehicle from ?vehicleId= over the default vehicle', async () => {
+    vi.mocked(fetchVehicles).mockResolvedValue([
+      { ...mockVehicle, id: 'v-default', name: 'Default Car', isDefault: true },
+      { ...mockVehicle, id: 'v-second', name: 'Second Car', isDefault: false },
+    ] as never);
+
+    renderPage('/?vehicleId=v-second');
+
+    expect(await screen.findByRole('radio', { name: 'Second Car' })).toBeChecked();
+    expect(screen.getByRole('radio', { name: 'Default Car' })).not.toBeChecked();
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Default Car' }));
+    expect(screen.getByRole('radio', { name: 'Default Car' })).toBeChecked();
+  });
+
+  it('collapses duplicate brand casing and punctuation variants to one canonical suggestion', async () => {
+    vi.mocked(fetchRecentBrands).mockResolvedValue(['Circle K', 'Circle-K', 'circle k', 'Esso']);
+
+    renderPage();
+
+    await waitFor(() => expect(fetchRecentBrands).toHaveBeenCalled());
+    await waitFor(() => {
+      const options = Array.from(document.querySelectorAll('#brand-suggestions option')).map(
+        (o) => o.getAttribute('value'),
+      );
+      expect(options).toEqual(['Circle K', 'Esso']);
+    });
+  });
+
+  it('renders cleanly standalone without a Router wrapper', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={client}><QuickLogPage /></QueryClientProvider>);
+
+    expect(await screen.findByLabelText('quickLog.fields.totalCost')).toBeInTheDocument();
   });
 });

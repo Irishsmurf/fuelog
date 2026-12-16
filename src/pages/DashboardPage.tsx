@@ -6,23 +6,28 @@ import { useTheme } from '../context/ThemeContext';
 import { useVehicles } from '../data/vehicleHooks';
 import { useLogsSince } from '../data/logHooks';
 import { useLifetimeStats, useVehicleComparison } from '../data/statsHooks';
+import { useUserStations } from '../data/placesHooks';
 import { buildTrendChartData, windowStart } from '../data/stats';
 import { useUnits } from '../hooks/useUnits';
 import MonthSummary from '../components/dashboard/MonthSummary';
+import InsightsSection from '../components/dashboard/InsightsSection';
 import LifetimeStatsCards from '../components/dashboard/LifetimeStatsCards';
 import TrendCharts from '../components/dashboard/TrendCharts';
 import VehicleComparisonChart from '../components/dashboard/VehicleComparisonChart';
-import type { Log, Vehicle } from '../utils/types';
+import type { Log, Station, Vehicle } from '../utils/types';
 
 const MONTHS_BACK = 6;
 const NO_LOGS: Log[] = [];
 const NO_VEHICLES: Vehicle[] = [];
+const NO_STATIONS: Station[] = [];
 
 function DashboardPage(): JSX.Element {
-    const { user } = useAuth();
+    const { user, profile } = useAuth();
     const { theme } = useTheme();
     const { t } = useTranslation();
     const uid = user?.uid;
+    const homeCurrency = profile?.homeCurrency || 'EUR';
+    const monthlyBudget = profile?.monthlyBudget ?? null;
 
     const { currencySymbol, efficiencyUnit, efficiencyLabel, distanceUnit } = useUnits();
 
@@ -37,6 +42,8 @@ function DashboardPage(): JSX.Element {
     const comparisonQuery = useVehicleComparison(uid, vehicles);
 
     const logs = logsQuery.data ?? NO_LOGS;
+    const stationsQuery = useUserStations(uid, logs);
+    const stations = stationsQuery.data ?? NO_STATIONS;
     const trendChartData = useMemo(() => buildTrendChartData(logs, efficiencyUnit), [logs, efficiencyUnit]);
     const comparison = vehicles.length >= 2 ? comparisonQuery.data ?? [] : [];
 
@@ -92,6 +99,16 @@ function DashboardPage(): JSX.Element {
             ) : (
                 <>
                     <MonthSummary logs={logs} monthsBack={MONTHS_BACK} currencySymbol={currencySymbol} theme={theme} />
+                    <InsightsSection
+                        logs={logs}
+                        vehicles={vehicles}
+                        stations={stations}
+                        homeCurrency={homeCurrency}
+                        monthlyBudget={monthlyBudget}
+                        currencySymbol={currencySymbol}
+                        efficiencyUnit={efficiencyUnit}
+                        efficiencyLabel={efficiencyLabel}
+                    />
                     {lifetimeQuery.data && <LifetimeStatsCards stats={lifetimeQuery.data} currencySymbol={currencySymbol} distanceUnit={distanceUnit} />}
                     {trendChartData.length > 1 && <TrendCharts data={trendChartData} currencySymbol={currencySymbol} theme={theme} efficiencyLabel={efficiencyLabel} />}
                     {comparison.length >= 2 && <VehicleComparisonChart data={comparison} currencySymbol={currencySymbol} theme={theme} efficiencyUnit={efficiencyUnit} efficiencyLabel={efficiencyLabel} />}

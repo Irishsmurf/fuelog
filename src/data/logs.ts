@@ -6,6 +6,7 @@ import {
   addDoc, updateDoc, deleteDoc, doc,
   type QueryConstraint, type QueryDocumentSnapshot, type DocumentData,
 } from 'firebase/firestore';
+import { normalizeBrandName } from '@fuelog/core';
 import { db } from '../firebase/config';
 import { fuelLogSchema, withId } from '../firebase/converters';
 import type { FuelLogData, Log } from '../utils/types';
@@ -18,7 +19,7 @@ export interface LogFilters {
   startDate?: string;
   /** Inclusive local date, YYYY-MM-DD. */
   endDate?: string;
-  /** Exact brand match. Applied client-side (Firestore can't combine it with the other filters without many indexes). */
+  /** Normalized brand match (case- and punctuation-insensitive). Applied client-side (Firestore can't combine it with the other filters without many indexes). */
   brand?: string;
 }
 
@@ -72,7 +73,10 @@ export async function fetchLogsPage(
   pageSize: number = DEFAULT_PAGE_SIZE,
 ): Promise<LogsPage> {
   const base = logQueryConstraints(userId, filters);
-  const needsClientScan = !!filters.brand || (!!filters.stationId && !!filters.vehicleId);
+  const rawFilterBrand = filters.brand?.trim() ?? '';
+  const normalizedFilterBrand = rawFilterBrand ? normalizeBrandName(rawFilterBrand) : '';
+  const hasBrandFilter = rawFilterBrand !== '';
+  const needsClientScan = hasBrandFilter || (!!filters.stationId && !!filters.vehicleId);
   const logs: Log[] = [];
   const brands = new Set<string>();
   let next: LogCursor | null = cursor;
@@ -86,8 +90,13 @@ export async function fetchLogsPage(
     for (let i = 0; i < docs.length; i++) {
       const log = withId(fuelLogSchema, 'fuelLog', docs[i]) as Log;
       if (isRealBrand(log.brand)) brands.add(log.brand!.trim());
+      const brandMatches = !hasBrandFilter || (
+        normalizedFilterBrand && normalizedFilterBrand !== 'unknown'
+          ? normalizeBrandName(log.brand ?? '') === normalizedFilterBrand
+          : log.brand === filters.brand
+      );
       if (
-        (!filters.brand || log.brand === filters.brand)
+        brandMatches
         && (!filters.stationId || log.stationId === filters.stationId)
       ) {
         logs.push(log);

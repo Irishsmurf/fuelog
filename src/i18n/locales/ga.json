@@ -573,6 +573,29 @@
     "charts": {
       "monthlySpend": "Caiteachas Míosúil (Seacht Mí Anuas)",
       "spend": "Caiteachas"
+    },
+    "insights": {
+      "sectionTitle": "Anailís Tiománaí",
+      "spendForecast": "Réamhaisnéis Caiteachais",
+      "mtdProgress": "{{mtd}} caite (Lá {{day}} as {{days}})",
+      "budgetRatio": "{{percent}}% den bhuiséad ({{budget}})",
+      "status_no_budget": "Réamhmheastachán míosa",
+      "status_on_track": "Ar an mbóthar ceart",
+      "status_caution": "Gar don bhuiséad",
+      "status_over_pace": "Thar buiséad",
+      "nextFill": "An Chéad Líonadh Eile",
+      "dueToday": "Dlite inniu",
+      "dueInDays": "I gceann {{days}} l",
+      "overdueDays": "{{days}} l thar téarma",
+      "estFillCost": "Meastachán ~{{amount}}",
+      "logFillNow": "Logáil",
+      "efficiencyDrop": "Foláireamh Éifeachtúlachta",
+      "efficiencyDropSummary": "Thit {{vehicle}} {{percent}}% ({{recent}} vs {{baseline}} {{unit}})",
+      "reviewHistory": "Féach ar logaí",
+      "bestStation": "Stáisiún is Fearr",
+      "savePerMonth": "Sábháil ~{{savings}}/mí",
+      "stationVsAvg": "{{avg}}/L thar {{visits}} líonadh (meán {{overall}}/L)",
+      "viewStationLogs": "Féach ar stáisiún"
     }
   },
   "installPrompt": {

@@ -1,7 +1,8 @@
 // src/pages/QuickLogPage.tsx
-import { currencySymbolOf } from '@fuelog/core';
-import { JSX, useState } from 'react';
+import { buildCanonicalBrandList, currencySymbolOf } from '@fuelog/core';
+import { JSX, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useInRouterContext, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useVehicles } from '../data/vehicleHooks';
 import { useLastOdometerReading, useNextOdometerReading, useRecentBrands } from '../data/logHooks';
@@ -23,7 +24,7 @@ import type { Vehicle } from '../utils/types';
 const NO_VEHICLES: Vehicle[] = [];
 const NO_BRANDS: string[] = [];
 
-function QuickLogPage(): JSX.Element {
+function QuickLogPageInner({ initialVehicleId }: { initialVehicleId: string }): JSX.Element {
   const { user, profile } = useAuth();
   const { t } = useTranslation();
   const uid = user?.uid;
@@ -33,15 +34,23 @@ function QuickLogPage(): JSX.Element {
   const [message, setMessage] = useState<MessageState>({ type: '', text: '' });
   const [stationWarning, setStationWarning] = useState<string>('');
 
-  // --- Vehicles: the user's pick, else the default (re-derived when the list changes) ---
+  // --- Vehicles: the user's pick, else ?vehicleId=, else the default ---
   const vehiclesQuery = useVehicles(uid);
   const vehicles = vehiclesQuery.data ?? NO_VEHICLES;
   const [pickedVehicleId, setPickedVehicleId] = useState<string>('');
   const vehicleId = vehicles.some(v => v.id === pickedVehicleId)
     ? pickedVehicleId
-    : pickDefaultVehicle(vehicles)?.id ?? '';
+    : vehicles.some(v => v.id === initialVehicleId)
+      ? initialVehicleId
+      : pickDefaultVehicle(vehicles)?.id ?? '';
 
   const brandsQuery = useRecentBrands(uid);
+  const knownBrands = useMemo(() => {
+    const raw = brandsQuery.data ?? NO_BRANDS;
+    if (raw.length === 0) return NO_BRANDS;
+    const canonical = buildCanonicalBrandList(raw.map((b) => ({ brand: b }))).map((c) => c.label);
+    return canonical.length > 0 ? canonical : NO_BRANDS;
+  }, [brandsQuery.data]);
   const fields = useQuickLogFields();
 
   // --- Odometer: closest earlier and later readings to derive distance & bracket readings ---
@@ -105,7 +114,7 @@ function QuickLogPage(): JSX.Element {
                 onVehicleChange={setPickedVehicleId}
                 brand={fields.brand}
                 onBrandChange={fields.setBrand}
-                knownBrands={brandsQuery.data ?? NO_BRANDS}
+                knownBrands={knownBrands}
                 isSaving={isSaving}
               />
 
@@ -147,4 +156,13 @@ function QuickLogPage(): JSX.Element {
   );
 }
 
-export default QuickLogPage;
+function QuickLogPageRouter(): JSX.Element {
+  const [searchParams] = useSearchParams();
+  const initialVehicleId = searchParams.get('vehicleId') ?? '';
+  return <QuickLogPageInner initialVehicleId={initialVehicleId} />;
+}
+
+export default function QuickLogPage(): JSX.Element {
+  const inRouter = useInRouterContext();
+  return inRouter ? <QuickLogPageRouter /> : <QuickLogPageInner initialVehicleId="" />;
+}

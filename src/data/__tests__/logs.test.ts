@@ -84,6 +84,13 @@ describe('fetchLogsPage', () => {
     expect(page.nextCursor).toBeNull();
   });
 
+  it('matches brand variants using normalizeBrandName (e.g. Circle K matches Circle-K)', async () => {
+    makeLogs(5, i => ['Circle K', 'Circle-K', 'circle k', 'Esso', 'Shell'][i]);
+    const page = await fetchLogsPage('u1', { brand: 'Circle K' }, null, 25);
+    expect(page.logs.map(l => l.id)).toEqual(['log0', 'log1', 'log2']);
+    expect(page.nextCursor).toBeNull();
+  });
+
   it('collects distinct real brands for the filter dropdown', async () => {
     makeLogs(4, i => ['Esso', 'Unknown', 'Shell ', ''][i]);
     const page = await fetchLogsPage('u1', {}, null, 25);

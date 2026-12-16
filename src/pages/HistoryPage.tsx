@@ -3,7 +3,7 @@ import { JSX, useMemo, useState } from 'react';
 import { useInfiniteQuery, useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Link, useInRouterContext, useSearchParams } from 'react-router-dom';
-import { computeLogEfficiencies } from '@fuelog/core';
+import { buildCanonicalBrandList, computeLogEfficiencies } from '@fuelog/core';
 import { ArrowRight, FileText, MapPin, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
@@ -119,9 +119,16 @@ function HistoryPageInner({
   });
   const knownBrands = brandState.scope === brandScope ? brandState.brands : [];
   const seenBrands = logsQuery.data?.pages.flatMap((p) => p.brands) ?? [];
-  const uniqueBrands = seenBrands.every((b) => knownBrands.includes(b))
-    ? knownBrands
-    : Array.from(new Set([...knownBrands, ...seenBrands])).sort((a, b) => a.localeCompare(b));
+  const knownBrandKeys = new Set(
+    buildCanonicalBrandList(knownBrands.map((b) => ({ brand: b }))).map((c) => c.key),
+  );
+  const addedBrands = buildCanonicalBrandList(seenBrands.map((b) => ({ brand: b })))
+    .filter((c) => !knownBrandKeys.has(c.key))
+    .map((c) => c.label);
+  const uniqueBrands =
+    addedBrands.length === 0
+      ? knownBrands
+      : [...knownBrands, ...addedBrands].sort((a, b) => a.localeCompare(b));
   if (brandState.scope !== brandScope || uniqueBrands !== knownBrands) {
     setBrandState({ scope: brandScope, brands: uniqueBrands });
   }

@@ -573,6 +573,29 @@
     "charts": {
       "monthlySpend": "Kuukausittaiset Kulut (Viimeiset 6 Kuukautta)",
       "spend": "Kulut"
+    },
+    "insights": {
+      "sectionTitle": "Ajotiedot ja ennusteet",
+      "spendForecast": "Kuluennuste",
+      "mtdProgress": "{{mtd}} käytetty (Päivä {{day}} / {{days}})",
+      "budgetRatio": "{{percent}}% budjetistasi ({{budget}})",
+      "status_no_budget": "Kuukauden lopun ennuste",
+      "status_on_track": "Suunnitelmassa",
+      "status_caution": "Lähellä budjettia",
+      "status_over_pace": "Budjetti ylittyy",
+      "nextFill": "Seuraava tankkaus",
+      "dueToday": "Ajankohtainen tänään",
+      "dueInDays": "{{days}} pv kuluttua",
+      "overdueDays": "{{days}} pv myöhässä",
+      "estFillCost": "Arvio ~{{amount}}",
+      "logFillNow": "Kirjaa tankkaus",
+      "efficiencyDrop": "Kulutushälytys",
+      "efficiencyDropSummary": "{{vehicle}} laski {{percent}}% ({{recent}} vs {{baseline}} {{unit}})",
+      "reviewHistory": "Tarkista lokit",
+      "bestStation": "Edullisin asema",
+      "savePerMonth": "Säästä ~{{savings}}/kk",
+      "stationVsAvg": "{{avg}}/L {{visits}} tankkauksessa (ka. {{overall}}/L)",
+      "viewStationLogs": "Näytä asema"
     }
   },
   "installPrompt": {

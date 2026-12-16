@@ -573,6 +573,29 @@
     "charts": {
       "monthlySpend": "Månadsutgifter (Senaste 6 Månaderna)",
       "spend": "Utgift"
+    },
+    "insights": {
+      "sectionTitle": "Förarinsikter",
+      "spendForecast": "Utgiftsprognos",
+      "mtdProgress": "{{mtd}} spenderat (Dag {{day}} av {{days}})",
+      "budgetRatio": "{{percent}}% av budgeten ({{budget}})",
+      "status_no_budget": "Beräknat månadsslut",
+      "status_on_track": "I fas",
+      "status_caution": "Nära budget",
+      "status_over_pace": "Över budget",
+      "nextFill": "Nästa tankning",
+      "dueToday": "Väntad idag",
+      "dueInDays": "Om {{days}} d",
+      "overdueDays": "{{days}} d försenad",
+      "estFillCost": "Ca {{amount}}",
+      "logFillNow": "Logga nu",
+      "efficiencyDrop": "Förbrukningsvarning",
+      "efficiencyDropSummary": "{{vehicle}} sjönk {{percent}}% ({{recent}} jämfört med {{baseline}} {{unit}})",
+      "reviewHistory": "Granska loggar",
+      "bestStation": "Mest prisvärda station",
+      "savePerMonth": "Spara ~{{savings}}/mån",
+      "stationVsAvg": "{{avg}}/L över {{visits}} tankningar (snitt {{overall}}/L)",
+      "viewStationLogs": "Visa station"
     }
   },
   "installPrompt": {

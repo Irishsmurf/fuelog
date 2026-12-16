@@ -573,6 +573,29 @@
     "charts": {
       "monthlySpend": "月間支出（過去6か月）",
       "spend": "支出"
+    },
+    "insights": {
+      "sectionTitle": "ドライバー分析",
+      "spendForecast": "今月の支出予測",
+      "mtdProgress": "{{mtd}} 使用済み（{{day}} / {{days}} 日目）",
+      "budgetRatio": "予算（{{budget}}）の {{percent}}%",
+      "status_no_budget": "月末予測",
+      "status_on_track": "順調",
+      "status_caution": "予算接近",
+      "status_over_pace": "超過ペース",
+      "nextFill": "次回給油予測",
+      "dueToday": "今日が目安",
+      "dueInDays": "あと{{days}}日",
+      "overdueDays": "{{days}}日超過",
+      "estFillCost": "予想 {{amount}}",
+      "logFillNow": "記録する",
+      "efficiencyDrop": "燃費低下アラート",
+      "efficiencyDropSummary": "{{vehicle}} の燃費が {{percent}}% 低下（{{recent}} / 通常 {{baseline}} {{unit}}）",
+      "reviewHistory": "履歴を確認",
+      "bestStation": "お得なスタンド",
+      "savePerMonth": "月あたり約 {{savings}} お得",
+      "stationVsAvg": "{{visits}} 回の給油で {{avg}}/L（平均 {{overall}}/L）",
+      "viewStationLogs": "スタンドを見る"
     }
   },
   "installPrompt": {

@@ -8,6 +8,7 @@ import TrendCharts from '../components/dashboard/TrendCharts';
 import VehicleComparisonChart from '../components/dashboard/VehicleComparisonChart';
 import { fetchLogsSince } from '../data/logs';
 import { fetchVehicles } from '../data/vehicles';
+import { fetchUserStations } from '../firebase/firestoreService';
 import type { DistanceUnit, EfficiencyUnit } from '@fuelog/core';
 import type { Log, Vehicle } from '../utils/types';
 
@@ -25,6 +26,7 @@ let mockProfile: {
   homeCurrency: string;
   efficiencyUnit?: EfficiencyUnit;
   distanceUnit?: DistanceUnit;
+  monthlyBudget?: number;
 } = { homeCurrency: 'EUR' };
 
 vi.mock('../context/AuthContext', () => ({
@@ -41,6 +43,10 @@ vi.mock('../firebase/aggregationService', () => ({
 }));
 
 vi.mock('../firebase/config', () => ({ db: {} }));
+
+vi.mock('../firebase/firestoreService', () => ({
+  fetchUserStations: vi.fn().mockResolvedValue([]),
+}));
 
 // The page reads through the data layer; mock its query functions.
 vi.mock('../data/logs', async (importOriginal) => {
@@ -95,6 +101,7 @@ describe('DashboardPage', () => {
     mockGetLifetimeStats.mockResolvedValue({ totalCost: 0, totalLitres: 0, totalDistanceKm: 0, logCount: 0 });
     vi.mocked(fetchVehicles).mockResolvedValue([]);
     vi.mocked(fetchLogsSince).mockResolvedValue([]);
+    vi.mocked(fetchUserStations).mockResolvedValue([]);
   });
 
   it('renders the empty state when the user has no logs', async () => {
@@ -276,5 +283,28 @@ describe('DashboardPage', () => {
     const points = JSON.parse(chart.getAttribute('data-points') ?? '[]') as Array<{ efficiency: number | null }>;
     expect(points[0].efficiency).toBeNull();
     expect(points[1].efficiency).toBe(40);
+  });
+
+  it('renders the Driver Intelligence section when logs are present and passes profile budget', async () => {
+    mockProfile = { homeCurrency: 'EUR', monthlyBudget: 200 };
+    vi.mocked(fetchLogsSince).mockResolvedValue([log('log1', 50, 400, 25), log('log2', 30, 200, 15)]);
+
+    renderPage();
+
+    await waitFor(() => expect(screen.getByText('dashboard.insights.sectionTitle')).toBeInTheDocument());
+    expect(screen.getByText('dashboard.insights.spendForecast')).toBeInTheDocument();
+    expect(screen.getByRole('progressbar')).toBeInTheDocument();
+    expect(screen.getByText('dashboard.insights.budgetRatio')).toBeInTheDocument();
+  });
+
+  it('keeps rendering Dashboard and Driver Intelligence even if fetching user stations fails', async () => {
+    vi.mocked(fetchUserStations).mockRejectedValue(new Error('stations unavailable'));
+    vi.mocked(fetchLogsSince).mockResolvedValue([log('log1', 50, 400, 25)]);
+
+    renderPage();
+
+    await waitFor(() => expect(screen.getByText('dashboard.insights.sectionTitle')).toBeInTheDocument());
+    expect(screen.getByText('€50.00')).toBeInTheDocument();
+    expect(screen.queryByText(/Failed to load/)).not.toBeInTheDocument();
   });
 });

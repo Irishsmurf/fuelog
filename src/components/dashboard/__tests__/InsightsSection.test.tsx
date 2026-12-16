@@ -224,11 +224,12 @@ describe('InsightsSection', () => {
       expect(screen.getByText('dashboard.insights.estFillCost(amount=€50)')).toBeInTheDocument();
       expect(screen.getByText('dashboard.insights.estFillCost(amount=€60)')).toBeInTheDocument();
 
-      const links = screen.getAllByRole('link', { name: 'dashboard.insights.logFillNow' });
-      expect(links.map((a) => a.getAttribute('href'))).toEqual([
-        '/?vehicleId=v3',
-        '/?vehicleId=v1',
-      ]);
+      expect(
+        screen.getByRole('link', { name: 'dashboard.insights.logFillNow — Civic' }),
+      ).toHaveAttribute('href', '/?vehicleId=v3');
+      expect(
+        screen.getByRole('link', { name: 'dashboard.insights.logFillNow — Polo' }),
+      ).toHaveAttribute('href', '/?vehicleId=v1');
     });
 
     it('renders dueToday when predicted fill-up is within 0.5 days and works inside MemoryRouter', () => {
@@ -254,7 +255,9 @@ describe('InsightsSection', () => {
       );
 
       expect(screen.getByText('dashboard.insights.dueToday')).toBeInTheDocument();
-      expect(screen.getByRole('link', { name: 'dashboard.insights.logFillNow' })).toHaveAttribute(
+      expect(
+        screen.getByRole('link', { name: 'dashboard.insights.logFillNow — Polo' }),
+      ).toHaveAttribute(
         'href',
         '/?vehicleId=v1',
       );
@@ -445,6 +448,39 @@ describe('InsightsSection', () => {
       expect(
         screen.getByRole('link', { name: 'dashboard.insights.viewStationLogs' }),
       ).toHaveAttribute('href', '/places');
+    });
+
+    it('defensively handles malformed null vehicle/station names and non-string log fields', () => {
+      const vehicles = [makeVehicle('v-null', null as unknown as string)];
+      const stations = [makeStation('st-null', null as unknown as string, null as unknown as string)];
+      const logs = [
+        makeLog('m1', '2026-11-15T12:00:00Z', { vehicleId: 'v-null', cost: 55 }),
+        makeLog('m2', '2026-11-25T12:00:00Z', { vehicleId: 'v-null', cost: 55 }),
+        makeLog('m3', '2026-12-05T12:00:00Z', { vehicleId: 'v-null', cost: 55 }),
+        makeLog('m4', '2026-12-06T12:00:00Z', {
+          vehicleId: 123 as unknown as string,
+          stationId: 456 as unknown as string,
+          brand: null as unknown as string,
+          homeCurrency: 99 as unknown as string,
+        }),
+      ];
+
+      render(
+        <InsightsSection
+          logs={logs}
+          vehicles={vehicles}
+          stations={stations}
+          homeCurrency="EUR"
+          currencySymbol="€"
+          efficiencyUnit="L/100km"
+          efficiencyLabel="L/100km"
+        />,
+      );
+
+      expect(screen.getByText('v-null')).toBeInTheDocument();
+      expect(
+        screen.getByRole('link', { name: 'dashboard.insights.logFillNow — v-null' }),
+      ).toHaveAttribute('href', '/?vehicleId=v-null');
     });
   });
 });

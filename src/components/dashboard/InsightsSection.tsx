@@ -34,17 +34,18 @@ interface Props {
 interface InsightLinkProps {
   to: string;
   className?: string;
+  ariaLabel?: string;
   children: ReactNode;
 }
 
-function InsightLink({ to, className, children }: InsightLinkProps): JSX.Element {
+function InsightLink({ to, className, ariaLabel, children }: InsightLinkProps): JSX.Element {
   const inRouter = useInRouterContext();
   return inRouter ? (
-    <Link to={to} className={className}>
+    <Link to={to} className={className} aria-label={ariaLabel}>
       {children}
     </Link>
   ) : (
-    <a href={to} className={className}>
+    <a href={to} className={className} aria-label={ariaLabel}>
       {children}
     </a>
   );
@@ -126,30 +127,30 @@ export default function InsightsSection({
         continue;
       }
       insightLogs.push({
-        id: log.id,
+        id: typeof log.id === 'string' ? log.id : '',
         at,
         cost: log.cost,
         fuelAmountLiters: log.fuelAmountLiters,
         distanceKm: log.distanceKm,
-        vehicleId: log.vehicleId,
-        brand: log.brand,
-        stationId: log.stationId,
-        homeCurrency: log.homeCurrency,
+        vehicleId: typeof log.vehicleId === 'string' ? log.vehicleId : undefined,
+        brand: typeof log.brand === 'string' ? log.brand : undefined,
+        stationId: typeof log.stationId === 'string' ? log.stationId : undefined,
+        homeCurrency: typeof log.homeCurrency === 'string' ? log.homeCurrency : undefined,
         fillType: log.fillType,
         missedPrevious: log.missedPrevious,
       });
     }
 
     const insightVehicles: InsightVehicle[] = vehicles.map((v) => ({
-      id: v.id,
-      name: v.name,
+      id: typeof v.id === 'string' ? v.id : '',
+      name: typeof v.name === 'string' ? v.name : '',
       isArchived: v.isArchived,
     }));
 
     const insightStations: InsightStation[] = stations.map((s) => ({
-      id: s.id,
-      name: s.name,
-      brand: s.brand,
+      id: typeof s.id === 'string' ? s.id : '',
+      name: typeof s.name === 'string' ? s.name : '',
+      brand: typeof s.brand === 'string' ? s.brand : undefined,
     }));
 
     return computeDriverInsights({
@@ -284,6 +285,7 @@ export default function InsightsSection({
 
                     <InsightLink
                       to={`/?vehicleId=${encodeURIComponent(pred.vehicleId)}`}
+                      ariaLabel={`${t('dashboard.insights.logFillNow')} — ${pred.vehicleName}`}
                       className="inline-flex items-center gap-1 text-xs font-semibold text-amber-700 dark:text-brand-primary hover:underline shrink-0"
                     >
                       {t('dashboard.insights.logFillNow')}

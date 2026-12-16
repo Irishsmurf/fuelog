@@ -29,6 +29,19 @@ import { sanitizeUrl } from '../utils/sanitize';
 import { formatDate } from '../utils/formatDate';
 import type { FuelLogData, Log, Station, Vehicle, ViewMode } from '../utils/types';
 
+const EMPTY_BY_FILTER: Record<string, Record<string, number>> = {};
+
+function countsEqual(
+  a: Record<string, number> | undefined,
+  b: Record<string, number>,
+): boolean {
+  if (!a) return Object.keys(b).length === 0;
+  const keysA = Object.keys(a);
+  const keysB = Object.keys(b);
+  if (keysA.length !== keysB.length) return false;
+  return keysA.every((k) => Object.prototype.hasOwnProperty.call(b, k) && a[k] === b[k]);
+}
+
 interface HistoryPageInnerProps {
   stationId: string;
   onClearStation: () => void;
@@ -113,25 +126,79 @@ function HistoryPageInner({
   // Brands accumulate across pages and survive picking a brand; they reset
   // when the underlying scope (vehicle, station, or date range) changes.
   const brandScope = `${user?.uid}|${filterVehicleId}|${filterStationId}|${filterStartDate}|${filterEndDate}`;
-  const [brandState, setBrandState] = useState<{ scope: string; brands: string[] }>({
+  const [brandState, setBrandState] = useState<{
+    scope: string;
+    byFilterBrand: Record<string, Record<string, number>>;
+  }>({
     scope: brandScope,
-    brands: [],
+    byFilterBrand: EMPTY_BY_FILTER,
   });
-  const knownBrands = brandState.scope === brandScope ? brandState.brands : [];
-  const seenBrands = logsQuery.data?.pages.flatMap((p) => p.brands) ?? [];
-  const knownBrandKeys = new Set(
-    buildCanonicalBrandList(knownBrands.map((b) => ({ brand: b }))).map((c) => c.key),
+
+  const currentBrandCounts = useMemo<Record<string, number>>(() => {
+    const counts: Record<string, number> = {};
+    for (const page of logsQuery.data?.pages ?? []) {
+      if (page.brandCounts) {
+        for (const [brand, count] of Object.entries(page.brandCounts)) {
+          if (typeof brand === 'string' && brand.trim() && Number.isFinite(count) && count > 0) {
+            const trimmed = brand.trim();
+            const prev = Object.prototype.hasOwnProperty.call(counts, trimmed) ? counts[trimmed] : 0;
+            counts[trimmed] = prev + count;
+          }
+        }
+      } else {
+        for (const brand of page.brands ?? []) {
+          if (typeof brand === 'string' && brand.trim()) {
+            const trimmed = brand.trim();
+            const prev = Object.prototype.hasOwnProperty.call(counts, trimmed) ? counts[trimmed] : 0;
+            counts[trimmed] = prev + 1;
+          }
+        }
+      }
+    }
+    return counts;
+  }, [logsQuery.data]);
+
+  const activeByFilter = brandState.scope === brandScope ? brandState.byFilterBrand : EMPTY_BY_FILTER;
+  const prevForFilter = Object.prototype.hasOwnProperty.call(activeByFilter, filterBrand)
+    ? activeByFilter[filterBrand]
+    : undefined;
+  const needsScopeReset = brandState.scope !== brandScope;
+  const needsCountSync = !!logsQuery.data && !countsEqual(prevForFilter, currentBrandCounts);
+
+  const effectiveByFilter = useMemo(
+    () =>
+      needsCountSync
+        ? { ...activeByFilter, [filterBrand]: currentBrandCounts }
+        : activeByFilter,
+    [activeByFilter, currentBrandCounts, filterBrand, needsCountSync],
   );
-  const addedBrands = buildCanonicalBrandList(seenBrands.map((b) => ({ brand: b })))
-    .filter((c) => !knownBrandKeys.has(c.key))
-    .map((c) => c.label);
-  const uniqueBrands =
-    addedBrands.length === 0
-      ? knownBrands
-      : [...knownBrands, ...addedBrands].sort((a, b) => a.localeCompare(b));
-  if (brandState.scope !== brandScope || uniqueBrands !== knownBrands) {
-    setBrandState({ scope: brandScope, brands: uniqueBrands });
+
+  if (needsScopeReset || needsCountSync) {
+    setBrandState({
+      scope: brandScope,
+      byFilterBrand: effectiveByFilter,
+    });
   }
+
+  const uniqueBrands = useMemo(() => {
+    const merged: Record<string, number> = {};
+    for (const counts of Object.values(effectiveByFilter)) {
+      for (const [brand, count] of Object.entries(counts)) {
+        const prev = Object.prototype.hasOwnProperty.call(merged, brand) ? merged[brand] : 0;
+        merged[brand] = Math.max(prev, count);
+      }
+    }
+    const weightedLogs: Array<{ brand: string }> = [];
+    for (const [brand, count] of Object.entries(merged)) {
+      const n = Math.min(Math.floor(count), 10_000);
+      for (let i = 0; i < n; i++) {
+        weightedLogs.push({ brand });
+      }
+    }
+    return buildCanonicalBrandList(weightedLogs)
+      .map((c) => c.label)
+      .sort((a, b) => a.localeCompare(b));
+  }, [effectiveByFilter]);
 
   /** Applies a local change to every cached page of the current list. */
   const updateCachedLogs = (fn: (logs: Log[]) => Log[]) => {

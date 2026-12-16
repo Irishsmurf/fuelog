@@ -38,6 +38,11 @@ function QuickLogPageInner({ initialVehicleId }: { initialVehicleId: string }): 
   const vehiclesQuery = useVehicles(uid);
   const vehicles = vehiclesQuery.data ?? NO_VEHICLES;
   const [pickedVehicleId, setPickedVehicleId] = useState<string>('');
+  const [prevInitialVehicleId, setPrevInitialVehicleId] = useState<string>(initialVehicleId);
+  if (initialVehicleId !== prevInitialVehicleId) {
+    setPrevInitialVehicleId(initialVehicleId);
+    setPickedVehicleId('');
+  }
   const vehicleId = vehicles.some(v => v.id === pickedVehicleId)
     ? pickedVehicleId
     : vehicles.some(v => v.id === initialVehicleId)
@@ -48,7 +53,9 @@ function QuickLogPageInner({ initialVehicleId }: { initialVehicleId: string }): 
   const knownBrands = useMemo(() => {
     const raw = brandsQuery.data ?? NO_BRANDS;
     if (raw.length === 0) return NO_BRANDS;
-    const canonical = buildCanonicalBrandList(raw.map((b) => ({ brand: b }))).map((c) => c.label);
+    const canonical = buildCanonicalBrandList(raw.map((b) => ({ brand: b })))
+      .map((c) => c.label)
+      .sort((a, b) => a.localeCompare(b));
     return canonical.length > 0 ? canonical : NO_BRANDS;
   }, [brandsQuery.data]);
   const fields = useQuickLogFields();
@@ -164,5 +171,10 @@ function QuickLogPageRouter(): JSX.Element {
 
 export default function QuickLogPage(): JSX.Element {
   const inRouter = useInRouterContext();
-  return inRouter ? <QuickLogPageRouter /> : <QuickLogPageInner initialVehicleId="" />;
+  if (inRouter) return <QuickLogPageRouter />;
+  const standaloneVehicleId =
+    typeof window !== 'undefined'
+      ? new URLSearchParams(window.location.search).get('vehicleId') ?? ''
+      : '';
+  return <QuickLogPageInner initialVehicleId={standaloneVehicleId} />;
 }

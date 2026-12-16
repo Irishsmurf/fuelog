@@ -35,26 +35,22 @@ function DashboardPage(): JSX.Element {
     // Fixed for the page's lifetime so the query key stays stable.
     const since = useMemo(() => windowStart(MONTHS_BACK), []);
 
-    const vehiclesQuery = useVehicles(uid);
+    // Include archived vehicles so InsightsSection filters out their logs from anomaly detection.
+    const vehiclesQuery = useVehicles(uid, { includeArchived: true });
     const logsQuery = useLogsSince(uid, since, selectedVehicleId || undefined);
     const lifetimeQuery = useLifetimeStats(uid, selectedVehicleId || undefined);
-    const vehicles = vehiclesQuery.data ?? NO_VEHICLES;
-    const comparisonQuery = useVehicleComparison(uid, vehicles);
+    const allVehicles = vehiclesQuery.data ?? NO_VEHICLES;
+    const activeVehicles = useMemo(
+        () => allVehicles.filter((v) => !v.isArchived),
+        [allVehicles],
+    );
+    const comparisonQuery = useVehicleComparison(uid, activeVehicles);
 
     const logs = logsQuery.data ?? NO_LOGS;
     const stationsQuery = useUserStations(uid, logs);
     const stations = stationsQuery.data ?? NO_STATIONS;
     const trendChartData = useMemo(() => buildTrendChartData(logs, efficiencyUnit), [logs, efficiencyUnit]);
-    const comparison = vehicles.length >= 2 ? comparisonQuery.data ?? [] : [];
-
-    if (!!uid && logsQuery.isPending) {
-        return (
-            <div className="text-center py-8">
-                <div className="animate-spin rounded-full h-10 w-10 border-2 border-gray-200 dark:border-gray-700 border-t-brand-primary mx-auto"></div>
-                <p className="mt-2 text-sm text-gray-500 animate-pulse">{t('dashboard.loading', { defaultValue: 'Loading dashboard...' })}</p>
-            </div>
-        );
-    }
+    const comparison = activeVehicles.length >= 2 ? comparisonQuery.data ?? [] : [];
 
     if (logsQuery.isError || vehiclesQuery.isError) {
         return (
@@ -68,12 +64,21 @@ function DashboardPage(): JSX.Element {
         );
     }
 
+    if (!!uid && (logsQuery.isPending || vehiclesQuery.isPending)) {
+        return (
+            <div className="text-center py-8">
+                <div className="animate-spin rounded-full h-10 w-10 border-2 border-gray-200 dark:border-gray-700 border-t-brand-primary mx-auto"></div>
+                <p className="mt-2 text-sm text-gray-500 animate-pulse">{t('dashboard.loading', { defaultValue: 'Loading dashboard...' })}</p>
+            </div>
+        );
+    }
+
     return (
         <div className="container mx-auto max-w-3xl px-4 space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                 <h2 className="text-2xl font-medium tracking-tight text-gray-900 dark:text-gray-100">{t('dashboard.title', { defaultValue: 'Dashboard' })}</h2>
 
-                {vehicles.length > 1 && (
+                {activeVehicles.length > 1 && (
                     <div className="w-full sm:w-56">
                         <label htmlFor="dashboard-vehicle" className="sr-only">{t('dashboard.fields.vehicle', { defaultValue: 'Vehicle' })}</label>
                         <select
@@ -83,7 +88,7 @@ function DashboardPage(): JSX.Element {
                             className="nocturne-input cursor-pointer"
                         >
                             <option value="">{t('dashboard.fields.allVehicles', { defaultValue: 'All Vehicles' })}</option>
-                            {vehicles.map(v => (
+                            {activeVehicles.map(v => (
                                 <option key={v.id} value={v.id}>{v.name} ({v.make})</option>
                             ))}
                         </select>
@@ -99,16 +104,18 @@ function DashboardPage(): JSX.Element {
             ) : (
                 <>
                     <MonthSummary logs={logs} monthsBack={MONTHS_BACK} currencySymbol={currencySymbol} theme={theme} />
-                    <InsightsSection
-                        logs={logs}
-                        vehicles={vehicles}
-                        stations={stations}
-                        homeCurrency={homeCurrency}
-                        monthlyBudget={monthlyBudget}
-                        currencySymbol={currencySymbol}
-                        efficiencyUnit={efficiencyUnit}
-                        efficiencyLabel={efficiencyLabel}
-                    />
+                    {(!uid || !vehiclesQuery.isPending) && (
+                        <InsightsSection
+                            logs={logs}
+                            vehicles={allVehicles}
+                            stations={stations}
+                            homeCurrency={homeCurrency}
+                            monthlyBudget={monthlyBudget}
+                            currencySymbol={currencySymbol}
+                            efficiencyUnit={efficiencyUnit}
+                            efficiencyLabel={efficiencyLabel}
+                        />
+                    )}
                     {lifetimeQuery.data && <LifetimeStatsCards stats={lifetimeQuery.data} currencySymbol={currencySymbol} distanceUnit={distanceUnit} />}
                     {trendChartData.length > 1 && <TrendCharts data={trendChartData} currencySymbol={currencySymbol} theme={theme} efficiencyLabel={efficiencyLabel} />}
                     {comparison.length >= 2 && <VehicleComparisonChart data={comparison} currencySymbol={currencySymbol} theme={theme} efficiencyUnit={efficiencyUnit} efficiencyLabel={efficiencyLabel} />}

@@ -307,4 +307,45 @@ describe('DashboardPage', () => {
     expect(screen.getByText('€50.00')).toBeInTheDocument();
     expect(screen.queryByText(/Failed to load/)).not.toBeInTheDocument();
   });
+
+  it('excludes archived vehicles from Efficiency Alerts, dropdown, and pending flash', async () => {
+    const daysAgo = (n: number) => Timestamp.fromDate(new Date(Date.now() - n * 24 * 60 * 60 * 1000));
+    const vehicles = [
+      { id: 'v-active-1', name: 'Active Car', make: 'Toyota', userId: 'user-1', isArchived: false },
+      { id: 'v-active-2', name: 'Active Van', make: 'Ford', userId: 'user-1', isArchived: false },
+      { id: 'v-archived', name: 'Archived Car', make: 'VW', userId: 'user-1', isArchived: true },
+    ] as unknown as Vehicle[];
+    const archivedDropLogs = [
+      { ...log('a1', 60, 600, 40), vehicleId: 'v-archived', timestamp: daysAgo(40) },
+      { ...log('a2', 60, 600, 40), vehicleId: 'v-archived', timestamp: daysAgo(30) },
+      { ...log('a3', 60, 600, 40), vehicleId: 'v-archived', timestamp: daysAgo(20) },
+      { ...log('a4', 60, 600, 40), vehicleId: 'v-archived', timestamp: daysAgo(10) },
+      { ...log('a5', 60, 400, 40), vehicleId: 'v-archived', timestamp: daysAgo(2) },
+      { ...log('c1', 50, 400, 25), vehicleId: 'v-active-1', timestamp: daysAgo(1) },
+    ] as unknown as Log[];
+
+    let resolveVehicles!: (v: Vehicle[]) => void;
+    vi.mocked(fetchVehicles).mockImplementation(
+      () => new Promise<Vehicle[]>((resolve) => { resolveVehicles = resolve; }),
+    );
+    vi.mocked(fetchLogsSince).mockResolvedValue(archivedDropLogs);
+
+    renderPage();
+
+    // While vehicles are still pending, InsightsSection must not flash archived anomalies.
+    await waitFor(() => expect(fetchLogsSince).toHaveBeenCalled());
+    await waitFor(() => expect(fetchVehicles).toHaveBeenCalledWith('user-1', { includeArchived: true }));
+    expect(screen.queryByText('dashboard.insights.sectionTitle')).not.toBeInTheDocument();
+    expect(screen.queryByText('dashboard.insights.efficiencyDrop')).not.toBeInTheDocument();
+
+    resolveVehicles(vehicles);
+
+    await waitFor(() => expect(screen.getByText('dashboard.insights.sectionTitle')).toBeInTheDocument());
+    expect(screen.queryByText('dashboard.insights.efficiencyDrop')).not.toBeInTheDocument();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+
+    const select = screen.getByLabelText('Vehicle') as HTMLSelectElement;
+    const optionTexts = Array.from(select.options).map((o) => o.textContent);
+    expect(optionTexts).toEqual(['All Vehicles', 'Active Car (Toyota)', 'Active Van (Ford)']);
+  });
 });

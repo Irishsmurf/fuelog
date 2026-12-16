@@ -39,18 +39,18 @@ export const StationPopup: React.FC<{ group: StationGroup; currencySymbol: strin
     <div className="p-1 min-w-[180px]">
       <div className="flex flex-col mb-3 pb-2 border-b border-gray-200 dark:border-gray-700/60">
         <div className="flex items-start">
-          <MapPin className="w-5 h-5 mr-1.5 text-brand-primary dark:text-brand-primary-glow flex-shrink-0 mt-0.5" aria-hidden="true" />
+          <MapPin className="w-5 h-5 mr-1.5 text-amber-700 dark:text-brand-primary-glow flex-shrink-0 mt-0.5" aria-hidden="true" />
           <span className="font-display font-bold text-gray-900 dark:text-gray-100 text-base leading-tight">
             {group.station?.name || firstLog.brand || 'N/A'}
           </span>
         </div>
         {!group.station && (
-          <div className="mt-1.5 text-[10px] text-gray-500 font-bold uppercase tracking-wider">
+          <div className="mt-1.5 text-[10px] text-gray-700 dark:text-gray-400 font-bold uppercase tracking-wider">
             {t('common.unassignedLocation')}
           </div>
         )}
         {group.station?.avgPrice && (
-          <div className="mt-2 inline-flex items-center px-2 py-0.5 rounded bg-green-50 dark:bg-green-500/10 text-[11px] text-brand-success font-bold uppercase border border-green-200 dark:border-green-500/20 w-fit">
+          <div className="mt-2 inline-flex items-center px-2 py-0.5 rounded bg-green-50 dark:bg-green-500/10 text-[11px] text-emerald-700 dark:text-brand-success font-bold uppercase border border-green-200 dark:border-green-500/20 w-fit">
             <span className="fuel-numeral">
               {t('map.avgPrice', 'Avg: {{currency}}{{price}}/L', { currency: currencySymbol, price: group.station.avgPrice.toFixed(3) })}
             </span>
@@ -61,10 +61,10 @@ export const StationPopup: React.FC<{ group: StationGroup; currencySymbol: strin
         {group.logs.slice(0, 3).map(log => (
           <div key={log.id} className="text-xs border-b border-gray-100 dark:border-gray-800/60 pb-2 last:border-0 last:pb-0">
             <p className="flex justify-between items-center font-medium mb-0.5">
-              <span className="text-gray-600 dark:text-gray-300">{formatDate(log.timestamp.toDate())}</span>
-              <span className="text-brand-success font-bold fuel-numeral">{currencySymbol}{log.cost.toFixed(2)}</span>
+              <span className="text-gray-700 dark:text-gray-300">{formatDate(log.timestamp.toDate())}</span>
+              <span className="text-emerald-700 dark:text-brand-success font-bold fuel-numeral">{currencySymbol}{log.cost.toFixed(2)}</span>
             </p>
-            <p className="text-[11px] text-gray-500 dark:text-gray-400 flex justify-between">
+            <p className="text-[11px] text-gray-700 dark:text-gray-400 flex justify-between">
               <span className="fuel-numeral">{log.fuelAmountLiters.toFixed(2)}L</span>
               <span className="fuel-numeral">
                 {log.fuelAmountLiters > 0
@@ -76,12 +76,12 @@ export const StationPopup: React.FC<{ group: StationGroup; currencySymbol: strin
         ))}
       </div>
       {group.logs.length > 3 && (
-        <div className="mt-3 pt-2 border-t border-gray-200 dark:border-gray-700/60 text-[10px] text-brand-primary dark:text-brand-primary-glow font-bold text-center uppercase tracking-wider">
+        <div className="mt-3 pt-2 border-t border-gray-200 dark:border-gray-700/60 text-[10px] text-amber-700 dark:text-brand-primary-glow font-bold text-center uppercase tracking-wider">
           {t('map.olderFuelings', { count: group.logs.length - 3 })}
         </div>
       )}
       {group.logs.length <= 3 && group.logs.length > 1 && (
-        <div className="mt-3 pt-2 border-t border-gray-200 dark:border-gray-700/60 text-[10px] text-gray-400 text-center font-bold uppercase tracking-wider">
+        <div className="mt-3 pt-2 border-t border-gray-200 dark:border-gray-700/60 text-[10px] text-gray-700 dark:text-gray-400 text-center font-bold uppercase tracking-wider">
           {t('map.fuelingsAtStation', { count: group.logs.length })}
         </div>
       )}
@@ -176,6 +176,10 @@ export interface FuelMapCanvasProps {
   viewMode: ViewMode;
   currencySymbol: string;
   onSelectStation?: (stationId: string) => void;
+  /** Whether the map container is currently visible; defers initial fitBounds while hidden. */
+  isVisible?: boolean;
+  /** Optional value whose change signals a layout/view transition to recalculate map dimensions. */
+  recheckTrigger?: unknown;
 }
 
 /**
@@ -188,9 +192,11 @@ export const FuelMapCanvas: React.FC<FuelMapCanvasProps> = ({
   viewMode,
   currencySymbol,
   onSelectStation,
+  isVisible = true,
+  recheckTrigger,
 }) => {
   const { t } = useTranslation();
-  const { containerRef, map, styleGeneration } = useMapLibre({
+  const { containerRef, map, styleGeneration, resizeVersion } = useMapLibre({
     center: points.length > 0 ? [points[0].longitude!, points[0].latitude!] : DUBLIN,
     zoom: points.length > 0 ? 10 : 6,
   });
@@ -239,9 +245,33 @@ export const FuelMapCanvas: React.FC<FuelMapCanvasProps> = ({
     };
   }, [map]);
 
-  // Frame all the logs once, unless they are already in view.
+  const lastFitRef = useRef<{
+    map: MapLibreMap;
+    points: Log[];
+    resizeVersion: number;
+  } | null>(null);
+
+  // Recalculate MapLibre viewport size when transitioning from hidden to visible.
   useEffect(() => {
-    if (!map || points.length === 0) return;
+    if (!map || !isVisible) return;
+    if (typeof map.resize === 'function') {
+      map.resize();
+    }
+  }, [map, isVisible, recheckTrigger]);
+
+  // Frame all the logs once when visible (and recover if initially mounted at 0x0),
+  // without resetting manual pan/zoom on later window resizes or view switches.
+  useEffect(() => {
+    if (!map || !isVisible || points.length === 0) return;
+    const lastFit = lastFitRef.current;
+    const needsInitialOrUpdatedFit =
+      !lastFit || lastFit.map !== map || lastFit.points !== points;
+    const recoveredFromZeroResize =
+      Boolean(lastFit && lastFit.resizeVersion === 0 && resizeVersion > 0);
+    if (!needsInitialOrUpdatedFit && !recoveredFromZeroResize) return;
+
+    lastFitRef.current = { map, points, resizeVersion };
+
     const coords = points.map(p => [p.longitude!, p.latitude!] as [number, number]);
     const visible = map.getBounds();
     if (coords.every(c => visible.contains(c))) return;
@@ -250,7 +280,7 @@ export const FuelMapCanvas: React.FC<FuelMapCanvasProps> = ({
       new maplibregl.LngLatBounds(coords[0], coords[0]),
     );
     map.fitBounds(bounds, { padding: 40, maxZoom: 14, animate: false });
-  }, [map, points]);
+  }, [map, points, isVisible, resizeVersion]);
 
   // Sources and layers. Re-run after every style load: a theme swap replaces
   // the style and everything added on top of it.

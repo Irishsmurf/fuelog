@@ -28,6 +28,11 @@ export interface PlacesPageProps {
 const NO_LOGS: Log[] = [];
 const NO_STATIONS: Station[] = [];
 
+const getIsDesktopViewport = () =>
+  typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+    ? window.matchMedia('(min-width: 768px)').matches
+    : true;
+
 const PlacesPage: React.FC<PlacesPageProps> = ({ initialView = 'map' }) => {
   const { t } = useTranslation();
   const { user } = useAuth();
@@ -50,6 +55,15 @@ const PlacesPage: React.FC<PlacesPageProps> = ({ initialView = 'map' }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedStationId, setSelectedStationId] = useState<string | null>(null);
   const [geoOrigin, setGeoOrigin] = useState<Coordinates | null>(null);
+  const [isDesktopViewport, setIsDesktopViewport] = useState(getIsDesktopViewport);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mediaQuery = window.matchMedia('(min-width: 768px)');
+    const onChange = (event: MediaQueryListEvent) => setIsDesktopViewport(event.matches);
+    mediaQuery.addEventListener?.('change', onChange);
+    return () => mediaQuery.removeEventListener?.('change', onChange);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -144,7 +158,7 @@ const PlacesPage: React.FC<PlacesPageProps> = ({ initialView = 'map' }) => {
 
   if (locationsQuery.isError || stationsQuery.isError) {
     return (
-      <div className="fixed inset-x-0 top-[61px] sm:top-[65px] bottom-16 sm:bottom-[53px] z-10 flex flex-col justify-center items-center px-4 text-center bg-gray-50 dark:bg-brand-dark-surface text-red-600 dark:text-red-400">
+      <div className="fixed inset-x-0 top-[61px] sm:top-[65px] bottom-16 sm:bottom-[53px] z-10 flex flex-col justify-center items-center px-4 text-center bg-gray-50 dark:bg-brand-dark-surface text-red-700 dark:text-red-400">
         <AlertCircle className="w-12 h-12 mb-2" aria-hidden="true" />
         <p>{t('places.loadError')}</p>
       </div>
@@ -250,6 +264,8 @@ const PlacesPage: React.FC<PlacesPageProps> = ({ initialView = 'map' }) => {
           viewMode={viewMode}
           currencySymbol={currencySymbol}
           onSelectStation={setSelectedStationId}
+          isVisible={isDesktopViewport || mobileView === 'map'}
+          recheckTrigger={mobileView}
         />
 
         <div className="absolute top-3 inset-x-3 z-20 flex flex-col gap-2 pointer-events-none">
@@ -260,7 +276,7 @@ const PlacesPage: React.FC<PlacesPageProps> = ({ initialView = 'map' }) => {
               onClick={() => setViewMode('cluster')}
               className={`px-3 py-1.5 text-sm font-medium flex items-center transition-colors ${
                 viewMode === 'cluster'
-                  ? 'text-brand-primary-hover dark:text-brand-primary shadow-[inset_0_0_0_1px_var(--color-brand-primary)]'
+                  ? 'text-amber-700 dark:text-brand-primary shadow-[inset_0_0_0_1px_var(--color-brand-primary)]'
                   : 'text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'
               }`}
             >
@@ -273,7 +289,7 @@ const PlacesPage: React.FC<PlacesPageProps> = ({ initialView = 'map' }) => {
               onClick={() => setViewMode('heatmap')}
               className={`px-3 py-1.5 text-sm font-medium flex items-center transition-colors ${
                 viewMode === 'heatmap'
-                  ? 'text-brand-primary-hover dark:text-brand-primary shadow-[inset_0_0_0_1px_var(--color-brand-primary)]'
+                  ? 'text-amber-700 dark:text-brand-primary shadow-[inset_0_0_0_1px_var(--color-brand-primary)]'
                   : 'text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'
               }`}
             >
@@ -296,7 +312,7 @@ const PlacesPage: React.FC<PlacesPageProps> = ({ initialView = 'map' }) => {
         <>
           <div
             data-testid="station-detail-backdrop"
-            className="fixed inset-0 bottom-16 z-[1090] bg-black/40 md:hidden"
+            className="fixed inset-0 bottom-16 sm:bottom-[53px] z-[1090] bg-black/40 md:hidden"
             onClick={() => setSelectedStationId(null)}
             aria-hidden="true"
           />
@@ -304,7 +320,7 @@ const PlacesPage: React.FC<PlacesPageProps> = ({ initialView = 'map' }) => {
             role="dialog"
             aria-label={selectedStation?.name ?? t('nav.stations')}
             data-testid="station-detail-panel"
-            className="fixed inset-x-0 bottom-16 z-[1100] max-h-[68vh] md:absolute md:inset-y-3 md:right-3 md:left-auto md:bottom-3 md:max-h-none md:max-w-lg md:w-full md:z-30 nocturne-card rounded-t-2xl md:rounded-xl shadow-2xl border-t md:border flex flex-col overflow-hidden"
+            className="fixed inset-x-0 bottom-16 sm:bottom-[53px] z-[1100] max-h-[68vh] md:absolute md:inset-y-3 md:right-3 md:left-auto md:bottom-3 md:max-h-none md:max-w-sm lg:max-w-lg md:w-full md:z-30 nocturne-card rounded-t-2xl md:rounded-xl shadow-2xl border-t md:border flex flex-col overflow-hidden"
           >
             <div className="flex items-center justify-end px-3 py-2 border-b border-gray-200 dark:border-gray-700/60 shrink-0">
               <button

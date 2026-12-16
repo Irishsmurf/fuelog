@@ -190,7 +190,9 @@ describe('PlacesPage', () => {
 
     await waitFor(() => {
       expect(screen.getByText(/0\.0 mi/)).toBeInTheDocument();
+      expect(screen.getByText(/1\.5 mi/)).toBeInTheDocument();
     });
+    expect(screen.queryByText(/2\.5 km/)).not.toBeInTheDocument();
   });
 
   it('switches between Map and Stations views and keeps mobile view synced with initialView prop', async () => {
@@ -224,6 +226,73 @@ describe('PlacesPage', () => {
       </QueryClientProvider>,
     );
     expect(screen.getByRole('button', { name: 'nav.stations' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('defers fitBounds while hidden on mobile /stations and resizes + fits when switching Stations -> Map', async () => {
+    const mockMatchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: false,
+      media: query,
+      onchange: null,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: () => false,
+    }));
+
+    let resizeCallback: ResizeObserverCallback | null = null;
+    const disconnect = vi.fn();
+    class MockResizeObserver {
+      constructor(cb: ResizeObserverCallback) {
+        resizeCallback = cb;
+      }
+      observe = vi.fn();
+      unobserve = vi.fn();
+      disconnect = disconnect;
+    }
+
+    vi.stubGlobal('matchMedia', mockMatchMedia);
+    vi.stubGlobal('ResizeObserver', MockResizeObserver);
+
+    try {
+      const { unmount } = renderPlaces({ initialView: 'list' });
+
+      await waitFor(() => expect(mapInstances).toHaveLength(1));
+      const map = mapInstances[0] as MockMap & { resize?: ReturnType<typeof vi.fn> };
+      map.resize = vi.fn();
+
+      // While mobile map pane starts hidden on /stations, fitBounds must wait until visible.
+      expect(screen.getByTestId('places-map-pane')).toHaveClass('hidden');
+      expect(map.fitBounds).not.toHaveBeenCalled();
+
+      fireEvent.click(screen.getByRole('button', { name: 'nav.map' }));
+
+      expect(screen.getByTestId('places-map-pane')).not.toHaveClass('hidden');
+      expect(map.resize).toHaveBeenCalled();
+      expect(map.fitBounds).toHaveBeenCalledTimes(1);
+
+      // First ResizeObserver expansion calls instance.resize; subsequent window resizes do not re-fit.
+      const callsBeforeResize = map.resize.mock.calls.length;
+      act(() => {
+        resizeCallback?.(
+          [{ contentRect: { width: 390, height: 600 } } as ResizeObserverEntry],
+          {} as ResizeObserver,
+        );
+      });
+      expect(map.resize.mock.calls.length).toBeGreaterThan(callsBeforeResize);
+
+      const fitCallsAfterFirstResize = map.fitBounds.mock.calls.length;
+      act(() => {
+        resizeCallback?.(
+          [{ contentRect: { width: 412, height: 640 } } as ResizeObserverEntry],
+          {} as ResizeObserver,
+        );
+      });
+      expect(map.fitBounds).toHaveBeenCalledTimes(fitCallsAfterFirstResize);
+
+      unmount();
+      expect(disconnect).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('opens StationDetail with History deep-link when selecting a station from list or map, and closes cleanly', async () => {

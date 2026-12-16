@@ -89,6 +89,50 @@ describe('AuthContext', () => {
         expect(screen.getByTestId('profile').textContent).toBe('USD');
     });
 
+    it('renders children while loading and resolves loading immediately upon auth before async profile snapshot arrives', async () => {
+        let emitAuth: (u: User | null) => void = () => {};
+        let emitSnap: (snap: { id: string; exists: () => boolean; data: () => unknown }) => void = () => {};
+
+        vi.mocked(onAuthStateChanged).mockImplementation((_auth, callback) => {
+            emitAuth = callback as (u: User | null) => void;
+            return vi.fn();
+        });
+
+        vi.mocked(onSnapshot).mockImplementation((_ref, onNext) => {
+            emitSnap = onNext as typeof emitSnap;
+            return vi.fn();
+        });
+
+        render(
+            <AuthProvider>
+                <TestComponent />
+            </AuthProvider>
+        );
+
+        // Children render immediately even while initial auth loading is true.
+        expect(screen.getByTestId('loading')).toBeInTheDocument();
+
+        // Auth emits a user, but Firestore onSnapshot has not responded yet.
+        emitAuth({ uid: 'user-async' } as User);
+
+        await waitFor(() => {
+            expect(screen.getByTestId('content')).toBeInTheDocument();
+        });
+        expect(screen.getByTestId('user').textContent).toBe('user-async');
+        expect(screen.getByTestId('profile').textContent).toBe('none');
+
+        // Async snapshot later delivers the profile.
+        emitSnap({
+            id: 'user-async',
+            exists: () => true,
+            data: () => ({ homeCurrency: 'GBP', efficiencyUnit: 'mpg_uk', distanceUnit: 'mi', tester_group: false }),
+        });
+
+        await waitFor(() => {
+            expect(screen.getByTestId('profile').textContent).toBe('GBP');
+        });
+    });
+
     it('clears the user and profile, and stops loading, when signed out', async () => {
         vi.mocked(onAuthStateChanged).mockImplementation((_auth, callback) => {
             (callback as (user: User | null) => void)(null);

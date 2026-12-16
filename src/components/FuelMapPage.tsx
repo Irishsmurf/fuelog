@@ -67,7 +67,7 @@ const StationPopup: React.FC<{ group: StationGroup; currencySymbol: string }> = 
               <div key={log.id} className="text-xs border-b border-gray-100 dark:border-gray-800/60 pb-2 last:border-0 last:pb-0">
                   <p className="flex justify-between items-center font-medium mb-0.5">
                       <span className="text-gray-600 dark:text-gray-300">{formatDate(log.timestamp.toDate())}</span>
-                      <span className="text-brand-success font-bold fuel-numeral">€{log.cost.toFixed(2)}</span>
+                      <span className="text-brand-success font-bold fuel-numeral">{currencySymbol}{log.cost.toFixed(2)}</span>
                   </p>
                   <p className="text-[11px] text-gray-500 dark:text-gray-400 flex justify-between">
                       <span className="fuel-numeral">{log.fuelAmountLiters.toFixed(2)}L</span>

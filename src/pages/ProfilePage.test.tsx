@@ -2,6 +2,7 @@ import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { addVehicle, deleteVehicle, fetchVehicles, setDefaultVehicle, toggleArchiveVehicle } from '../data/vehicles';
+import type { DistanceUnit, EfficiencyUnit } from '@fuelog/core';
 import type { Vehicle } from '../utils/types';
 import ProfilePage from './ProfilePage';
 import { MemoryRouter } from 'react-router-dom';
@@ -17,7 +18,12 @@ vi.mock('react-i18next', () => ({
 
 const mockUser = { uid: 'user-1' };
 const mockUpdateProfile = vi.fn();
-let mockProfile: { homeCurrency: string; monthlyBudget?: number } = { homeCurrency: 'EUR' };
+let mockProfile: {
+  homeCurrency: string;
+  monthlyBudget?: number;
+  efficiencyUnit?: EfficiencyUnit;
+  distanceUnit?: DistanceUnit;
+} = { homeCurrency: 'EUR' };
 
 vi.mock('../context/AuthContext', () => ({
   useAuth: () => ({ user: mockUser, profile: mockProfile, updateProfile: mockUpdateProfile }),
@@ -206,5 +212,34 @@ describe('ProfilePage monthly budget field', () => {
     renderPage();
     await waitFor(() => expect(screen.getByText('Weekly fuel digest')).toBeInTheDocument());
     expect(screen.queryByText(/Notifications are blocked for this site/)).not.toBeInTheDocument();
+  });
+});
+
+describe('ProfilePage measurement units', () => {
+  it('defaults efficiency and distance units and saves updates when changed', async () => {
+    renderPage();
+
+    const effSelect = (await screen.findByLabelText('profile.efficiencyUnit')) as HTMLSelectElement;
+    const distSelect = screen.getByLabelText('profile.distanceUnit') as HTMLSelectElement;
+
+    expect(effSelect.value).toBe('L/100km');
+    expect(distSelect.value).toBe('km');
+
+    fireEvent.change(effSelect, { target: { value: 'mpg_us' } });
+    expect(mockUpdateProfile).toHaveBeenCalledWith({ efficiencyUnit: 'mpg_us' });
+
+    fireEvent.change(distSelect, { target: { value: 'mi' } });
+    expect(mockUpdateProfile).toHaveBeenCalledWith({ distanceUnit: 'mi' });
+  });
+
+  it('reflects saved efficiency and distance units from profile', async () => {
+    mockProfile = { homeCurrency: 'USD', efficiencyUnit: 'km/L', distanceUnit: 'mi' };
+    renderPage();
+
+    const effSelect = (await screen.findByLabelText('profile.efficiencyUnit')) as HTMLSelectElement;
+    const distSelect = screen.getByLabelText('profile.distanceUnit') as HTMLSelectElement;
+
+    expect(effSelect.value).toBe('km/L');
+    expect(distSelect.value).toBe('mi');
   });
 });

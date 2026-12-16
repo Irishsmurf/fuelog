@@ -5,7 +5,8 @@
     "map": "Léarscáil",
     "profile": "Próifíl",
     "stations": "Stáisiúin",
-    "dashboard": "Painéal"
+    "dashboard": "Painéal",
+    "places": "Áiteanna"
   },
   "login": {
     "tagline": "Rianú Breosla Cruinn",
@@ -155,6 +156,7 @@
     },
     "charts": {
       "mpgOverTime": "MPG (UK) Thar Am (Scagtha)",
+      "efficiencyOverTime": "Éifeachtacht Thar Am (Scagtha)",
       "costPerLitreOverTime": "Costas Breosla In Aghaidh an Lítir Thar Am (Scagtha)",
       "needMoreData": "Teastaíonn dhá iontráil ar a laghad sa raon scagtha le treochtaí a thaispeáint.",
       "vehicleComparison": "Comparáid Feithiclí",
@@ -283,6 +285,10 @@
     "monthlyBudgetPlaceholder": "Níl buiséad socraithe",
     "measurementUnits": "Aonaid Tomhais",
     "measurementUnitsSoon": "Le teacht: Malartú idir Méadrach (Km/L) agus Impiriúil (MPG).",
+    "efficiencyUnit": "Aonad Éifeachtachta",
+    "efficiencyUnitDesc": "Roghnaigh conas a thaispeántar éifeachtacht breosla i gcairteanna agus i logaí.",
+    "distanceUnit": "Aonad Faid",
+    "distanceUnitDesc": "Roghnaigh conas a thaispeántar faid agus costas in aghaidh an fhaid.",
     "dataImport": {
       "heading": "Iompórtáil Sonraí",
       "description": "An bhfuil tú ag rianú breosla in áit eile cheana féin? Iompórtáil do shean-logaí ó chomhad CSV.",
@@ -473,6 +479,7 @@
     "optional": "Roghnach",
     "user": "Úsáideoir",
     "signOut": "Sínigh Amach",
+    "signOutConfirm": "An bhfuil tú cinnte gur mhaith leat síniú amach?",
     "offlineMode": "Mód As Líne",
     "syncingData": "Sonraí á sioncronú...",
     "somethingWentWrong": "Tharla earráid",
@@ -551,5 +558,13 @@
     "useCurrentLocation": "Úsáid mo shuíomh",
     "coords": "{{lat}}, {{lng}} – tapáil nó tarraing an biorán chun é a choigeartú",
     "tapToPlace": "Tapáil an léarscáil chun biorán a chur san áit ar bhreoslaigh tú."
+  },
+  "units": {
+    "lPer100km": "L/100km (Méadrach)",
+    "mpgUk": "MPG (UK)",
+    "mpgUs": "MPG (US)",
+    "kmPerL": "km/L",
+    "km": "Ciliméadair (km)",
+    "mi": "Mílte (mi)"
   }
 }

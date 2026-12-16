@@ -5,7 +5,8 @@
     "map": "Kartta",
     "profile": "Profiili",
     "stations": "Asemat",
-    "dashboard": "Yleiskatsaus"
+    "dashboard": "Yleiskatsaus",
+    "places": "Paikat"
   },
   "login": {
     "tagline": "Tarkka polttoaineen seuranta",
@@ -155,6 +156,7 @@
     },
     "charts": {
       "mpgOverTime": "MPG (UK) ajan myötä (suodatettu)",
+      "efficiencyOverTime": "Tehokkuus ajan myötä (suodatettu)",
       "costPerLitreOverTime": "Polttoaineen hinta per litra ajan myötä (suodatettu)",
       "needMoreData": "Tarvitaan vähintään kaksi lokia trendien näyttämiseksi.",
       "vehicleComparison": "Ajoneuvovertailu",
@@ -283,6 +285,10 @@
     "monthlyBudgetPlaceholder": "Budjettia ei asetettu",
     "measurementUnits": "Mittayksiköt",
     "measurementUnitsSoon": "Tulossa pian: Vaihda metrisen (Km/L) ja imperiaalisen (MPG) välillä.",
+    "efficiencyUnit": "Tehokkuusyksikkö",
+    "efficiencyUnitDesc": "Valitse, miten polttoainetehokkuus näytetään kaavioissa ja lokeissa.",
+    "distanceUnit": "Matkayksikkö",
+    "distanceUnitDesc": "Valitse, miten matkat ja matkakohtainen kustannus näytetään.",
     "dataImport": {
       "heading": "Tietojen tuonti",
       "description": "Seuraatko polttoaineenkulutusta jo muualla? Tuo aiemmat merkinnät CSV-tiedostosta.",
@@ -473,6 +479,7 @@
     "optional": "Valinnainen",
     "user": "Käyttäjä",
     "signOut": "Kirjaudu ulos",
+    "signOutConfirm": "Haluatko varmasti kirjautua ulos?",
     "offlineMode": "Offline-tila",
     "syncingData": "Synkronoidaan tietoja...",
     "somethingWentWrong": "Jokin menu pieleen",
@@ -551,5 +558,13 @@
     "useCurrentLocation": "Käytä sijaintiani",
     "coords": "{{lat}}, {{lng}} – napauta tai vedä nastaa säätääksesi",
     "tapToPlace": "Napauta karttaa asettaaksesi nastan tankkauspaikkaan."
+  },
+  "units": {
+    "lPer100km": "L/100km (Metrinen)",
+    "mpgUk": "MPG (UK)",
+    "mpgUs": "MPG (US)",
+    "kmPerL": "km/L",
+    "km": "Kilometrit (km)",
+    "mi": "Mailit (mi)"
   }
 }

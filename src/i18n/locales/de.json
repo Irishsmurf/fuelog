@@ -5,7 +5,8 @@
     "map": "Karte",
     "profile": "Profil",
     "stations": "Tankstellen",
-    "dashboard": "Übersicht"
+    "dashboard": "Übersicht",
+    "places": "Orte"
   },
   "login": {
     "tagline": "Präzise Kraftstoffverfolgung",
@@ -155,6 +156,7 @@
     },
     "charts": {
       "mpgOverTime": "MPG (UK) im Zeitverlauf (Gefiltert)",
+      "efficiencyOverTime": "Effizienz im Zeitverlauf (Gefiltert)",
       "costPerLitreOverTime": "Kraftstoffkosten pro Liter im Zeitverlauf (Gefiltert)",
       "needMoreData": "Mindestens zwei Einträge im gefilterten Bereich sind erforderlich, um Trends anzuzeigen.",
       "vehicleComparison": "Fahrzeugvergleich",
@@ -283,6 +285,10 @@
     "monthlyBudgetPlaceholder": "Kein Budget festgelegt",
     "measurementUnits": "Maßeinheiten",
     "measurementUnitsSoon": "Demnächst: Umschalten zwischen Metrisch (Km/L) und Imperial (MPG).",
+    "efficiencyUnit": "Effizienzeinheit",
+    "efficiencyUnitDesc": "Wählen Sie aus, wie die Kraftstoffeffizienz in Diagrammen und Einträgen angezeigt wird.",
+    "distanceUnit": "Distanzeinheit",
+    "distanceUnitDesc": "Wählen Sie aus, wie Distanzen und Kosten pro Distanz angezeigt werden.",
     "dataImport": {
       "heading": "Datenimport",
       "description": "Erfasst du Tankdaten schon anderswo? Importiere deine bisherigen Einträge aus einer CSV-Datei.",
@@ -473,6 +479,7 @@
     "optional": "Optional",
     "user": "Benutzer",
     "signOut": "Abmelden",
+    "signOutConfirm": "Möchten Sie sich wirklich abmelden?",
     "offlineMode": "Offline-Modus",
     "syncingData": "Daten werden synchronisiert...",
     "somethingWentWrong": "Etwas ist schiefgelaufen",
@@ -551,5 +558,13 @@
     "useCurrentLocation": "Meinen Standort verwenden",
     "coords": "{{lat}}, {{lng}} – tippen oder Pin ziehen zum Anpassen",
     "tapToPlace": "Tippe auf die Karte, um einen Pin zu setzen, wo du getankt hast."
+  },
+  "units": {
+    "lPer100km": "L/100km (Metrisch)",
+    "mpgUk": "MPG (UK)",
+    "mpgUs": "MPG (US)",
+    "kmPerL": "km/L",
+    "km": "Kilometer (km)",
+    "mi": "Meilen (mi)"
   }
 }

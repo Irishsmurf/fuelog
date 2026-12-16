@@ -1,5 +1,6 @@
 // Dashboard statistics: server-side lifetime aggregates plus the pure
 // transforms the dashboard charts use. No React; hooks are in statsHooks.ts.
+import { efficiencyForUnit, type EfficiencyUnit } from '@fuelog/core';
 import { getLifetimeStats, type LifetimeStats } from '../firebase/aggregationService';
 import { getNumericFuelPrice, getNumericMPG } from '../utils/calculations';
 import { formatDate } from '../utils/formatDate';
@@ -46,7 +47,7 @@ export async function fetchVehicleComparison(userId: string, vehicles: Vehicle[]
 }
 
 /** One chart point per log, oldest first. */
-export function buildTrendChartData(logs: Log[]): ChartDataPoint[] {
+export function buildTrendChartData(logs: Log[], efficiencyUnit: EfficiencyUnit = 'mpg_uk'): ChartDataPoint[] {
   if (logs.length === 0) return [];
   return [...logs]
     .sort((a, b) => a.timestamp.toMillis() - b.timestamp.toMillis())
@@ -54,6 +55,7 @@ export function buildTrendChartData(logs: Log[]): ChartDataPoint[] {
       date: log.timestamp?.toDate() ? formatDate(log.timestamp.toDate()) : 'N/A',
       timestampValue: log.timestamp?.toMillis(),
       mpg: getNumericMPG(log.distanceKm, log.fuelAmountLiters),
+      efficiency: efficiencyForUnit(log.distanceKm, log.fuelAmountLiters, efficiencyUnit),
       cost: log.cost > 0 ? log.cost : null,
       fuelPrice: getNumericFuelPrice(log.cost, log.fuelAmountLiters),
     }));

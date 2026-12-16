@@ -1,6 +1,6 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import AuthenticatedApp from './AuthenticatedApp';
 
 vi.mock('react-i18next', async (importOriginal) => {
@@ -26,12 +26,14 @@ vi.mock('firebase/firestore', async (importOriginal) => {
   };
 });
 
+const mockLogout = vi.fn();
+
 vi.mock('../context/AuthContext', () => ({
   useAuth: () => ({
     user: { displayName: 'Test User', uid: 'u1' },
     profile: { hasSeenImportOnboarding: false },
     updateProfile: vi.fn(),
-    logout: vi.fn(),
+    logout: mockLogout,
   }),
 }));
 
@@ -44,6 +46,14 @@ vi.mock('../context/ThemeContext', () => ({
 }));
 
 describe('AuthenticatedApp header', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it('renders the language switcher persistently in the header, not just on the Profile page (#139)', () => {
     render(
       <MemoryRouter initialEntries={['/']}>
@@ -72,5 +82,52 @@ describe('AuthenticatedApp header', () => {
     );
 
     expect(screen.getByText('importOnboarding.heading')).toBeInTheDocument();
+  });
+
+  it('renders a persistent Profile & Fleet link in the header and highlights it on /profile', () => {
+    render(
+      <MemoryRouter initialEntries={['/profile']}>
+        <AuthenticatedApp />
+      </MemoryRouter>
+    );
+
+    const profileLink = screen.getByRole('link', { name: 'nav.profile' });
+    expect(profileLink).toHaveAttribute('href', '/profile');
+    expect(profileLink.className).toContain('text-brand-primary-hover');
+  });
+
+  it.each(['/places', '/map', '/stations'])('highlights Places in desktop nav when route is %s', (route) => {
+    render(
+      <MemoryRouter initialEntries={[route]}>
+        <AuthenticatedApp />
+      </MemoryRouter>
+    );
+
+    const placesLinks = screen.getAllByRole('link', { name: 'nav.places' });
+    expect(placesLinks.length).toBeGreaterThanOrEqual(1);
+    placesLinks.forEach((link) => {
+      expect(link).toHaveAttribute('href', '/places');
+      expect(link.className).toContain('text-brand-primary-hover');
+    });
+  });
+
+  it('confirms before signing out and aborts if cancelled', () => {
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <AuthenticatedApp />
+      </MemoryRouter>
+    );
+
+    const signOutBtn = screen.getByRole('button', { name: 'common.signOut' });
+
+    fireEvent.click(signOutBtn);
+    expect(confirmSpy).toHaveBeenCalledWith('common.signOutConfirm');
+    expect(mockLogout).not.toHaveBeenCalled();
+
+    fireEvent.click(signOutBtn);
+    expect(confirmSpy).toHaveBeenCalledTimes(2);
+    expect(mockLogout).toHaveBeenCalledTimes(1);
   });
 });

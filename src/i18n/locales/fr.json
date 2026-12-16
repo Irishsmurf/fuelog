@@ -5,7 +5,8 @@
     "map": "Carte",
     "profile": "Profil",
     "stations": "Stations",
-    "dashboard": "Tableau de bord"
+    "dashboard": "Tableau de bord",
+    "places": "Lieux"
   },
   "login": {
     "tagline": "Suivi de Carburant Précis",
@@ -155,6 +156,7 @@
     },
     "charts": {
       "mpgOverTime": "MPG (UK) dans le Temps (Filtré)",
+      "efficiencyOverTime": "Efficacité dans le Temps (Filtrée)",
       "costPerLitreOverTime": "Coût du Carburant par Litre dans le Temps (Filtré)",
       "needMoreData": "Au moins deux saisies dans la plage filtrée sont nécessaires pour afficher les tendances.",
       "vehicleComparison": "Comparaison des véhicules",
@@ -283,6 +285,10 @@
     "monthlyBudgetPlaceholder": "Aucun budget défini",
     "measurementUnits": "Unités de Mesure",
     "measurementUnitsSoon": "Bientôt : Basculer entre Métrique (Km/L) et Impérial (MPG).",
+    "efficiencyUnit": "Unité d'efficacité",
+    "efficiencyUnitDesc": "Choisissez comment l'efficacité du carburant est affichée dans les graphiques et les saisies.",
+    "distanceUnit": "Unité de distance",
+    "distanceUnitDesc": "Choisissez comment les distances et le coût par distance sont affichés.",
     "dataImport": {
       "heading": "Importation de Données",
       "description": "Vous suivez déjà votre consommation ailleurs ? Importez vos anciens relevés depuis un fichier CSV.",
@@ -473,6 +479,7 @@
     "optional": "Optionnel",
     "user": "Utilisateur",
     "signOut": "Se déconnecter",
+    "signOutConfirm": "Êtes-vous sûr de vouloir vous déconnecter ?",
     "offlineMode": "Mode hors ligne",
     "syncingData": "Synchronisation des données...",
     "somethingWentWrong": "Quelque chose s'est mal passé",
@@ -551,5 +558,13 @@
     "useCurrentLocation": "Utiliser ma position",
     "coords": "{{lat}}, {{lng}} — touchez ou faites glisser le repère pour ajuster",
     "tapToPlace": "Touchez la carte pour placer un repère là où vous avez fait le plein."
+  },
+  "units": {
+    "lPer100km": "L/100km (Métrique)",
+    "mpgUk": "MPG (UK)",
+    "mpgUs": "MPG (US)",
+    "kmPerL": "km/L",
+    "km": "Kilomètres (km)",
+    "mi": "Miles (mi)"
   }
 }

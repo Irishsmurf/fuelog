@@ -5,7 +5,8 @@
     "map": "地図",
     "profile": "プロフィール",
     "stations": "ガソリンスタンド",
-    "dashboard": "ダッシュボード"
+    "dashboard": "ダッシュボード",
+    "places": "場所"
   },
   "login": {
     "tagline": "精確な燃料追跡",
@@ -155,6 +156,7 @@
     },
     "charts": {
       "mpgOverTime": "MPG (UK) の推移（フィルター済み）",
+      "efficiencyOverTime": "燃費の推移（フィルター済み）",
       "costPerLitreOverTime": "リットルあたり燃料コストの推移（フィルター済み）",
       "needMoreData": "トレンドを表示するには、フィルター範囲内に少なくとも2件の記録が必要です。",
       "vehicleComparison": "車両比較",
@@ -283,6 +285,10 @@
     "monthlyBudgetPlaceholder": "予算未設定",
     "measurementUnits": "測定単位",
     "measurementUnitsSoon": "近日公開：メートル法 (Km/L) とヤード・ポンド法 (MPG) の切り替え。",
+    "efficiencyUnit": "燃費単位",
+    "efficiencyUnitDesc": "グラフや記録での燃費の表示方法を選択します。",
+    "distanceUnit": "距離単位",
+    "distanceUnitDesc": "距離と距離あたりの費用の表示方法を選択します。",
     "dataImport": {
       "heading": "データインポート",
       "description": "他の場所で既に燃料を記録していますか？CSVファイルから過去の記録をインポートできます。",
@@ -473,6 +479,7 @@
     "optional": "任意",
     "user": "ユーザー",
     "signOut": "サインアウト",
+    "signOutConfirm": "サインアウトしてもよろしいですか？",
     "offlineMode": "オフラインモード",
     "syncingData": "データを同期中...",
     "somethingWentWrong": "問題が発生しました",
@@ -551,5 +558,13 @@
     "useCurrentLocation": "現在地を使用",
     "coords": "{{lat}}, {{lng}} — タップまたはピンをドラッグして調整",
     "tapToPlace": "給油した場所を地図をタップしてピンを置いてください。"
+  },
+  "units": {
+    "lPer100km": "L/100km (メートル法)",
+    "mpgUk": "MPG (UK)",
+    "mpgUs": "MPG (US)",
+    "kmPerL": "km/L",
+    "km": "キロメートル (km)",
+    "mi": "マイル (mi)"
   }
 }

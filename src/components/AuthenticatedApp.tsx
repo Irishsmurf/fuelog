@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import ThemeToggle from './ThemeToggle';
 import LanguageSelector from './LanguageSelector';
 import { Routes, Route, Link, Navigate, useLocation } from 'react-router-dom';
+import { User } from 'lucide-react';
 import InstallPrompt from './InstallPrompt';
 import BottomNav from './BottomNav';
 import SyncStatus from './SyncStatus';
@@ -60,7 +61,7 @@ const WIDE_LAYOUT_PATHS = new Set(['/history', '/stations']);
 // *behind* the chrome (the translucent header and the footer/bottom-nav
 // float over it). On this route the normal centered content column would
 // just be an empty padded box, so drop the container constraints.
-const FULL_BLEED_PATHS = new Set(['/map']);
+const FULL_BLEED_PATHS = new Set(['/map', '/places']);
 
 /** Loading fallback for Suspense */
 const PageLoader = () => {
@@ -81,11 +82,18 @@ function AuthenticatedApp(): JSX.Element {
   const currentPath = location.pathname.replace(/\/$/, '');
   const isFullBleed = FULL_BLEED_PATHS.has(currentPath);
 
-  const getNavLinkClass = (path: string): string => {
+  const getNavLinkClass = (path: string, matches?: string[]): string => {
     const baseClass = "px-2 py-1.5 text-sm font-medium rounded-md transition-colors duration-200";
     const activeClass = "text-brand-primary-hover dark:text-brand-primary";
     const inactiveClass = "text-gray-600 dark:text-gray-300 hover:text-brand-primary-hover dark:hover:text-brand-primary";
-    return `${baseClass} ${location.pathname === path ? activeClass : inactiveClass}`;
+    const isActive = matches ? matches.includes(location.pathname) : location.pathname === path;
+    return `${baseClass} ${isActive ? activeClass : inactiveClass}`;
+  };
+
+  const handleSignOut = () => {
+    if (window.confirm(t('common.signOutConfirm'))) {
+      void logout();
+    }
   };
 
   return (<>
@@ -107,20 +115,31 @@ function AuthenticatedApp(): JSX.Element {
             <Link to="/" className={getNavLinkClass("/")}>{t('nav.log')}</Link>
             <Link to="/dashboard" className={getNavLinkClass("/dashboard")}>{t('nav.dashboard')}</Link>
             <Link to="/history" className={getNavLinkClass("/history")}>{t('nav.history')}</Link>
-            <Link to="/map" className={getNavLinkClass("/map")}>{t('nav.map')}</Link>
-            <Link to="/stations" className={getNavLinkClass("/stations")}>{t('nav.stations')}</Link>
-            <Link to="/profile" className={getNavLinkClass("/profile")}>{t('nav.profile')}</Link>
+            <Link to="/places" className={getNavLinkClass("/places", ['/places', '/map', '/stations'])}>{t('nav.places')}</Link>
           </div>
 
-          <div className="flex items-center space-x-3 sm:space-x-4 flex-shrink-0">
+          <div className="flex items-center space-x-2 sm:space-x-3 flex-shrink-0">
             <LanguageSelector compact />
             <ThemeToggle />
+            <Link
+              to="/profile"
+              aria-label={t('nav.profile')}
+              title={t('nav.profile')}
+              className={`p-2 rounded-md transition-colors ${
+                location.pathname === '/profile'
+                  ? 'text-brand-primary-hover dark:text-brand-primary bg-brand-primary/10'
+                  : 'text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700'
+              }`}
+            >
+              <User size={20} />
+            </Link>
             <span className="text-xs font-bold text-gray-400 uppercase tracking-widest hidden lg:inline">
               {user?.displayName?.split(' ')[0] || t('common.user')}
             </span>
             <button
-              onClick={logout}
+              onClick={handleSignOut}
               className="text-gray-400 hover:text-red-500 dark:hover:text-red-400 p-2 rounded-xl hover:bg-red-50 dark:hover:bg-red-900/20 transition-all active:scale-90"
+              aria-label={t('common.signOut')}
               title={t('common.signOut')}
             >
               <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-5 h-5">
@@ -151,6 +170,7 @@ function AuthenticatedApp(): JSX.Element {
             <Route path="/profile" element={<ProfilePage />} />
             <Route path="/privacy" element={<PrivacyPolicyPage />} />
             <Route path="/about" element={<AboutPage />} />
+            <Route path="/places" element={<FuelMapPage />} />
             <Route path="/map" element={<FuelMapPage />} />
             <Route path="/stations" element={<StationsPage />} />
             <Route path="/admin" element={<AdminConsolePage />} />

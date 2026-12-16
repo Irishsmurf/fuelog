@@ -5,7 +5,8 @@
     "map": "지도",
     "profile": "프로필",
     "stations": "주유소",
-    "dashboard": "대시보드"
+    "dashboard": "대시보드",
+    "places": "장소"
   },
   "login": {
     "tagline": "정밀한 연료 추적",
@@ -155,6 +156,7 @@
     },
     "charts": {
       "mpgOverTime": "MPG (UK) 시간 추이 (필터됨)",
+      "efficiencyOverTime": "연비 시간 추이 (필터됨)",
       "costPerLitreOverTime": "리터당 연료 비용 시간 추이 (필터됨)",
       "needMoreData": "트렌드를 표시하려면 필터된 범위에 최소 두 개의 기록이 필요합니다.",
       "vehicleComparison": "차량 비교",
@@ -283,6 +285,10 @@
     "monthlyBudgetPlaceholder": "예산 미설정",
     "measurementUnits": "측정 단위",
     "measurementUnitsSoon": "출시 예정: 미터법 (Km/L)과 야드파운드법 (MPG) 간 전환.",
+    "efficiencyUnit": "연비 단위",
+    "efficiencyUnitDesc": "차트와 기록에서 연비를 표시하는 방법을 선택하세요.",
+    "distanceUnit": "거리 단위",
+    "distanceUnitDesc": "거리와 거리당 비용을 표시하는 방법을 선택하세요.",
     "dataImport": {
       "heading": "데이터 가져오기",
       "description": "다른 곳에서 이미 주유 기록을 관리하고 있나요? CSV 파일에서 과거 기록을 가져올 수 있습니다.",
@@ -473,6 +479,7 @@
     "optional": "선택사항",
     "user": "사용자",
     "signOut": "로그아웃",
+    "signOutConfirm": "로그아웃하시겠습니까?",
     "offlineMode": "오프라인 모드",
     "syncingData": "데이터 동기화 중...",
     "somethingWentWrong": "문제가 발생했습니다",
@@ -551,5 +558,13 @@
     "useCurrentLocation": "내 위치 사용",
     "coords": "{{lat}}, {{lng}} — 핀을 탭하거나 드래그하여 조정",
     "tapToPlace": "주유한 위치를 지도에서 탭하여 핀을 놓으세요."
+  },
+  "units": {
+    "lPer100km": "L/100km (미터법)",
+    "mpgUk": "MPG (UK)",
+    "mpgUs": "MPG (US)",
+    "kmPerL": "km/L",
+    "km": "킬로미터 (km)",
+    "mi": "마일 (mi)"
   }
 }

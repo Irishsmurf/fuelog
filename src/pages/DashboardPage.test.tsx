@@ -6,6 +6,7 @@ import { Timestamp } from 'firebase/firestore';
 import DashboardPage from './DashboardPage';
 import { fetchLogsSince } from '../data/logs';
 import { fetchVehicles } from '../data/vehicles';
+import type { DistanceUnit, EfficiencyUnit } from '@fuelog/core';
 import type { Log, Vehicle } from '../utils/types';
 
 const mockT = (key: string, opts?: Record<string, unknown>) => {
@@ -18,7 +19,11 @@ vi.mock('react-i18next', () => ({
 }));
 
 const mockUser = { uid: 'user-1' };
-const mockProfile = { homeCurrency: 'EUR' };
+let mockProfile: {
+  homeCurrency: string;
+  efficiencyUnit?: EfficiencyUnit;
+  distanceUnit?: DistanceUnit;
+} = { homeCurrency: 'EUR' };
 
 vi.mock('../context/AuthContext', () => ({
   useAuth: () => ({ user: mockUser, profile: mockProfile }),
@@ -48,10 +53,18 @@ vi.mock('../data/vehicles', async (importOriginal) => {
 vi.mock('recharts', () => ({
   BarChart: ({ children }: { children?: ReactNode }) => <div data-testid="bar-chart">{children}</div>,
   Bar: () => <div />,
-  LineChart: ({ children }: { children?: ReactNode }) => <div data-testid="line-chart">{children}</div>,
-  Line: () => <div />,
+  LineChart: ({ children, data }: { children?: ReactNode; data?: unknown[] }) => (
+    <div data-testid="line-chart" data-points={JSON.stringify(data)}>
+      {children}
+    </div>
+  ),
+  Line: ({ name, dataKey }: { name?: string; dataKey?: string }) => (
+    <div data-testid={`line-${dataKey ?? 'unknown'}`} data-name={name} />
+  ),
   XAxis: () => <div />,
-  YAxis: () => <div />,
+  YAxis: ({ label }: { label?: { value?: string } }) => (
+    <div data-testid="y-axis" data-label={label?.value} />
+  ),
   CartesianGrid: () => <div />,
   Tooltip: () => <div />,
   Legend: () => <div />,
@@ -70,6 +83,7 @@ function renderPage() {
 describe('DashboardPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockProfile = { homeCurrency: 'EUR' };
     mockGetLifetimeStats.mockResolvedValue({ totalCost: 0, totalLitres: 0, totalDistanceKm: 0, logCount: 0 });
     vi.mocked(fetchVehicles).mockResolvedValue([]);
     vi.mocked(fetchLogsSince).mockResolvedValue([]);
@@ -157,5 +171,38 @@ describe('DashboardPage', () => {
     renderPage();
 
     await waitFor(() => expect(screen.getAllByTestId('line-chart').length).toBe(2));
+  });
+
+  it('respects user unit and currency preferences (mpg_us, mi, $)', async () => {
+    mockProfile = { homeCurrency: 'USD', efficiencyUnit: 'mpg_us', distanceUnit: 'mi' };
+    mockGetLifetimeStats.mockResolvedValue({ totalCost: 123.45, totalLitres: 67.8, totalDistanceKm: 910, logCount: 12 });
+    vi.mocked(fetchLogsSince).mockResolvedValue([log('log1', 50, 400, 25), log('log2', 30, 200, 15)]);
+
+    renderPage();
+
+    await waitFor(() => expect(screen.getByText('$123.45')).toBeInTheDocument());
+    expect(screen.getByText('565mi')).toBeInTheDocument();
+    expect(screen.getByText('history.charts.efficiencyOverTime')).toBeInTheDocument();
+
+    const effLine = screen.getByTestId('line-efficiency');
+    expect(effLine).toHaveAttribute('data-name', 'MPG (US)');
+
+    const axisLabels = screen.getAllByTestId('y-axis').map((el) => el.getAttribute('data-label'));
+    expect(axisLabels).toContain('MPG (US)');
+    expect(axisLabels).toContain('history.charts.pricePerLitre ($)');
+  });
+
+  it('uses L/100km as the default efficiency unit on trend charts when not configured', async () => {
+    vi.mocked(fetchLogsSince).mockResolvedValue([log('log1', 50, 400, 25), log('log2', 30, 200, 15)]);
+
+    renderPage();
+
+    await waitFor(() => expect(screen.getByTestId('line-efficiency')).toBeInTheDocument());
+    expect(screen.getByTestId('line-efficiency')).toHaveAttribute('data-name', 'L/100km');
+
+    const chart = screen.getAllByTestId('line-chart')[0];
+    const points = JSON.parse(chart.getAttribute('data-points') ?? '[]') as Array<{ efficiency: number }>;
+    // 400 km, 25 L -> 6.25 L/100km
+    expect(points[0].efficiency).toBeCloseTo(6.25, 4);
   });
 });

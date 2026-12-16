@@ -1,7 +1,8 @@
 // Home currency, monthly budget and language preferences.
 import { JSX, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Coins, Settings, Wallet } from 'lucide-react';
+import { Coins, Gauge, Route, Settings, Wallet } from 'lucide-react';
+import type { DistanceUnit, EfficiencyUnit } from '@fuelog/core';
 import { useAuth } from '../../context/AuthContext';
 import { COMMON_CURRENCIES } from '../../utils/currencyApi';
 import LanguageSelector from '../LanguageSelector';
@@ -93,12 +94,46 @@ export default function AppPreferencesSection(): JSX.Element {
         </div>
       </div>
 
-      <div className="mt-8 opacity-40 grayscale pointer-events-none">
-        <div className="flex items-center space-x-2 text-gray-400">
-          <Settings size={18} />
-          <h4 className="text-xs font-medium uppercase tracking-wider">{t('profile.measurementUnits')}</h4>
+      <div className="mt-8 pt-8 border-t border-gray-200 dark:border-gray-700/60 grid grid-cols-1 md:grid-cols-2 gap-8">
+        <div className="space-y-4">
+          <div className="flex items-center space-x-2 text-brand-primary">
+            <Gauge size={18} />
+            <h4 className="text-xs font-medium uppercase tracking-wider">{t('profile.efficiencyUnit')}</h4>
+          </div>
+          <p className="text-xs text-gray-500 font-medium leading-relaxed">
+            {t('profile.efficiencyUnitDesc')}
+          </p>
+          <select
+            aria-label={t('profile.efficiencyUnit')}
+            value={profile?.efficiencyUnit ?? 'L/100km'}
+            onChange={(e) => updateProfile({ efficiencyUnit: e.target.value as EfficiencyUnit })}
+            className="nocturne-input"
+          >
+            <option value="L/100km">{t('units.lPer100km')}</option>
+            <option value="mpg_uk">{t('units.mpgUk')}</option>
+            <option value="mpg_us">{t('units.mpgUs')}</option>
+            <option value="km/L">{t('units.kmPerL')}</option>
+          </select>
         </div>
-        <p className="text-xs text-gray-400 font-medium mt-4 italic">{t('profile.measurementUnitsSoon')}</p>
+
+        <div className="space-y-4">
+          <div className="flex items-center space-x-2 text-brand-primary">
+            <Route size={18} />
+            <h4 className="text-xs font-medium uppercase tracking-wider">{t('profile.distanceUnit')}</h4>
+          </div>
+          <p className="text-xs text-gray-500 font-medium leading-relaxed">
+            {t('profile.distanceUnitDesc')}
+          </p>
+          <select
+            aria-label={t('profile.distanceUnit')}
+            value={profile?.distanceUnit ?? 'km'}
+            onChange={(e) => updateProfile({ distanceUnit: e.target.value as DistanceUnit })}
+            className="nocturne-input"
+          >
+            <option value="km">{t('units.km')}</option>
+            <option value="mi">{t('units.mi')}</option>
+          </select>
+        </div>
       </div>
     </div>
   );

@@ -137,9 +137,9 @@
     @apply fixed bottom-0 left-0 right-0 z-50 bg-white/95 dark:bg-gray-800/95 backdrop-blur-lg border-t border-gray-200 dark:border-gray-700/60 pb-safe;
   }
 
-  /* Primary action: an accent outline, never a fill */
+  /* Primary action: filled high-contrast Nocturne accent */
   .brand-button-primary {
-    @apply inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-lg font-medium text-brand-primary-hover dark:text-brand-primary border border-brand-primary-hover dark:border-brand-primary bg-transparent transition-colors hover:bg-brand-primary/10 active:bg-brand-primary/20 disabled:opacity-45 disabled:pointer-events-none;
+    @apply inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-lg font-semibold text-gray-950 bg-brand-primary border border-brand-primary transition-colors hover:bg-brand-primary-glow active:opacity-90 shadow-sm disabled:opacity-45 disabled:pointer-events-none;
   }
 
   /* Secondary action: hairline divider outline */

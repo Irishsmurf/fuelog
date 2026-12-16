@@ -6,10 +6,13 @@ import { doc, setDoc, onSnapshot } from "firebase/firestore";
 import { parseDoc, userProfileSchema } from "../firebase/converters";
 import { setUserProperties } from "firebase/analytics";
 import { auth, db, analytics, signInWithGoogle, logout } from '../firebase/config';
+import type { DistanceUnit, EfficiencyUnit } from '@fuelog/core';
 
 /** User preferences and profile data stored in Firestore */
-interface UserProfile {
+export interface UserProfile {
   homeCurrency: string;
+  efficiencyUnit?: EfficiencyUnit;
+  distanceUnit?: DistanceUnit;
   tester_group: boolean;
   /** Optional monthly fuel spend budget, in homeCurrency. Unset = no budget alerts. */
   monthlyBudget?: number;
@@ -59,6 +62,9 @@ export function AuthProvider({ children }: AuthProviderProps): JSX.Element {
       if (unsubscribeProfile) { unsubscribeProfile(); unsubscribeProfile = undefined; }
 
       if (currentUser) {
+        // Clear any prior account's profile before attaching the new snapshot
+        // so switching accounts (A -> B) never briefly renders A's preferences.
+        setProfile(null);
         const profileRef = doc(db, "userProfiles", currentUser.uid);
         unsubscribeProfile = onSnapshot(profileRef, async (docSnap) => {
           const profileData: UserProfile = docSnap.exists()
@@ -83,6 +89,8 @@ export function AuthProvider({ children }: AuthProviderProps): JSX.Element {
           }
           setLoading(false);
         });
+        // Do not block app boot waiting for Firestore profile hydration.
+        setLoading(false);
       } else {
         setProfile(null);
         setLoading(false);
@@ -113,11 +121,11 @@ export function AuthProvider({ children }: AuthProviderProps): JSX.Element {
     updateProfile
   }), [user, profile, loading, updateProfile]);
 
-  // Render children only after initial loading is complete
+  // Render children unconditionally so consumers (e.g. AppContent) can render
+  // their own loading state while initial auth resolution is in flight.
   return (
     <AuthContext.Provider value={value}>
-      {!loading && children}
-      {/* You could show a loading spinner here if needed while loading is true */}
+      {children}
     </AuthContext.Provider>
   );
 }

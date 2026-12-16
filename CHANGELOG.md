@@ -1,5 +1,21 @@
 # Changelog
 
+## [2.6.0](https://github.com/Irishsmurf/fuelog/compare/v2.5.0...v2.6.0) (2026-12-16)
+
+
+### Features
+
+* **core:** enforce full-fill efficiency, odometer, station and rule invariants ([#351](https://github.com/Irishsmurf/fuelog/issues/351)) ([88ae363](https://github.com/Irishsmurf/fuelog/commit/88ae3633594e0ba9f84bca78aa3b93a2c73046cc))
+* **history,import:** interval efficiency, slide-over edit sheet and CSV/TSV dry-run importer ([#355](https://github.com/Irishsmurf/fuelog/issues/355)) ([2ad2bb0](https://github.com/Irishsmurf/fuelog/commit/2ad2bb082e15bfc15808fe8b9790ee4b77c83602))
+* **places:** unify map and stations into cached split-pane Places experience ([#354](https://github.com/Irishsmurf/fuelog/issues/354)) ([5e57c7f](https://github.com/Irishsmurf/fuelog/commit/5e57c7fda759d15ef61928edff9e06477d950235))
+* **quicklog:** inline vehicle onboarding, top AI scan, sanity preview and odometer guards ([#353](https://github.com/Irishsmurf/fuelog/issues/353)) ([3741b52](https://github.com/Irishsmurf/fuelog/commit/3741b52d7edd3540a9609718110c4bd534bda245))
+* **shell:** consolidate 4-tab navigation, enable unit preferences and unify formatters ([#352](https://github.com/Irishsmurf/fuelog/issues/352)) ([9873e1f](https://github.com/Irishsmurf/fuelog/commit/9873e1f56d8ad859a092d9d5f993834606100533))
+
+
+### Bug Fixes
+
+* **build,i18n:** enable strict root compilerOptions for Vercel and polish last i18n/edit nits ([#357](https://github.com/Irishsmurf/fuelog/issues/357)) ([8d759a5](https://github.com/Irishsmurf/fuelog/commit/8d759a546cce41c94e15dbfd9d3c331daafbe0c0))
+
 ## [2.5.0](https://github.com/Irishsmurf/fuelog/compare/v2.4.0...v2.5.0) (2026-12-15)
 
 

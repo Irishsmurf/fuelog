@@ -484,7 +484,7 @@
       "warning": "Denna token kommer inte att visas igen. Kopiera den nu.",
       "tokenLabel": "Din API-token",
       "configLabel": "Konfiguration för Claude Desktop",
-      "configDesc": "Lägg till detta i din <code class=\"bg-gray-100 dark:bg-gray-700 px-1 rounded\">claude_desktop_config.json</code> under <code class=\"bg-gray-100 dark:bg-gray-700 px-1 rounded\">mcpServers</code>.",
+      "configDesc": "Lägg till detta i din <code>claude_desktop_config.json</code> under <code>mcpServers</code>.",
       "copy": "Kopiera",
       "copied": "Kopierad!",
       "done": "Klart, jag har sparat min token"

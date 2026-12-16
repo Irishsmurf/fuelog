@@ -484,7 +484,7 @@
       "warning": "Ní thaispeánfar an comhartha seo arís. Cóipeáil anois é.",
       "tokenLabel": "Do Chomhartha API",
       "configLabel": "Cumraíocht Claude Desktop",
-      "configDesc": "Cuir sé seo le do <code class=\"bg-gray-100 dark:bg-gray-700 px-1 rounded\">claude_desktop_config.json</code> faoi <code class=\"bg-gray-100 dark:bg-gray-700 px-1 rounded\">mcpServers</code>.",
+      "configDesc": "Cuir sé seo le do <code>claude_desktop_config.json</code> faoi <code>mcpServers</code>.",
       "copy": "Cóipeáil",
       "copied": "Cóipeáilte!",
       "done": "Déanta, tá mo chomhartha sábháilte agam"

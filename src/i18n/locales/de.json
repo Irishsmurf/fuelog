@@ -461,7 +461,7 @@
   },
   "apiTokens": {
     "title": "API-Zugang",
-    "subtitle": "Verbinden Sie Claude und andere LLMs über MCP mit Ihren Kraftstoffdaten",
+    "subtitle": "Verbinde Claude und andere LLMs über MCP mit deinen Kraftstoffdaten",
     "newToken": "Neues Token",
     "createToken": "Neues API-Token erstellen",
     "tokenName": "Token-Name",
@@ -478,13 +478,13 @@
     "cancel": "Abbrechen",
     "loadingTokens": "Tokens werden geladen…",
     "noTokens": "Noch keine API-Tokens",
-    "noTokensSubtext": "Generieren Sie ein Token, um Claude Desktop oder ein MCP-kompatibles LLM mit Ihren Fuelog-Daten zu verbinden.",
+    "noTokensSubtext": "Generiere ein Token, um Claude Desktop oder ein MCP-kompatibles LLM mit deinen Fuelog-Daten zu verbinden.",
     "reveal": {
       "title": "API-Token erstellt",
-      "warning": "Dieses Token wird nicht erneut angezeigt. Kopieren Sie es jetzt.",
-      "tokenLabel": "Ihr API-Token",
+      "warning": "Dieses Token wird nicht erneut angezeigt. Kopiere es jetzt.",
+      "tokenLabel": "Dein API-Token",
       "configLabel": "Claude Desktop Konfiguration",
-      "configDesc": "Füge dies in deine <code class=\"bg-gray-100 dark:bg-gray-700 px-1 rounded\">claude_desktop_config.json</code> unter <code class=\"bg-gray-100 dark:bg-gray-700 px-1 rounded\">mcpServers</code> ein.",
+      "configDesc": "Füge dies in deine <code>claude_desktop_config.json</code> unter <code>mcpServers</code> ein.",
       "copy": "Kopieren",
       "copied": "Kopiert!",
       "done": "Fertig, ich habe mein Token gespeichert"
@@ -499,9 +499,9 @@
       "never": "Nie"
     },
     "errors": {
-      "enterName": "Bitte geben Sie einen Namen für dieses Token ein.",
-      "selectScope": "Wählen Sie mindestens eine Berechtigung aus.",
-      "failedCreate": "Fehler beim Erstellen des Tokens. Bitte versuchen Sie es erneut.",
+      "enterName": "Bitte gib einen Namen für dieses Token ein.",
+      "selectScope": "Wähle mindestens eine Berechtigung aus.",
+      "failedCreate": "Fehler beim Erstellen des Tokens. Bitte versuche es erneut.",
       "permissionDenied": "Zugriff verweigert — die Firestore-Regeln für die apiTokens-Sammlung sind möglicherweise noch nicht bereitgestellt. Siehe docs/MCP.md für Einrichtungsanweisungen."
     }
   },

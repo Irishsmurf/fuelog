@@ -484,7 +484,7 @@
       "warning": "이 토큰은 다시 표시되지 않습니다. 지금 복사하세요.",
       "tokenLabel": "내 API 토큰",
       "configLabel": "Claude Desktop 설정",
-      "configDesc": "이것을 <code class=\"bg-gray-100 dark:bg-gray-700 px-1 rounded\">claude_desktop_config.json</code>의 <code class=\"bg-gray-100 dark:bg-gray-700 px-1 rounded\">mcpServers</code> 아래에 추가하세요.",
+      "configDesc": "이것을 <code>claude_desktop_config.json</code>의 <code>mcpServers</code> 아래에 추가하세요.",
       "copy": "복사",
       "copied": "복사됨!",
       "done": "완료, 토큰을 저장했습니다"

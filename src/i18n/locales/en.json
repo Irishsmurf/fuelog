@@ -484,7 +484,7 @@
       "warning": "This token will not be shown again. Copy it now.",
       "tokenLabel": "Your API Token",
       "configLabel": "Claude Desktop Config",
-      "configDesc": "Add this to your <code class=\"bg-gray-100 dark:bg-gray-700 px-1 rounded\">claude_desktop_config.json</code> under <code class=\"bg-gray-100 dark:bg-gray-700 px-1 rounded\">mcpServers</code>.",
+      "configDesc": "Add this to your <code>claude_desktop_config.json</code> under <code>mcpServers</code>.",
       "copy": "Copy",
       "copied": "Copied!",
       "done": "Done, I've saved my token"

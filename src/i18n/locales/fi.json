@@ -484,7 +484,7 @@
       "warning": "Tätä avainta ei näytetä uudelleen. Kopioi se nyt.",
       "tokenLabel": "API-avaimesi",
       "configLabel": "Claude Desktop -konfiguraatio",
-      "configDesc": "Lisää tämä tiedostoosi <code class=\"bg-gray-100 dark:bg-gray-700 px-1 rounded\">claude_desktop_config.json</code> osioon <code class=\"bg-gray-100 dark:bg-gray-700 px-1 rounded\">mcpServers</code>.",
+      "configDesc": "Lisää tämä tiedostoosi <code>claude_desktop_config.json</code> osioon <code>mcpServers</code>.",
       "copy": "Kopioi",
       "copied": "Kopioitu!",
       "done": "Valmis, tallensin avaimen"

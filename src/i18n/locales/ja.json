@@ -484,7 +484,7 @@
       "warning": "このトークンは再表示されません。今すぐコピーしてください。",
       "tokenLabel": "あなたのAPIトークン",
       "configLabel": "Claude Desktop設定",
-      "configDesc": "これを <code class=\"bg-gray-100 dark:bg-gray-700 px-1 rounded\">claude_desktop_config.json</code> の <code class=\"bg-gray-100 dark:bg-gray-700 px-1 rounded\">mcpServers</code> の下に追加してください。",
+      "configDesc": "これを <code>claude_desktop_config.json</code> の <code>mcpServers</code> の下に追加してください。",
       "copy": "コピー",
       "copied": "コピーしました！",
       "done": "完了、トークンを保存しました"

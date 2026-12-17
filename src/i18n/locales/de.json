@@ -138,6 +138,17 @@
     "ai": {
       "mismatchWarning": "Hinweis: Liter × Einzelpreis ({{computed}}) weicht vom Gesamtbetrag ({{total}}) ab. Bitte überprüfe die Werte."
     },
+    "quickParse": {
+      "label": "Schnelle Text- oder Spracheingabe",
+      "placeholder": "z. B. 58 Euro bei Circle K für 34.2L odo 84210",
+      "apply": "Ausfüllen",
+      "voiceStart": "Spracheingabe starten",
+      "voiceStop": "Spracheingabe stoppen",
+      "listening": "Höre zu...",
+      "applied": "{{count}} Feld(er) ausgefüllt — vor dem Speichern prüfen.",
+      "noMatch": "Keine Tankwerte gefunden — versuche z. B. \"58 Euro Circle K 34.2L odo 84210\".",
+      "voiceError": "Die Spracheingabe ist gerade nicht verfügbar. Bitte tippe es stattdessen ein."
+    },
     "viewInHistory": "Im Verlauf anzeigen"
   },
   "history": {

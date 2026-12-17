@@ -138,6 +138,17 @@
     "ai": {
       "mismatchWarning": "Aviso: litros × precio unitario ({{computed}}) difiere del total ({{total}}). Por favor, revisa los valores."
     },
+    "quickParse": {
+      "label": "Entrada rápida por texto o voz",
+      "placeholder": "p. ej., Gasté 58 euros en Circle K por 34.2L odo 84210",
+      "apply": "Rellenar",
+      "voiceStart": "Iniciar entrada de voz",
+      "voiceStop": "Detener entrada de voz",
+      "listening": "Escuchando...",
+      "applied": "{{count}} campo(s) rellenado(s) — revisa antes de guardar.",
+      "noMatch": "No se encontraron datos de repostaje — prueba p. ej. \"58 euros Circle K 34.2L odo 84210\".",
+      "voiceError": "La entrada de voz no está disponible en este momento. Por favor, escríbelo en su lugar."
+    },
     "viewInHistory": "Ver en el Historial"
   },
   "history": {

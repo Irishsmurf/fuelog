@@ -1,5 +1,5 @@
 // src/pages/QuickLogPage.tsx
-import { buildCanonicalBrandList, currencySymbolOf, normalizeBrandName } from '@fuelog/core';
+import { buildCanonicalBrandList, currencySymbolOf, normalizeBrandName, type ParsedQuickFuelEntry } from '@fuelog/core';
 import { JSX, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useInRouterContext, useSearchParams } from 'react-router-dom';
@@ -13,11 +13,13 @@ import { useLocationPin } from '../hooks/useLocationPin';
 import { useReceiptExtraction } from '../hooks/useReceiptExtraction';
 import { useQuickLogSubmit } from '../hooks/useQuickLogSubmit';
 import ReceiptAISection from '../components/ReceiptAISection';
+import QuickParseBar from '../components/quicklog/QuickParseBar';
 import VehicleAndBrandFields from '../components/quicklog/VehicleAndBrandFields';
 import LocationSection from '../components/quicklog/LocationSection';
 import FuelDetailsSection from '../components/quicklog/FuelDetailsSection';
 import SaveControls from '../components/quicklog/SaveControls';
 import NoVehiclesPrompt, { LoadingVehicles } from '../components/quicklog/NoVehiclesPrompt';
+import { COMMON_CURRENCIES } from '../utils/currencyApi';
 import type { MessageState } from '../components/quicklog/types';
 import type { Vehicle } from '../utils/types';
 
@@ -109,6 +111,39 @@ function QuickLogPageInner({ initialVehicleId }: { initialVehicleId: string }): 
     t,
   });
 
+  const handleQuickParseApply = (parsed: ParsedQuickFuelEntry): number => {
+    let applied = 0;
+    if (parsed.cost != null) {
+      fields.setCost(parsed.cost.toString());
+      applied += 1;
+    }
+    if (parsed.currency != null && COMMON_CURRENCIES.some((c) => c.code === parsed.currency)) {
+      rate.setCurrency(parsed.currency);
+      applied += 1;
+    }
+    if (parsed.fuelAmountLiters != null) {
+      fields.setFuelAmountLiters(parsed.fuelAmountLiters.toString());
+      applied += 1;
+    }
+    if (parsed.odometerKm != null) {
+      fields.setOdometerKm(parsed.odometerKm.toString());
+      applied += 1;
+    }
+    if (parsed.distanceKm != null) {
+      fields.setDistanceKm(parsed.distanceKm.toString());
+      applied += 1;
+    }
+    if (parsed.brand != null) {
+      fields.setBrand(parsed.brand);
+      applied += 1;
+    }
+    if (parsed.fillType != null) {
+      fields.setFillType(parsed.fillType);
+      applied += 1;
+    }
+    return applied;
+  };
+
   return (
     <div className="min-h-screen pb-24 pt-6 px-4 relative transition-colors duration-500">
       <div className="container mx-auto max-w-lg relative z-10">
@@ -123,6 +158,13 @@ function QuickLogPageInner({ initialVehicleId }: { initialVehicleId: string }): 
             <NoVehiclesPrompt />
           ) : (
             <form onSubmit={handleSubmit} noValidate className="space-y-6">
+              <QuickParseBar
+                knownBrands={knownBrands}
+                homeCurrency={homeCurrency}
+                isSaving={isSaving}
+                onApply={handleQuickParseApply}
+              />
+
               <VehicleAndBrandFields
                 vehicles={vehicles}
                 vehicleId={vehicleId}

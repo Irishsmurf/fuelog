@@ -138,6 +138,17 @@
     "ai": {
       "mismatchWarning": "Huomio: litrat × yksikköhinta ({{computed}}) eroaa loppusummasta ({{total}}). Tarkista luvut."
     },
+    "quickParse": {
+      "label": "Nopea teksti- tai äänisyöttö",
+      "placeholder": "esim. 58 euroa, Circle K, 34.2L, odo 84210",
+      "apply": "Täytä",
+      "voiceStart": "Aloita äänisyöttö",
+      "voiceStop": "Lopeta äänisyöttö",
+      "listening": "Kuunnellaan...",
+      "applied": "{{count}} kenttä(ä) täytetty — tarkista ennen tallentamista.",
+      "noMatch": "Tankkaustietoja ei löytynyt — kokeile esim. \"58 euroa Circle K 34.2L odo 84210\".",
+      "voiceError": "Äänisyöttö ei ole juuri nyt käytettävissä. Kirjoita teksti sen sijaan."
+    },
     "viewInHistory": "Näytä historiassa"
   },
   "history": {

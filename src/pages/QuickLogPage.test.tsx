@@ -36,6 +36,9 @@ const mockT = (key: string, opts?: Record<string, unknown>) => {
   if (key === 'quickLog.fields.repeatLast' && opts) {
     return `quickLog.fields.repeatLast:${opts.brand ?? ''}`;
   }
+  if (key === 'quickLog.quickParse.applied' && opts) {
+    return `quickLog.quickParse.applied:${opts.count ?? ''}`;
+  }
   const template = opts && 'defaultValue' in opts ? (opts.defaultValue as string) : key;
   if (!opts) return template;
   return template.replace(/\{\{(\w+)\}\}/g, (_match, name) => String(opts[name] ?? ''));
@@ -1269,5 +1272,51 @@ describe('QuickLogPage', () => {
     expect(screen.queryByText(/receipt\.currency/)).not.toBeInTheDocument();
     expect(screen.queryByText(/receipt\.unitPrice/)).not.toBeInTheDocument();
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  it('parses natural-language entry in QuickParseBar to fill cost, currency, fuel, odometer, brand and fetch exchange rate', async () => {
+    vi.mocked(fetchExchangeRate).mockResolvedValue(1.18);
+
+    renderPage();
+
+    const parseInput = await screen.findByLabelText('quickLog.quickParse.label');
+    fireEvent.change(parseInput, {
+      target: { value: 'Spent 58 GBP at Circle K for 34.2L odo 84210' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'quickLog.quickParse.apply' }));
+
+    expect((document.getElementById('cost') as HTMLInputElement).value).toBe('58');
+    expect((document.getElementById('fuelAmount') as HTMLInputElement).value).toBe('34.2');
+    expect((document.getElementById('odometer') as HTMLInputElement).value).toBe('84210');
+    expect((document.getElementById('brand') as HTMLInputElement).value).toBe('Circle K');
+    expect((document.getElementById('currency') as HTMLSelectElement).value).toBe('GBP');
+
+    await waitFor(() => expect(fetchExchangeRate).toHaveBeenCalledWith(expect.any(Date), 'GBP', 'EUR'));
+    expect(screen.getByRole('status')).toHaveTextContent('quickLog.quickParse.applied:5');
+    expect(addLog).not.toHaveBeenCalled();
+  });
+
+  it('applies QuickParseBar on Enter without submitting the form and skips unsupported currency or un-wired purpose', async () => {
+    renderPage();
+
+    const parseInput = await screen.findByLabelText('quickLog.quickParse.label');
+
+    // Purpose alone is not wired before PR 3 -> applied count 0 -> noMatch
+    fireEvent.change(parseInput, { target: { value: 'business' } });
+    fireEvent.keyDown(parseInput, { key: 'Enter', code: 'Enter' });
+    expect(screen.getByRole('status')).toHaveTextContent('quickLog.quickParse.noMatch');
+    expect(addLog).not.toHaveBeenCalled();
+
+    // Unsupported currency SEK is excluded from applied count and does not overwrite EUR; partial fill & distance are applied.
+    fireEvent.change(parseInput, { target: { value: 'Top-up 500 SEK 25L dist 300km' } });
+    fireEvent.keyDown(parseInput, { key: 'Enter', code: 'Enter' });
+
+    expect((document.getElementById('cost') as HTMLInputElement).value).toBe('500');
+    expect((document.getElementById('currency') as HTMLSelectElement).value).toBe('EUR');
+    expect((document.getElementById('fuelAmount') as HTMLInputElement).value).toBe('25');
+    expect((document.getElementById('distance') as HTMLInputElement).value).toBe('300');
+    expect(screen.getByRole('radio', { name: 'quickLog.fields.fillType_partial' })).toBeChecked();
+    expect(screen.getByRole('status')).toHaveTextContent('quickLog.quickParse.applied:4');
+    expect(addLog).not.toHaveBeenCalled();
   });
 });

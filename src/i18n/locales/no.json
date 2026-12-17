@@ -138,6 +138,17 @@
     "ai": {
       "mismatchWarning": "Obs: liter × enhetspris ({{computed}}) avviker fra totalen ({{total}}). Vennligst dobbeltsjekk tallene."
     },
+    "quickParse": {
+      "label": "Rask tekst- eller taleinndata",
+      "placeholder": "f.eks. Brukte 58 euro hos Circle K for 34.2L odo 84210",
+      "apply": "Fyll ut",
+      "voiceStart": "Start taleinndata",
+      "voiceStop": "Stopp taleinndata",
+      "listening": "Lytter...",
+      "applied": "Fylte ut {{count}} felt — se over før lagring.",
+      "noMatch": "Fant ingen drivstoffverdier — prøv f.eks. \"58 euro Circle K 34.2L odo 84210\".",
+      "voiceError": "Taleinndata er ikke tilgjengelig akkurat nå. Skriv det inn i stedet."
+    },
     "viewInHistory": "Vis i historikk"
   },
   "history": {

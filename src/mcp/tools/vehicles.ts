@@ -114,7 +114,7 @@ export function registerVehicleTools(server: McpServer, userId: string, identity
   });
 
   server.registerTool('delete_vehicle', {
-    description: 'Permanently delete a vehicle with no fuel logs. Vehicles with logs must be archived instead.',
+    description: 'Permanently delete a vehicle with no fuel or maintenance logs. Vehicles with logs must be archived instead.',
     inputSchema: {
       vehicleId: z.string().describe('The ID of the vehicle to delete'),
       confirm: z.literal(true).describe('Must be true to confirm deletion'),
@@ -127,15 +127,23 @@ export function registerVehicleTools(server: McpServer, userId: string, identity
     if (!doc.exists || doc.data()?.userId !== userId) {
       return { content: [{ type: 'text' as const, text: `Error: vehicle ${vehicleId} not found.` }], isError: true };
     }
-    const logCount = (await db.collection('fuelLogs')
-      .where('userId', '==', userId)
-      .where('vehicleId', '==', vehicleId)
-      .count().get()).data().count;
-    if (logCount > 0) {
+    const [fuelSnap, maintenanceSnap] = await Promise.all([
+      db.collection('fuelLogs')
+        .where('userId', '==', userId)
+        .where('vehicleId', '==', vehicleId)
+        .count().get(),
+      db.collection('maintenanceLogs')
+        .where('userId', '==', userId)
+        .where('vehicleId', '==', vehicleId)
+        .count().get(),
+    ]);
+    const fuelCount = fuelSnap.data().count;
+    const maintenanceCount = maintenanceSnap.data().count;
+    if (fuelCount > 0 || maintenanceCount > 0) {
       return {
         content: [{
           type: 'text' as const,
-          text: `Error: vehicle ${vehicleId} has ${logCount} fuel logs; archive it instead (update_vehicle with isArchived: true).`,
+          text: `Vehicle ${vehicleId} has ${fuelCount} fuel log(s) and ${maintenanceCount} maintenance log(s); archive it instead (update_vehicle with isArchived: true).`,
         }],
         isError: true,
       };

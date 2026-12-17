@@ -21,6 +21,9 @@ export type TokenScope = (typeof TOKEN_SCOPES)[number];
 export const FILL_TYPES = ['full', 'partial'] as const;
 export type FillType = (typeof FILL_TYPES)[number];
 
+export const TRIP_PURPOSES = ['personal', 'business', 'commute'] as const;
+export type TripPurpose = (typeof TRIP_PURPOSES)[number];
+
 export const LOG_SOURCES = ['app', 'import', 'api', 'mcp'] as const;
 export type LogSource = (typeof LOG_SOURCES)[number];
 

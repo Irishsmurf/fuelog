@@ -405,7 +405,14 @@
       "weeklyDigestDesc": "Push-avisering varje måndag med din veckovisa bränsleöversikt.",
       "disable": "Inaktivera",
       "enable": "Aktivera",
-      "permissionDenied": "Aviseringar är blockerade för denna webbplats i dina webbläsarinställningar. Aktivera dem i webbläsarens webbplatsbehörigheter och försök igen."
+      "permissionDenied": "Aviseringar är blockerade för denna webbplats i dina webbläsarinställningar. Aktivera dem i webbläsarens webbplatsbehörigheter och försök igen.",
+      "priceDropTitle": "Aviseringar om prissänkning på stationer",
+      "priceDropDescription": "Få en push-avisering när en station du använder sjunker under sitt 90-dagars medianpris.",
+      "priceDropEnabled": "Prissänkningsaviseringar aktiverade",
+      "priceDropDisabled": "Prissänkningsaviseringar inaktiverade",
+      "priceDropThresholdLabel": "Aviseringsgräns",
+      "priceDropThresholdOption": "{{pct}}% prissänkning",
+      "priceDropSaveError": "Det gick inte att spara inställningarna för prissänkningsaviseringar. Försök igen."
     }
   },
   "receipt": {

@@ -405,7 +405,14 @@
       "weeklyDigestDesc": "Notification push chaque lundi avec votre récapitulatif hebdomadaire de carburant.",
       "disable": "Désactiver",
       "enable": "Activer",
-      "permissionDenied": "Les notifications sont bloquées pour ce site dans les paramètres de votre navigateur. Activez-les dans les autorisations de site de votre navigateur, puis réessayez."
+      "permissionDenied": "Les notifications sont bloquées pour ce site dans les paramètres de votre navigateur. Activez-les dans les autorisations de site de votre navigateur, puis réessayez.",
+      "priceDropTitle": "Alertes de baisse de prix en station",
+      "priceDropDescription": "Recevez une notification push lorsqu'une station que vous utilisez passe sous son prix médian sur 90 jours.",
+      "priceDropEnabled": "Alertes de baisse de prix activées",
+      "priceDropDisabled": "Alertes de baisse de prix désactivées",
+      "priceDropThresholdLabel": "Seuil d'alerte",
+      "priceDropThresholdOption": "Baisse de {{pct}}%",
+      "priceDropSaveError": "Impossible d'enregistrer les paramètres d'alerte de baisse de prix. Veuillez réessayer."
     }
   },
   "receipt": {

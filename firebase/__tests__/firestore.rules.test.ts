@@ -232,6 +232,40 @@ describe('userProfiles', () => {
     await assertFails(updateDoc(doc(db, `userProfiles/${ALICE}`), { distanceUnit: 'yards' }));
     await assertFails(setDoc(doc(asUser(BOB), `userProfiles/${ALICE}`), { homeCurrency: 'EUR' }));
   });
+
+  it('validates priceDropAlertsEnabled and priceDropThresholdPct on create and update', async () => {
+    const db = asUser(ALICE);
+    await assertSucceeds(setDoc(doc(db, `userProfiles/${ALICE}`), {
+      homeCurrency: 'EUR',
+      priceDropAlertsEnabled: true,
+      priceDropThresholdPct: 5,
+    }));
+
+    for (const threshold of [1, 3, 5, 10, 50]) {
+      await assertSucceeds(updateDoc(doc(db, `userProfiles/${ALICE}`), {
+        priceDropAlertsEnabled: threshold !== 50,
+        priceDropThresholdPct: threshold,
+      }));
+    }
+
+    await assertSucceeds(updateDoc(doc(db, `userProfiles/${ALICE}`), {
+      priceDropAlertsEnabled: false,
+      priceDropThresholdPct: deleteField(),
+    }));
+
+    // Invalid types for priceDropAlertsEnabled on update and create
+    await assertFails(updateDoc(doc(db, `userProfiles/${ALICE}`), { priceDropAlertsEnabled: 'true' }));
+    await assertFails(updateDoc(doc(db, `userProfiles/${ALICE}`), { priceDropAlertsEnabled: 1 }));
+    await assertFails(updateDoc(doc(db, `userProfiles/${ALICE}`), { priceDropAlertsEnabled: null }));
+    await assertFails(setDoc(doc(asUser(BOB), `userProfiles/${BOB}`), { priceDropAlertsEnabled: 'true' }));
+    await assertFails(setDoc(doc(asUser(BOB), `userProfiles/${BOB}`), { priceDropAlertsEnabled: 1 }));
+
+    // Invalid/out-of-range priceDropThresholdPct on update and create
+    for (const bad of [0, -5, 51, '5', null]) {
+      await assertFails(updateDoc(doc(db, `userProfiles/${ALICE}`), { priceDropThresholdPct: bad }));
+      await assertFails(setDoc(doc(asUser(BOB), `userProfiles/${BOB}`), { priceDropThresholdPct: bad }));
+    }
+  });
 });
 
 describe('vehicles', () => {
@@ -295,6 +329,17 @@ describe('server-only collections', () => {
     await assertFails(setDoc(doc(db, 'testNotifications/n1'), { userId: ALICE }));
     await assertFails(setDoc(doc(db, `usageQuotas/${ALICE}_receipt_2026-11-16`), { uid: ALICE, count: 0 }));
     await assertFails(getDoc(doc(db, `usageQuotas/${ALICE}_receipt_2026-11-16`)));
+  });
+
+  it('denies all client access to priceDropAlerts', async () => {
+    const alertPath = `priceDropAlerts/${ALICE}_node_1`;
+    await seed(alertPath, { userId: ALICE, stationId: 'node_1', dropPct: 6 });
+
+    const db = asUser(ALICE);
+    await assertFails(getDoc(doc(db, alertPath)));
+    await assertFails(setDoc(doc(db, `priceDropAlerts/${ALICE}_node_2`), { userId: ALICE, stationId: 'node_2' }));
+    await assertFails(updateDoc(doc(db, alertPath), { dropPct: 10 }));
+    await assertFails(deleteDoc(doc(db, alertPath)));
   });
 });
 

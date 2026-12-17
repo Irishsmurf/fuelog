@@ -405,7 +405,14 @@
       "weeklyDigestDesc": "Push notification every Monday with your weekly fuel summary.",
       "disable": "Disable",
       "enable": "Enable",
-      "permissionDenied": "Notifications are blocked for this site in your browser settings. Enable them in your browser's site permissions, then try again."
+      "permissionDenied": "Notifications are blocked for this site in your browser settings. Enable them in your browser's site permissions, then try again.",
+      "priceDropTitle": "Station price-drop alerts",
+      "priceDropDescription": "Get a push alert when a station you use drops below its 90-day median price.",
+      "priceDropEnabled": "Price-drop alerts enabled",
+      "priceDropDisabled": "Price-drop alerts disabled",
+      "priceDropThresholdLabel": "Alert threshold",
+      "priceDropThresholdOption": "{{pct}}% drop",
+      "priceDropSaveError": "Could not save price-drop alert settings. Please try again."
     }
   },
   "receipt": {

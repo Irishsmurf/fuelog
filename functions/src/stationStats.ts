@@ -12,7 +12,10 @@
 // once by recording its id in `triggerEvents` inside the same transaction.
 
 import { onDocumentWritten } from 'firebase-functions/v2/firestore';
+import * as logger from 'firebase-functions/logger';
 import { getFirestore, Timestamp, type Firestore } from 'firebase-admin/firestore';
+import { getMessaging } from 'firebase-admin/messaging';
+import { notifyPriceDropSubscribers } from './priceDropAlerts';
 
 export interface PriceContribution {
     stationId: string;
@@ -37,6 +40,7 @@ interface LogFields {
     cost?: number;
     fuelAmountLiters?: number;
     homeCurrency?: string;
+    source?: string;
     timestamp?: { toMillis(): number };
 }
 
@@ -192,10 +196,27 @@ export async function rebuildAllStationStats(db: Firestore, apply: boolean, log:
 }
 
 export const updateStationStats = onDocumentWritten('fuelLogs/{logId}', async (event) => {
-    await handleLogWrite(
-        getFirestore(),
-        event.id,
-        event.data?.before.data() as LogFields | undefined,
-        event.data?.after.data() as LogFields | undefined,
-    );
+    const db = getFirestore();
+    const before = event.data?.before.data() as LogFields | undefined;
+    const after = event.data?.after.data() as LogFields | undefined;
+    const status = await handleLogWrite(db, event.id, before, after);
+    if (status === 'applied' && after?.stationId && after?.userId) {
+        try {
+            const home = await homeCurrencyOf(db, after.userId);
+            const added = contributionOf(after, home);
+            if (added) {
+                await notifyPriceDropSubscribers(db, getMessaging(), {
+                    logId: event.params.logId,
+                    stationId: added.stationId,
+                    loggerUserId: after.userId,
+                    newPricePerLitre: added.pricePerLitre,
+                    currency: added.currency,
+                    timestampMs: added.at || Date.now(),
+                    source: after.source,
+                });
+            }
+        } catch (err) {
+            logger.error('Failed to dispatch price drop alerts', err);
+        }
+    }
 });

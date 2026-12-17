@@ -288,6 +288,41 @@ describe('AuthContext', () => {
         expect(setDoc).toHaveBeenCalledWith(undefined, { monthlyBudget: 200 }, { merge: true });
     });
 
+    it('preserves priceDropAlertsEnabled and priceDropThresholdPct from userProfile snapshots', async () => {
+        vi.mocked(onAuthStateChanged).mockImplementation((_auth, callback) => {
+            (callback as (u: User | null) => void)({ uid: 'user-1' } as User);
+            return vi.fn();
+        });
+        vi.mocked(onSnapshot).mockImplementation((_ref, onNext) => {
+            (onNext as (snap: { id: string; exists: () => boolean; data: () => unknown }) => void)({
+                id: 'user-1',
+                exists: () => true,
+                data: () => ({
+                    homeCurrency: 'EUR',
+                    tester_group: false,
+                    priceDropAlertsEnabled: true,
+                    priceDropThresholdPct: 10,
+                }),
+            });
+            return vi.fn();
+        });
+        const PriceDropReader = () => {
+            const { profile } = useAuth();
+            return (
+                <div>
+                    <span data-testid="pd-enabled">{String(profile?.priceDropAlertsEnabled)}</span>
+                    <span data-testid="pd-threshold">{String(profile?.priceDropThresholdPct)}</span>
+                </div>
+            );
+        };
+
+        render(<AuthProvider><PriceDropReader /></AuthProvider>);
+        await waitFor(() => {
+            expect(screen.getByTestId('pd-enabled').textContent).toBe('true');
+            expect(screen.getByTestId('pd-threshold').textContent).toBe('10');
+        });
+    });
+
     it('throws when useAuth is used outside of an AuthProvider', () => {
         const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
         expect(() => render(<TestComponent />)).toThrow('useAuth must be used within an AuthProvider');

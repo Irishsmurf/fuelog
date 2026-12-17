@@ -405,7 +405,14 @@
       "weeklyDigestDesc": "Push-varsel hver mandag med ditt ukentlige drivstoffsammendrag.",
       "disable": "Deaktiver",
       "enable": "Aktiver",
-      "permissionDenied": "Varsler er blokkert for dette nettstedet i nettleserinnstillingene dine. Aktiver dem i nettleserens nettstedstillatelser, og prøv igjen."
+      "permissionDenied": "Varsler er blokkert for dette nettstedet i nettleserinnstillingene dine. Aktiver dem i nettleserens nettstedstillatelser, og prøv igjen.",
+      "priceDropTitle": "Prisfallvarsler for stasjoner",
+      "priceDropDescription": "Få et push-varsel når en stasjon du bruker faller under sin 90-dagers medianpris.",
+      "priceDropEnabled": "Prisfallvarsler aktivert",
+      "priceDropDisabled": "Prisfallvarsler deaktivert",
+      "priceDropThresholdLabel": "Varselgrense",
+      "priceDropThresholdOption": "{{pct}}% prisfall",
+      "priceDropSaveError": "Kunne ikke lagre innstillingene for prisfallvarsler. Prøv igjen."
     }
   },
   "receipt": {

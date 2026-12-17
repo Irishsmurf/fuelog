@@ -405,7 +405,14 @@
       "weeklyDigestDesc": "Push-Benachrichtigung jeden Montag mit Ihrer wöchentlichen Kraftstoffzusammenfassung.",
       "disable": "Deaktivieren",
       "enable": "Aktivieren",
-      "permissionDenied": "Benachrichtigungen sind für diese Website in Ihren Browsereinstellungen blockiert. Aktivieren Sie sie in den Website-Berechtigungen Ihres Browsers und versuchen Sie es erneut."
+      "permissionDenied": "Benachrichtigungen sind für diese Website in Ihren Browsereinstellungen blockiert. Aktivieren Sie sie in den Website-Berechtigungen Ihres Browsers und versuchen Sie es erneut.",
+      "priceDropTitle": "Preissenkungsalarme für Tankstellen",
+      "priceDropDescription": "Erhalte eine Push-Benachrichtigung, wenn eine von dir genutzte Tankstelle unter den eigenen 90-Tage-Medianpreis fällt.",
+      "priceDropEnabled": "Preissenkungsalarme aktiviert",
+      "priceDropDisabled": "Preissenkungsalarme deaktiviert",
+      "priceDropThresholdLabel": "Alarmschwelle",
+      "priceDropThresholdOption": "{{pct}}% Preissenkung",
+      "priceDropSaveError": "Einstellungen für Preissenkungsalarme konnten nicht gespeichert werden. Bitte versuche es erneut."
     }
   },
   "receipt": {

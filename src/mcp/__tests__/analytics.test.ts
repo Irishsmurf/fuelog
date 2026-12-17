@@ -154,7 +154,7 @@ describe('MCP analytics tools and resources (interval efficiency)', () => {
   it('uses aggregateIntervalEfficiency in get_analytics and compare_vehicles (excluding trailing partial)', async () => {
     const tools: Record<string, (args: Record<string, unknown>) => Promise<{ content: { text: string }[] }>> = {};
     const server = { registerTool: (name: string, _def: unknown, fn: (typeof tools)[string]) => { tools[name] = fn; } };
-    registerAnalyticsTools(server as unknown as McpServer, 'u1');
+    registerAnalyticsTools(server as unknown as McpServer, 'u1', { userId: 'u1', scopes: ['read:logs'], tokenId: 't1' });
 
     // Valid intervals: l1 (500/40) + (l2+l3 = 500/50) => 1000 / 90 = 11.111... km/L; l4 trailing partial excluded
     const analyticsRes = JSON.parse((await tools.get_analytics({})).content[0].text);
@@ -252,7 +252,7 @@ describe('MCP analytics tools and resources (interval efficiency)', () => {
 
     const tools: Record<string, (args: Record<string, unknown>) => Promise<{ content: { text: string }[] }>> = {};
     const server = { registerTool: (name: string, _def: unknown, fn: (typeof tools)[string]) => { tools[name] = fn; } };
-    registerAnalyticsTools(server as unknown as McpServer, 'u1');
+    registerAnalyticsTools(server as unknown as McpServer, 'u1', { userId: 'u1', scopes: ['read:logs'], tokenId: 't1' });
 
     const res = JSON.parse((await tools.get_driver_insights({})).content[0].text);
     expect(res.homeCurrency).toBe('EUR');
@@ -353,7 +353,7 @@ describe('MCP analytics tools and resources (interval efficiency)', () => {
 
     const tools: Record<string, (args: Record<string, unknown>) => Promise<{ content: { text: string }[] }>> = {};
     const server = { registerTool: (name: string, _def: unknown, fn: (typeof tools)[string]) => { tools[name] = fn; } };
-    registerAnalyticsTools(server as unknown as McpServer, 'u1');
+    registerAnalyticsTools(server as unknown as McpServer, 'u1', { userId: 'u1', scopes: ['read:logs'], tokenId: 't1' });
 
     const res = JSON.parse((await tools.get_driver_insights({})).content[0].text);
     expect(state.getAllCalls).toEqual([['s1', 's2']]);
@@ -409,13 +409,19 @@ describe('MCP analytics tools and resources (interval efficiency)', () => {
 
     const tools: Record<string, (args: Record<string, unknown>) => Promise<{ content: { text: string }[]; isError?: boolean }>> = {};
     const server = { registerTool: (name: string, _def: unknown, fn: (typeof tools)[string]) => { tools[name] = fn; } };
-    registerAnalyticsTools(server as unknown as McpServer, 'u1');
+    registerAnalyticsTools(server as unknown as McpServer, 'u1', {
+      userId: 'u1',
+      scopes: ['read:logs', 'read:vehicles'],
+      tokenId: 't1',
+    });
 
     // Defaults to current UTC year (2026) and includes all purposes
     const allRes = JSON.parse((await tools.get_tax_expense_summary({})).content[0].text);
     expect(allRes).toMatchObject({
       year: 2026,
       homeCurrency: 'GBP',
+      currencies: ['GBP'],
+      mixedCurrencies: false,
       vehicleId: null,
       purposeFilter: null,
       entryCount: 3,
@@ -450,11 +456,54 @@ describe('MCP analytics tools and resources (interval efficiency)', () => {
       expect(errRes.isError).toBe(true);
     }
 
-    // Registered in createMcpServer only with read:logs
-    const withScope = createMcpServer({ userId: 'u1', scopes: ['read:logs'], tokenId: 't1' });
-    const withoutScope = createMcpServer({ userId: 'u1', scopes: ['read:vehicles'], tokenId: 't1' });
-    const toolNames = (s: unknown) => Object.keys((s as { _registeredTools: Record<string, unknown> })._registeredTools ?? {});
-    expect(toolNames(withScope)).toContain('get_tax_expense_summary');
-    expect(toolNames(withoutScope)).not.toContain('get_tax_expense_summary');
+    // Scope enforcement: get_tax_expense_summary requires BOTH read:logs and read:vehicles
+    const callSummary = async (scopes: string[] | undefined) => {
+      const scopedTools: Record<string, (args: Record<string, unknown>) => Promise<{ content: { text: string }[]; isError?: boolean }>> = {};
+      const scopedServer = {
+        registerTool: (name: string, _def: unknown, fn: (typeof scopedTools)[string]) => { scopedTools[name] = fn; },
+      };
+      registerAnalyticsTools(
+        scopedServer as unknown as McpServer,
+        'u1',
+        scopes ? { userId: 'u1', scopes, tokenId: 't1' } : undefined,
+      );
+      return {
+        scopedTools,
+        summaryRes: await scopedTools.get_tax_expense_summary({}),
+      };
+    };
+
+    const logsOnly = await callSummary(['read:logs']);
+    expect(logsOnly.summaryRes.isError).toBe(true);
+    expect(logsOnly.summaryRes.content[0].text).toBe('Unauthorized: requires read:logs and read:vehicles scopes.');
+    // Fuel-only analytics tools remain usable with read:logs only
+    expect((await logsOnly.scopedTools.get_analytics({})).isError).toBeUndefined();
+    expect((await logsOnly.scopedTools.get_driver_insights({})).isError).toBeUndefined();
+
+    const vehiclesOnly = await callSummary(['read:vehicles']);
+    expect(vehiclesOnly.summaryRes.isError).toBe(true);
+    expect(vehiclesOnly.summaryRes.content[0].text).toBe('Unauthorized: requires read:logs and read:vehicles scopes.');
+    expect((await vehiclesOnly.scopedTools.get_analytics({})).isError).toBe(true);
+    expect((await vehiclesOnly.scopedTools.compare_vehicles({})).isError).toBe(true);
+    expect((await vehiclesOnly.scopedTools.get_driver_insights({})).isError).toBe(true);
+
+    const noIdentity = await callSummary(undefined);
+    expect(noIdentity.summaryRes.isError).toBe(true);
+
+    // createMcpServer scope wiring
+    const withBoth = createMcpServer({ userId: 'u1', scopes: ['read:logs', 'read:vehicles'], tokenId: 't1' });
+    const withLogsOnly = createMcpServer({ userId: 'u1', scopes: ['read:logs'], tokenId: 't1' });
+    const withVehiclesOnly = createMcpServer({ userId: 'u1', scopes: ['read:vehicles'], tokenId: 't1' });
+    type RegisteredToolMap = Record<string, { handler: (args: Record<string, unknown>, extra: unknown) => Promise<{ content: { text: string }[]; isError?: boolean }> }>;
+    const registeredToolsOf = (s: unknown) => (s as { _registeredTools: RegisteredToolMap })._registeredTools ?? {};
+    const toolNames = (s: unknown) => Object.keys(registeredToolsOf(s));
+
+    expect(toolNames(withBoth)).toContain('get_tax_expense_summary');
+    expect(toolNames(withVehiclesOnly)).not.toContain('get_tax_expense_summary');
+    const bothServerRes = await registeredToolsOf(withBoth).get_tax_expense_summary.handler({}, {});
+    expect(bothServerRes.isError).toBeUndefined();
+    const logsOnlyServerRes = await registeredToolsOf(withLogsOnly).get_tax_expense_summary.handler({}, {});
+    expect(logsOnlyServerRes.isError).toBe(true);
+    expect(logsOnlyServerRes.content[0].text).toBe('Unauthorized: requires read:logs and read:vehicles scopes.');
   });
 });

@@ -1,6 +1,6 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
-import { Timestamp } from 'firebase-admin/firestore';
+import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { getAdminDb } from '../firebase-admin.js';
 import type { TokenIdentity } from '../auth.js';
 import { hasScope } from '../auth.js';
@@ -15,6 +15,7 @@ import {
   fetchLatestOdometerByVehicle,
   fetchMaintenanceRecords,
   fetchUserHomeCurrency,
+  isValidDocId,
   parseOptionalTimestamp,
   verifyVehicleOwned,
 } from '../maintenanceData.js';
@@ -192,6 +193,179 @@ export function registerMaintenanceTools(
       const ref = await db.collection('maintenanceLogs').add(data);
       return {
         content: [{ type: 'text' as const, text: `Maintenance log created with ID: ${ref.id}` }],
+      };
+    },
+  );
+
+  server.registerTool(
+    'edit_maintenance_log',
+    {
+      description: 'Update fields of an existing vehicle maintenance log entry.',
+      inputSchema: {
+        logId: z.string().describe('The ID of the maintenance log entry to update'),
+        vehicleId: z.string().optional().describe('Vehicle ID to associate this maintenance log with'),
+        category: z.enum(MAINTENANCE_CATEGORIES).optional().describe('Maintenance category'),
+        title: z.string().optional().describe('Short title describing the work or expense'),
+        cost: z.number().finite().nonnegative().optional().describe('Cost in home currency'),
+        odometerKm: z.number().finite().nonnegative().nullable().optional().describe('Vehicle odometer reading in kilometres, or null to clear'),
+        nextDueOdometerKm: z.number().finite().nonnegative().nullable().optional().describe('Next service due odometer reading in kilometres, or null to clear'),
+        nextDueDate: z.string().nullable().optional().describe('Next service due date (ISO 8601 string), or null to clear'),
+        provider: z.string().nullable().optional().describe('Garage or service provider name, or null to clear'),
+        notes: z.string().nullable().optional().describe('Optional service notes, or null to clear'),
+        purpose: z.enum(TRIP_PURPOSES).nullable().optional().describe('Trip purpose (personal, business, commute), or null to clear'),
+        timestamp: z.string().optional().describe('ISO 8601 datetime for the maintenance event'),
+      },
+    },
+    async (args) => {
+      if (!hasScope(identity, 'write:vehicles')) return UNAUTHORIZED;
+
+      const logId = typeof args.logId === 'string' ? args.logId : '';
+      if (!isValidDocId(logId)) {
+        return textErr('Error: invalid logId.');
+      }
+
+      const updates: Record<string, unknown> = {};
+      let targetVehicleId: string | undefined;
+
+      if (args.vehicleId !== undefined) {
+        const vehicleId = typeof args.vehicleId === 'string' ? args.vehicleId.trim() : '';
+        if (!vehicleId || vehicleId.length > 128 || !isValidDocId(vehicleId)) {
+          return textErr('Error: vehicleId must be 1–128 characters.');
+        }
+        targetVehicleId = vehicleId;
+        updates.vehicleId = vehicleId;
+      }
+
+      if (args.category !== undefined) {
+        if (!VALID_CATEGORIES.has(args.category)) {
+          return textErr(`Error: invalid maintenance category "${String(args.category)}".`);
+        }
+        updates.category = args.category;
+      }
+
+      if (args.title !== undefined) {
+        const title = typeof args.title === 'string' ? args.title.trim() : '';
+        if (!title || title.length > 200) {
+          return textErr('Error: title must be 1–200 characters.');
+        }
+        updates.title = title;
+      }
+
+      if (args.cost !== undefined) {
+        if (typeof args.cost !== 'number' || !Number.isFinite(args.cost) || args.cost < 0) {
+          return textErr('Error: cost must be a finite non-negative number.');
+        }
+        updates.cost = args.cost;
+      }
+
+      if (args.odometerKm !== undefined) {
+        if (args.odometerKm === null) {
+          updates.odometerKm = FieldValue.delete();
+        } else if (typeof args.odometerKm !== 'number' || !Number.isFinite(args.odometerKm) || args.odometerKm < 0) {
+          return textErr('Error: odometerKm must be a finite non-negative number.');
+        } else {
+          updates.odometerKm = args.odometerKm;
+        }
+      }
+
+      if (args.nextDueOdometerKm !== undefined) {
+        if (args.nextDueOdometerKm === null) {
+          updates.nextDueOdometerKm = FieldValue.delete();
+        } else if (
+          typeof args.nextDueOdometerKm !== 'number' ||
+          !Number.isFinite(args.nextDueOdometerKm) ||
+          args.nextDueOdometerKm < 0
+        ) {
+          return textErr('Error: nextDueOdometerKm must be a finite non-negative number.');
+        } else {
+          updates.nextDueOdometerKm = args.nextDueOdometerKm;
+        }
+      }
+
+      if (args.nextDueDate !== undefined) {
+        if (args.nextDueDate === null) {
+          updates.nextDueDate = FieldValue.delete();
+        } else if (typeof args.nextDueDate !== 'string') {
+          return textErr('Error: invalid ISO 8601 nextDueDate.');
+        } else {
+          const parsedNextDueDate = parseOptionalTimestamp(args.nextDueDate);
+          if (!parsedNextDueDate) {
+            return textErr('Error: invalid ISO 8601 nextDueDate.');
+          }
+          updates.nextDueDate = parsedNextDueDate;
+        }
+      }
+
+      if (args.provider !== undefined) {
+        if (args.provider === null) {
+          updates.provider = FieldValue.delete();
+        } else if (typeof args.provider !== 'string') {
+          return textErr('Error: provider must be a string or null.');
+        } else {
+          const provider = args.provider.trim();
+          if (provider.length > 200) {
+            return textErr('Error: provider must be at most 200 characters.');
+          }
+          updates.provider = provider;
+        }
+      }
+
+      if (args.notes !== undefined) {
+        if (args.notes === null) {
+          updates.notes = FieldValue.delete();
+        } else if (typeof args.notes !== 'string') {
+          return textErr('Error: notes must be a string or null.');
+        } else {
+          const notes = args.notes.trim();
+          if (notes.length > 2000) {
+            return textErr('Error: notes must be at most 2000 characters.');
+          }
+          updates.notes = notes;
+        }
+      }
+
+      if (args.purpose !== undefined) {
+        if (args.purpose === null) {
+          updates.purpose = FieldValue.delete();
+        } else if (!VALID_TRIP_PURPOSES.has(args.purpose)) {
+          return textErr(`Error: invalid trip purpose "${String(args.purpose)}".`);
+        } else {
+          updates.purpose = args.purpose;
+        }
+      }
+
+      if (args.timestamp !== undefined) {
+        if (typeof args.timestamp !== 'string') {
+          return textErr('Error: invalid ISO 8601 timestamp.');
+        }
+        const parsedTimestamp = parseOptionalTimestamp(args.timestamp);
+        if (!parsedTimestamp) {
+          return textErr('Error: invalid ISO 8601 timestamp.');
+        }
+        updates.timestamp = parsedTimestamp;
+      }
+
+      if (Object.keys(updates).length === 0) {
+        return textErr('Error: no updatable fields provided.');
+      }
+
+      const db = getAdminDb();
+      const docRef = db.collection('maintenanceLogs').doc(logId);
+      const doc = await docRef.get();
+      if (!doc.exists || doc.data()?.userId !== userId) {
+        return textErr(`Error: maintenance log ${logId} not found.`);
+      }
+
+      if (targetVehicleId !== undefined) {
+        const owned = await verifyVehicleOwned(db, userId, targetVehicleId);
+        if (!owned) {
+          return textErr(`Error: vehicle ${targetVehicleId} not found.`);
+        }
+      }
+
+      await docRef.update(updates);
+      return {
+        content: [{ type: 'text' as const, text: `Maintenance log ${logId} updated successfully.` }],
       };
     },
   );

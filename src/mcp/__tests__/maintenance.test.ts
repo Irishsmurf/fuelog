@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { FieldValue } from 'firebase-admin/firestore';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 
 const state = vi.hoisted(() => ({
@@ -8,6 +9,7 @@ const state = vi.hoisted(() => ({
   fuelLogs: {} as Record<string, Record<string, unknown>>,
   maintenanceLogs: {} as Record<string, Record<string, unknown>>,
   addedMaintenance: [] as Record<string, unknown>[],
+  updatedMaintenance: [] as { id: string; data: Record<string, unknown> }[],
   minimalQueryStub: false,
   lastLimit: undefined as number | undefined,
   maintenanceGetCount: 0,
@@ -86,7 +88,16 @@ vi.mock('../firebase-admin.js', () => ({
                   ? { exists: true, id, data: () => d }
                   : { exists: false, id, data: () => undefined };
               }
+              if (col === 'maintenanceLogs') {
+                const d = state.maintenanceLogs[id];
+                return d
+                  ? { exists: true, id, data: () => d }
+                  : { exists: false, id, data: () => undefined };
+              }
               return { exists: false, id, data: () => undefined };
+            },
+            update: async (data: Record<string, unknown>) => {
+              state.updatedMaintenance.push({ id, data });
             },
           };
         },
@@ -148,6 +159,7 @@ describe('MCP maintenance tools', () => {
     state.fuelLogs = {};
     state.maintenanceLogs = {};
     state.addedMaintenance = [];
+    state.updatedMaintenance = [];
     state.minimalQueryStub = false;
     state.lastLimit = undefined;
     state.maintenanceGetCount = 0;
@@ -173,7 +185,13 @@ describe('MCP maintenance tools', () => {
       cost: 80,
     });
     expect(logDenied.isError).toBe(true);
+    const editDenied = await readOnly.edit_maintenance_log.fn({
+      logId: 'm1',
+      purpose: 'business',
+    });
+    expect(editDenied.isError).toBe(true);
     expect(state.addedMaintenance).toHaveLength(0);
+    expect(state.updatedMaintenance).toHaveLength(0);
   });
 
   it('lists maintenance logs with optional vehicleId filter, limit cap, and minimal stub fallback', async () => {
@@ -439,9 +457,119 @@ describe('MCP maintenance tools', () => {
       expect.arrayContaining([
         'list_maintenance',
         'log_maintenance',
+        'edit_maintenance_log',
         'get_maintenance_reminders',
       ]),
     );
+  });
+
+  it('edits maintenance logs, clears nullable fields via FieldValue.delete, and validates ownership and inputs', async () => {
+    state.maintenanceLogs = {
+      m1: {
+        userId: 'u1',
+        vehicleId: 'v1',
+        category: 'oil_change',
+        title: 'Oil & Filter',
+        cost: 90,
+        purpose: 'personal',
+        provider: 'Old Garage',
+        notes: 'Old notes',
+        odometerKm: 50000,
+        nextDueOdometerKm: 60000,
+        nextDueDate: ts('2027-01-01T00:00:00Z'),
+        timestamp: ts('2026-06-01T10:00:00Z'),
+      },
+      foreignLog: {
+        userId: 'u2',
+        vehicleId: 'foreign',
+        category: 'service',
+        title: 'Foreign log',
+        cost: 120,
+        timestamp: ts('2026-06-01T10:00:00Z'),
+      },
+    };
+
+    const tools = captureMaintenanceTools(['write:vehicles']);
+
+    // Schema rejects invalid purpose
+    expect(tools.edit_maintenance_log.def.inputSchema.purpose.safeParse('vacation').success).toBe(false);
+    expect(tools.edit_maintenance_log.def.inputSchema.purpose.safeParse('business').success).toBe(true);
+    expect(tools.edit_maintenance_log.def.inputSchema.purpose.safeParse(null).success).toBe(true);
+
+    // Rejects invalid logId, missing log, and non-owner log
+    for (const badId of ['', '   ', ' m1 ', 'maintenanceLogs/m1', '__name__', '.', '..']) {
+      const res = await tools.edit_maintenance_log.fn({ logId: badId, cost: 100 });
+      expect(res.isError).toBe(true);
+    }
+    expect((await tools.edit_maintenance_log.fn({ logId: 'missing', cost: 100 })).isError).toBe(true);
+    expect((await tools.edit_maintenance_log.fn({ logId: 'foreignLog', purpose: 'business' })).isError).toBe(true);
+
+    // Rejects invalid field updates, empty strings where invalid, foreign vehicle, and empty update payloads
+    expect((await tools.edit_maintenance_log.fn({ logId: 'm1' })).isError).toBe(true);
+    expect((await tools.edit_maintenance_log.fn({ logId: 'm1', purpose: 'vacation' })).isError).toBe(true);
+    expect((await tools.edit_maintenance_log.fn({ logId: 'm1', category: 'magic' })).isError).toBe(true);
+    expect((await tools.edit_maintenance_log.fn({ logId: 'm1', title: '   ' })).isError).toBe(true);
+    expect((await tools.edit_maintenance_log.fn({ logId: 'm1', vehicleId: '' })).isError).toBe(true);
+    expect((await tools.edit_maintenance_log.fn({ logId: 'm1', vehicleId: 'foreign' })).isError).toBe(true);
+    expect((await tools.edit_maintenance_log.fn({ logId: 'm1', cost: -1 })).isError).toBe(true);
+    expect((await tools.edit_maintenance_log.fn({ logId: 'm1', odometerKm: -5 })).isError).toBe(true);
+    expect((await tools.edit_maintenance_log.fn({ logId: 'm1', nextDueOdometerKm: Number.NaN })).isError).toBe(true);
+    expect((await tools.edit_maintenance_log.fn({ logId: 'm1', timestamp: 'not-a-date' })).isError).toBe(true);
+    expect((await tools.edit_maintenance_log.fn({ logId: 'm1', nextDueDate: '' })).isError).toBe(true);
+    expect(state.updatedMaintenance).toHaveLength(0);
+
+    // Updates fields including vehicle reassignment, timestamps, and purpose
+    const updateRes = await tools.edit_maintenance_log.fn({
+      logId: 'm1',
+      vehicleId: 'v2',
+      category: 'service',
+      title: ' Full Service ',
+      cost: 145,
+      odometerKm: 51000,
+      nextDueOdometerKm: 61000,
+      nextDueDate: '2027-06-15T00:00:00Z',
+      provider: ' Main Street Garage ',
+      notes: ' Replaced filters ',
+      purpose: 'business',
+      timestamp: '2026-06-15T09:30:00Z',
+    });
+    expect(updateRes.isError).toBeUndefined();
+    expect(state.updatedMaintenance).toHaveLength(1);
+    expect(state.updatedMaintenance[0].id).toBe('m1');
+    expect(state.updatedMaintenance[0].data).toMatchObject({
+      vehicleId: 'v2',
+      category: 'service',
+      title: 'Full Service',
+      cost: 145,
+      odometerKm: 51000,
+      nextDueOdometerKm: 61000,
+      provider: 'Main Street Garage',
+      notes: 'Replaced filters',
+      purpose: 'business',
+    });
+    expect(
+      (state.updatedMaintenance[0].data.timestamp as { toDate: () => Date }).toDate().toISOString(),
+    ).toBe('2026-06-15T09:30:00.000Z');
+    expect(
+      (state.updatedMaintenance[0].data.nextDueDate as { toDate: () => Date }).toDate().toISOString(),
+    ).toBe('2027-06-15T00:00:00.000Z');
+
+    // Clears nullable fields (including purpose) via FieldValue.delete()
+    const clearRes = await tools.edit_maintenance_log.fn({
+      logId: 'm1',
+      purpose: null,
+      odometerKm: null,
+      nextDueOdometerKm: null,
+      nextDueDate: null,
+      provider: null,
+      notes: null,
+    });
+    expect(clearRes.isError).toBeUndefined();
+    expect(state.updatedMaintenance).toHaveLength(2);
+    const clearedData = state.updatedMaintenance[1].data;
+    for (const key of ['purpose', 'odometerKm', 'nextDueOdometerKm', 'nextDueDate', 'provider', 'notes']) {
+      expect(FieldValue.delete().isEqual(clearedData[key] as FieldValue)).toBe(true);
+    }
   });
 
   it('rejects whitespace-padded, reserved __*__, and traversal doc IDs via isValidDocId', () => {

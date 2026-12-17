@@ -12,7 +12,7 @@ When making a request, include the token in the `Authorization` header:
 Authorization: Bearer <your_token_here>
 ```
 
-Tokens are scoped: `read:logs`, `write:logs`, `read:vehicles`, `write:vehicles`. Reading logs, analytics, insights, or expense summaries requires `read:logs`; reading vehicles, maintenance logs, or maintenance reminders requires `read:vehicles`; creating, updating or deleting requires the matching `write:*` scope. A token without the required scope receives `403 Forbidden`.
+Tokens are scoped: `read:logs`, `write:logs`, `read:vehicles`, `write:vehicles`. Reading logs, analytics, or insights requires `read:logs`; reading vehicles, maintenance logs, or maintenance reminders requires `read:vehicles`; reading tax-year expense summaries requires both `read:logs` and `read:vehicles`; creating, updating or deleting requires the matching `write:*` scope. A token without the required scope receives `403 Forbidden`.
 
 
 ## Base URL
@@ -219,7 +219,7 @@ Add a new vehicle to your account.
 Update details for an existing vehicle.
 
 *   **URL:** `/api/rest?type=vehicles&id=<vehicle_id>`
-*   **Method:** `PUT`
+*   **Method:** `PUT` / `PATCH`
 *   **Example (cURL):**
     ```bash
     curl -X PUT "https://<your-fuelog-app-domain>/api/rest?type=vehicles&id=veh_456" \
@@ -586,12 +586,14 @@ Get aggregated fuel and maintenance expenses for a UTC calendar year, optionally
     *   `purpose` (optional): Filter by `all` (default), `personal`, `business`, `commute`, or `untagged`.
     *   `format` (optional): `json` (default) or `csv`. When `csv`, responds with `Content-Type: text/csv; charset=utf-8` and `Content-Disposition: attachment; filename="fuelog-expenses-<year>.csv"`.
     *   `distanceUnit` (optional): `km` or `mi` for CSV `Distance` and `DistanceUnit` columns. Defaults to your profile `distanceUnit` (or `km`).
-*   **Required Scope:** `read:logs`
+*   **Required Scope:** `read:logs` and `read:vehicles`
 *   **Response (`format=json`):** `200 OK`
     ```json
     {
       "year": 2026,
       "homeCurrency": "EUR",
+      "currencies": ["EUR"],
+      "mixedCurrencies": false,
       "vehicleId": null,
       "purposeFilter": "business",
       "entryCount": 2,

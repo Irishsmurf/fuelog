@@ -104,6 +104,8 @@ export interface TaxYearExpenseOptions {
 export interface TaxYearExpenseSummary {
   year: number | null;
   homeCurrency: string;
+  currencies: string[];
+  mixedCurrencies: boolean;
   vehicleId: string | null;
   purposeFilter: ExpensePurpose | null;
   entryCount: number;
@@ -406,12 +408,14 @@ export function computeTaxYearExpenseSummary(
   );
 
   const totals = createBucketAccumulator();
+  const currencySet = new Set<string>();
   const purposeBuckets = new Map<ExpensePurpose, BucketAccumulator>();
   const vehicleBuckets = new Map<string, { vehicleName: string; acc: BucketAccumulator }>();
   const monthBuckets = new Map<string, BucketAccumulator>();
 
   for (const entry of entries) {
     accumulateEntry(totals, entry);
+    currencySet.add(entry.homeCurrency);
 
     let purposeAcc = purposeBuckets.get(entry.purpose);
     if (!purposeAcc) {
@@ -471,10 +475,14 @@ export function computeTaxYearExpenseSummary(
     }));
 
   const finalizedTotals = finalizeBucketTotals(totals);
+  const currencies = Array.from(currencySet).sort(compareStringsAsc);
+  const mixedCurrencies = currencies.length > 1;
 
   return {
     year,
     homeCurrency,
+    currencies,
+    mixedCurrencies,
     vehicleId: vehicleIdFilter,
     purposeFilter,
     entryCount: finalizedTotals.entryCount,
@@ -540,7 +548,7 @@ export function formatExpenseCsv(
       formatCsvCell(entry.dateIso),
       formatCsvCell(entry.kind),
       formatCsvCell(entry.purpose),
-      formatCsvCell(entry.vehicleName || entry.vehicleId),
+      formatCsvCell(entry.vehicleName.trim() ? entry.vehicleName : entry.vehicleId),
       formatCsvCell(entry.categoryOrBrand),
       formatOptionalFixed(entry.cost, 2),
       formatCsvCell(entry.homeCurrency),

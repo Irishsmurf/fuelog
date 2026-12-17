@@ -17,6 +17,7 @@ function logToJson(log: ServerLog) {
     latitude: log.latitude ?? null,
     longitude: log.longitude ?? null,
     receiptUrl: log.receiptUrl ?? null,
+    purpose: log.purpose ?? null,
   };
 }
 

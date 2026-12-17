@@ -102,6 +102,71 @@ describe('MCP read scopes', () => {
     expect(names(writeOnly)).not.toContain('fuelog://logs');
     expect(names(full)).toContain('fuelog://logs');
   });
+
+  it('fuelog://logs and fuelog://logs/{id} include purpose (or null when untagged)', async () => {
+    const { registerLogResources } = await import('../resources/logs.js');
+    const ts = (iso: string) => ({ toDate: () => new Date(iso) });
+    allLogs.docs = [
+      {
+        id: 'l1',
+        data: () => ({
+          userId: 'u1',
+          timestamp: ts('2026-03-15T10:00:00Z'),
+          brand: 'Shell',
+          cost: 65,
+          distanceKm: 500,
+          fuelAmountLiters: 40,
+          purpose: 'business',
+        }),
+      },
+      {
+        id: 'l2',
+        data: () => ({
+          userId: 'u1',
+          timestamp: ts('2026-03-10T10:00:00Z'),
+          brand: 'Esso',
+          cost: 40,
+          distanceKm: 300,
+          fuelAmountLiters: 25,
+        }),
+      },
+    ];
+    customDb.current = {
+      collection: () => ({
+        where: () => ({
+          orderBy: () => ({
+            limit: () => ({ get: async () => ({ docs: allLogs.docs }) }),
+          }),
+        }),
+        doc: (id: string) => ({
+          get: async () => {
+            const found = allLogs.docs.find((d) => d.id === id);
+            return found ? { exists: true, id: found.id, data: found.data } : { exists: false, id, data: () => undefined };
+          },
+        }),
+      }),
+    };
+    try {
+      const resources: Record<string, (...args: unknown[]) => Promise<{ contents: { text: string }[] }>> = {};
+      const server = {
+        registerResource: (name: string, _uri: unknown, _meta: unknown, fn: (...args: unknown[]) => Promise<{ contents: { text: string }[] }>) => {
+          resources[name] = fn;
+        },
+      };
+      registerLogResources(server as unknown as McpServer, 'u1');
+
+      const listRes = JSON.parse((await resources['fuel-logs']()).contents[0].text);
+      expect(listRes[0].purpose).toBe('business');
+      expect(listRes[1].purpose).toBeNull();
+
+      const singleRes = JSON.parse(
+        (await resources['fuel-log'](new URL('fuelog://logs/l1'), { id: 'l1' })).contents[0].text,
+      );
+      expect(singleRes.purpose).toBe('business');
+    } finally {
+      customDb.current = null;
+    }
+  });
 });
 
 describe('MCP log_fuel', () => {

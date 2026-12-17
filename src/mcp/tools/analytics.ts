@@ -2,6 +2,8 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { Timestamp } from 'firebase-admin/firestore';
 import { getAdminDb } from '../firebase-admin.js';
+import type { TokenIdentity } from '../auth.js';
+import { hasScope } from '../auth.js';
 import {
   aggregateIntervalEfficiency,
   computeDriverInsights,
@@ -22,6 +24,14 @@ import { isValidDocId } from '../maintenanceData.js';
 import type { ServerLog } from '../types.js';
 
 const VALID_TRIP_PURPOSES = new Set<string>(TRIP_PURPOSES);
+const UNAUTHORIZED_READ_LOGS = {
+  content: [{ type: 'text' as const, text: 'Error: token does not have the required scope.' }],
+  isError: true,
+};
+const UNAUTHORIZED_EXPENSES = {
+  content: [{ type: 'text' as const, text: 'Unauthorized: requires read:logs and read:vehicles scopes.' }],
+  isError: true,
+};
 
 async function fetchLogs(
   userId: string,
@@ -65,7 +75,11 @@ async function fetchDriverInsightsData(userId: string, vehicleId?: string): Prom
   return { logs, vehicles, stations, homeCurrency, monthlyBudget };
 }
 
-export function registerAnalyticsTools(server: McpServer, userId: string) {
+export function registerAnalyticsTools(
+  server: McpServer,
+  userId: string,
+  identity?: TokenIdentity,
+) {
   server.registerTool('get_analytics', {
     description: 'Compute fuel efficiency and cost statistics for a time period or vehicle.',
     inputSchema: {
@@ -74,6 +88,7 @@ export function registerAnalyticsTools(server: McpServer, userId: string) {
       endDate: z.string().optional().describe('End date (ISO 8601, e.g. 2025-12-31)'),
     },
   }, async ({ vehicleId, startDate, endDate }) => {
+    if (!identity || !hasScope(identity, 'read:logs')) return UNAUTHORIZED_READ_LOGS;
     const db = getAdminDb();
     const [logs, profileDoc] = await Promise.all([
       fetchLogs(userId, { vehicleId, startDate, endDate }),
@@ -117,6 +132,7 @@ export function registerAnalyticsTools(server: McpServer, userId: string) {
       endDate: z.string().optional().describe('End date for comparison period'),
     },
   }, async ({ vehicleIds, startDate, endDate }) => {
+    if (!identity || !hasScope(identity, 'read:logs')) return UNAUTHORIZED_READ_LOGS;
     const db = getAdminDb();
     const [allLogs, vehiclesSnapshot] = await Promise.all([
       fetchLogs(userId, { startDate, endDate }),
@@ -165,6 +181,7 @@ export function registerAnalyticsTools(server: McpServer, userId: string) {
       vehicleId: z.string().optional().describe('Limit insights to a specific vehicle'),
     },
   }, async ({ vehicleId }) => {
+    if (!identity || !hasScope(identity, 'read:logs')) return UNAUTHORIZED_READ_LOGS;
     const normalizedVehicleId = vehicleId?.trim() || undefined;
     const { logs, vehicles, stations, homeCurrency, monthlyBudget } = await fetchDriverInsightsData(
       userId,
@@ -198,6 +215,10 @@ export function registerAnalyticsTools(server: McpServer, userId: string) {
       purpose: z.enum(['all', ...TRIP_PURPOSES, 'untagged'] as const).optional().describe('Filter by trip purpose (all, personal, business, commute, or untagged)'),
     },
   }, async ({ year, vehicleId, purpose }) => {
+    if (!identity || !hasScope(identity, 'read:logs') || !hasScope(identity, 'read:vehicles')) {
+      return UNAUTHORIZED_EXPENSES;
+    }
+
     const targetYear = year ?? new Date().getUTCFullYear();
     if (!Number.isInteger(targetYear) || targetYear < 1970 || targetYear > 2100) {
       return {

@@ -90,6 +90,8 @@ describe('computeTaxYearExpenseSummary', () => {
     expect(summary).toEqual({
       year: null,
       homeCurrency: 'EUR',
+      currencies: [],
+      mixedCurrencies: false,
       vehicleId: null,
       purposeFilter: null,
       entryCount: 0,
@@ -114,6 +116,8 @@ describe('computeTaxYearExpenseSummary', () => {
     });
     expect(filteredEmpty.year).toBe(2026);
     expect(filteredEmpty.homeCurrency).toBe('GBP');
+    expect(filteredEmpty.currencies).toEqual([]);
+    expect(filteredEmpty.mixedCurrencies).toBe(false);
     expect(filteredEmpty.vehicleId).toBe('veh-1');
     expect(filteredEmpty.purposeFilter).toBe('business');
     expect(filteredEmpty.entryCount).toBe(0);
@@ -234,6 +238,8 @@ describe('computeTaxYearExpenseSummary', () => {
     });
 
     expect(summary.entryCount).toBe(5);
+    expect(summary.currencies).toEqual(['EUR']);
+    expect(summary.mixedCurrencies).toBe(false);
     expect(summary.fuelCount).toBe(3);
     expect(summary.maintenanceCount).toBe(2);
     expect(summary.fuelCost).toBe(140.45);
@@ -482,6 +488,26 @@ describe('computeTaxYearExpenseSummary', () => {
       homeCurrency: 'EUR',
     });
   });
+
+  it('reports sorted distinct home currencies and mixedCurrencies flag across included entries', () => {
+    const fuel: ExpenseFuelInput[] = [
+      { id: 'f-gbp', vehicleId: 'v1', timestampMs: utc(2026, 2, 1), cost: 50, homeCurrency: 'gbp' },
+      { id: 'f-eur', vehicleId: 'v2', timestampMs: utc(2026, 3, 1), cost: 60, homeCurrency: 'EUR' },
+      { id: 'f-usd-prev', vehicleId: 'v1', timestampMs: utc(2025, 12, 31), cost: 40, homeCurrency: 'USD' },
+      { id: 'f-jpy-bad', vehicleId: 'v1', timestampMs: utc(2026, 4, 1), cost: -10, homeCurrency: 'JPY' },
+    ];
+    const maint: ExpenseMaintenanceInput[] = [
+      { id: 'm-eur', vehicleId: 'v2', timestampMs: utc(2026, 5, 1), cost: 100, homeCurrency: 'eur', title: 'Service' },
+    ];
+
+    const mixed = computeTaxYearExpenseSummary(fuel, maint, { year: 2026, homeCurrency: 'EUR' });
+    expect(mixed.currencies).toEqual(['EUR', 'GBP']);
+    expect(mixed.mixedCurrencies).toBe(true);
+
+    const single = computeTaxYearExpenseSummary(fuel, maint, { year: 2026, vehicleId: 'v1', homeCurrency: 'EUR' });
+    expect(single.currencies).toEqual(['GBP']);
+    expect(single.mixedCurrencies).toBe(false);
+  });
 });
 
 describe('formatExpenseCsv', () => {
@@ -540,6 +566,16 @@ describe('formatExpenseCsv', () => {
     );
     expect(lines[2]).toBe(
       '2026-03-15,maintenance,business,veh-2,Tyre Rotation,45.00,EUR,,,,,,',
+    );
+  });
+
+  it('falls back to vehicleId when vehicleName is whitespace-only', () => {
+    const csv = formatExpenseCsv(
+      [makeEntry({ vehicleId: 'veh-ws', vehicleName: '   ' })],
+      { includeHeader: false },
+    );
+    expect(csv).toBe(
+      '2026-03-15,fuel,business,veh-ws,Circle K,62.15,EUR,52.40,GBP,160.9,km,38.40,41200.0',
     );
   });
 

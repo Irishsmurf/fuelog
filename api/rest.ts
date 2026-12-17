@@ -658,8 +658,10 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       }
     } else if (type === 'expenses') {
       if (req.method === 'GET') {
-        if (!hasScope(identity, 'read:logs')) {
-          return sendResponse(res, 403, { error: 'Missing read:logs scope' });
+        if (!hasScope(identity, 'read:logs') || !hasScope(identity, 'read:vehicles')) {
+          return sendResponse(res, 403, {
+            error: 'Missing required read:logs and read:vehicles scopes',
+          });
         }
 
         const rawYear = url.searchParams.get('year');

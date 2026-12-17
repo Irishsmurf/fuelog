@@ -1320,11 +1320,22 @@ describe('REST API input validation', () => {
         vi.setSystemTime(new Date('2026-12-15T12:00:00Z'));
 
         await scopesOnly(['read:vehicles']);
-        const deniedRes = makeRes();
-        await handler(makeReq('GET', '/api/rest?type=expenses'), deniedRes);
-        expect(deniedRes.writeHead).toHaveBeenCalledWith(403, expect.anything());
+        const vehiclesOnlyRes = makeRes();
+        await handler(makeReq('GET', '/api/rest?type=expenses'), vehiclesOnlyRes);
+        expect(vehiclesOnlyRes.writeHead).toHaveBeenCalledWith(403, expect.anything());
+        expect(vehiclesOnlyRes.end).toHaveBeenCalledWith(
+          expect.stringContaining('read:logs and read:vehicles'),
+        );
 
         await scopesOnly(['read:logs']);
+        const logsOnlyRes = makeRes();
+        await handler(makeReq('GET', '/api/rest?type=expenses'), logsOnlyRes);
+        expect(logsOnlyRes.writeHead).toHaveBeenCalledWith(403, expect.anything());
+        expect(logsOnlyRes.end).toHaveBeenCalledWith(
+          expect.stringContaining('read:logs and read:vehicles'),
+        );
+
+        await scopesOnly(['read:logs', 'read:vehicles']);
         const { getAdminDb } = await import('../../src/mcp/firebase-admin.js');
         const ts = (iso: string) => ({ toMillis: () => new Date(iso).getTime(), toDate: () => new Date(iso) });
         const { db, queryCalls } = setupFakeDb({
@@ -1385,6 +1396,8 @@ describe('REST API input validation', () => {
         expect(jsonBody).toMatchObject({
           year: 2026,
           homeCurrency: 'EUR',
+          currencies: ['EUR'],
+          mixedCurrencies: false,
           vehicleId: null,
           purposeFilter: 'business',
           entryCount: 2,

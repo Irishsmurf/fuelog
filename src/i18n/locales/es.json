@@ -344,7 +344,8 @@
       "makeDefault": "Establecer como Predeterminado",
       "archive": "Archivar",
       "restore": "Restaurar",
-      "delete": "Eliminar"
+      "delete": "Eliminar",
+      "service": "Mantenimiento"
     },
     "vehicleForm": {
       "nickname": "Apodo / Nombre",
@@ -596,6 +597,17 @@
       "savePerMonth": "Ahorra ~{{savings}}/mes",
       "stationVsAvg": "{{avg}}/L en {{visits}} repostajes (media {{overall}}/L)",
       "viewStationLogs": "Ver estación"
+    },
+    "tco": {
+      "sectionTitle": "Coste Total de Propiedad",
+      "fuelShare": "Combustible",
+      "maintenanceShare": "Mantenimiento",
+      "combinedTotal": "Gasto combinado",
+      "costPerDistance": "{{amount}} / {{unit}}",
+      "openMaintenance": "Gestionar mantenimiento",
+      "urgentBannerOverdue": "{{count}} recordatorio(s) de mantenimiento vencido(s) en tu garaje",
+      "urgentBannerDueSoon": "{{count}} recordatorio(s) de mantenimiento próximo(s)",
+      "viewReminders": "Ver recordatorios"
     }
   },
   "installPrompt": {
@@ -651,5 +663,92 @@
     "closeDetail": "Cerrar detalles de la gasolinera",
     "emptyMap": "No se encontraron registros de combustible con datos de ubicación.",
     "loadError": "No se pudieron cargar los datos de lugares. Inténtalo de nuevo."
+  },
+  "maintenance": {
+    "title": "Mantenimiento del Vehículo",
+    "subtitle": "Controla revisiones, próximos intervalos y el coste total de propiedad.",
+    "loading": "Cargando registros de mantenimiento...",
+    "loadError": "No se pudieron cargar los registros de mantenimiento. Inténtalo de nuevo.",
+    "offlineError": "Estás sin conexión. Comprueba tu conexión e inténtalo de nuevo.",
+    "logService": "Registrar Servicio",
+    "editService": "Editar Servicio",
+    "emptyState": {
+      "heading": "Aún no hay registros de mantenimiento",
+      "subtext": "Registra un cambio de aceite, rotación de neumáticos o inspección para seguir los intervalos y el coste total.",
+      "noVehicles": "Añade un vehículo en Perfil antes de registrar un mantenimiento."
+    },
+    "filters": {
+      "vehicle": "Vehículo",
+      "allVehicles": "Todos los Vehículos",
+      "category": "Categoría",
+      "allCategories": "Todas las Categorías"
+    },
+    "reminders": {
+      "title": "Recordatorios de Servicio",
+      "overdue": "Vencido",
+      "dueSoon": "Próximo",
+      "upcoming": "Programado",
+      "kmRemaining": "Faltan {{value}} {{unit}}",
+      "kmOverdue": "{{value}} {{unit}} de retraso",
+      "daysRemaining": "En {{days}} d",
+      "daysOverdue": "{{days}} d de retraso",
+      "dueToday": "Vence hoy"
+    },
+    "tco": {
+      "fuel": "Combustible",
+      "maintenance": "Mantenimiento",
+      "combined": "Combinado",
+      "costPerUnit": "Coste / {{unit}}"
+    },
+    "categories": {
+      "oil_change": "Cambio de Aceite",
+      "tyres": "Neumáticos",
+      "brakes": "Frenos",
+      "service": "Revisión General",
+      "inspection": "Inspección / ITV",
+      "battery": "Batería",
+      "insurance": "Seguro",
+      "tax": "Impuesto de Circulación",
+      "repair": "Reparación",
+      "other": "Otros"
+    },
+    "form": {
+      "vehicle": "Vehículo",
+      "category": "Categoría",
+      "title": "Título del Servicio",
+      "titlePlaceholder": "p. ej., Cambio anual de aceite y filtro",
+      "cost": "Coste",
+      "date": "Fecha",
+      "odometer": "Odómetro",
+      "odometerHint": "Último registro: {{value}} {{unit}}",
+      "provider": "Taller / Proveedor",
+      "providerPlaceholder": "p. ej., Talleres García",
+      "notes": "Notas",
+      "notesPlaceholder": "Piezas sustituidas, ref. de factura, garantía...",
+      "nextDueSection": "Próximo Recordatorio (opcional)",
+      "nextDueOdometer": "Próximo Odómetro",
+      "nextDueDate": "Próxima Fecha",
+      "presetKm10k": "+10.000 km",
+      "presetMi6k": "+6.000 mi",
+      "presetKm15k": "+15.000 km",
+      "presetMi10k": "+10.000 mi",
+      "preset6Mo": "+6 meses",
+      "preset1Yr": "+1 año",
+      "receipt": "Foto del Recibo",
+      "save": "Guardar Servicio",
+      "saving": "Guardando...",
+      "cancel": "Cancelar",
+      "validationError": "Selecciona un vehículo, introduce un título y usa valores no negativos para el coste y el odómetro.",
+      "saveError": "No se pudo guardar el registro de mantenimiento. Inténtalo de nuevo.",
+      "close": "Cerrar"
+    },
+    "card": {
+      "edit": "Editar",
+      "delete": "Eliminar",
+      "deleteConfirm": "¿Eliminar este registro de mantenimiento? Esta acción no se puede deshacer.",
+      "viewReceipt": "Ver recibo",
+      "dueAt": "Próximo vencimiento: {{target}}",
+      "odometerAt": "{{value}} {{unit}}"
+    }
   }
 }

@@ -1,0 +1,125 @@
+// Maintenance-log reads and writes. Pure Firestore access (no React) so it
+// can be unit-tested and shared by hooks (see maintenanceHooks.ts).
+import {
+  addDoc,
+  collection,
+  deleteDoc,
+  deleteField,
+  doc,
+  getDocs,
+  orderBy,
+  query,
+  updateDoc,
+  where,
+  type QueryConstraint,
+  type Timestamp,
+} from 'firebase/firestore';
+import { CURRENT_SCHEMA_VERSION } from '@fuelog/core';
+import { db } from '../firebase/config';
+import { maintenanceLogSchema, withId } from '../firebase/converters';
+import { deleteReceipt } from '../firebase/storageService';
+import type { MaintenanceLog, MaintenanceLogData } from '../utils/types';
+
+/** A new maintenance log as written by the client. */
+export type NewMaintenanceLog = Omit<
+  MaintenanceLogData,
+  'timestamp' | 'nextDueDate' | 'source' | 'schemaVersion'
+> & {
+  timestamp: Timestamp;
+  nextDueDate?: Timestamp;
+  userId: string;
+  source?: MaintenanceLogData['source'];
+  schemaVersion?: MaintenanceLogData['schemaVersion'];
+};
+
+type ClearableMaintenanceField =
+  | 'odometerKm'
+  | 'nextDueOdometerKm'
+  | 'nextDueDate'
+  | 'provider'
+  | 'notes'
+  | 'receiptUrl'
+  | 'receiptThumbUrl'
+  | 'currency'
+  | 'homeCurrency'
+  | 'originalCost'
+  | 'exchangeRate';
+
+/** Partial maintenance log updates; passing `null` clears an optional field in Firestore. */
+export type MaintenanceLogUpdate = Partial<
+  Omit<MaintenanceLogData, ClearableMaintenanceField>
+> & {
+  [K in ClearableMaintenanceField]?: MaintenanceLogData[K] | null;
+};
+
+function stripUndefined<T extends Record<string, unknown>>(obj: T): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(obj).filter(([, value]) => value !== undefined),
+  );
+}
+
+/**
+ * Fetches maintenance logs for `userId` ordered newest-first, optionally scoped
+ * to a single `vehicleId`.
+ */
+export async function fetchMaintenanceLogs(
+  userId: string,
+  vehicleId?: string,
+): Promise<MaintenanceLog[]> {
+  const constraints: QueryConstraint[] = [where('userId', '==', userId)];
+  const trimmedVehicleId = vehicleId?.trim();
+  if (trimmedVehicleId) {
+    constraints.push(where('vehicleId', '==', trimmedVehicleId));
+  }
+  constraints.push(orderBy('timestamp', 'desc'));
+
+  const snap = await getDocs(query(collection(db, 'maintenanceLogs'), ...constraints));
+  return snap.docs.map((d) => withId(maintenanceLogSchema, 'maintenanceLog', d) as MaintenanceLog);
+}
+
+/**
+ * Adds a new maintenance log, stripping `undefined` values and stamping
+ * `source: 'app'` and `schemaVersion`. Returns the created document ID.
+ */
+export async function addMaintenanceLog(record: NewMaintenanceLog): Promise<string> {
+  const payload = stripUndefined({
+    ...record,
+    source: 'app' as const,
+    schemaVersion: CURRENT_SCHEMA_VERSION,
+  });
+  const ref = await addDoc(collection(db, 'maintenanceLogs'), payload);
+  return ref.id;
+}
+
+/**
+ * Updates a maintenance log. `undefined` values are stripped and explicit `null`
+ * values on optional fields are converted to `deleteField()` so Firestore rules
+ * allow clearing optional fields like `odometerKm`, `nextDueOdometerKm`,
+ * `nextDueDate`, `provider`, or `notes`.
+ */
+export async function updateMaintenanceLog(
+  id: string,
+  updates: MaintenanceLogUpdate,
+): Promise<void> {
+  const payload: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(updates)) {
+    if (value === undefined) continue;
+    payload[key] = value === null ? deleteField() : value;
+  }
+  await updateDoc(doc(db, 'maintenanceLogs', id), payload);
+}
+
+/**
+ * Deletes a maintenance log document first, then performs best-effort cleanup
+ * of its stored receipt image if `receiptUrl` is provided.
+ */
+export async function deleteMaintenanceLog(id: string, receiptUrl?: string): Promise<void> {
+  await deleteDoc(doc(db, 'maintenanceLogs', id));
+  if (receiptUrl) {
+    try {
+      await deleteReceipt(receiptUrl);
+    } catch (error) {
+      console.error('Failed to delete maintenance receipt:', error);
+    }
+  }
+}

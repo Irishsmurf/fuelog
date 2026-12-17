@@ -30,3 +30,9 @@ export const vehicleKeys = {
   list: (uid: string | undefined, includeArchived: boolean) =>
     ['vehicles', uid, { includeArchived }] as const,
 };
+
+export const maintenanceKeys = {
+  all: (uid: string | undefined) => ['maintenance', uid] as const,
+  list: (uid: string | undefined, vehicleId?: string) =>
+    ['maintenance', uid, 'list', vehicleId ?? 'all'] as const,
+};

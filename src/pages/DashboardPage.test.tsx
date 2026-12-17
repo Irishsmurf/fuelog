@@ -7,10 +7,11 @@ import DashboardPage from './DashboardPage';
 import TrendCharts from '../components/dashboard/TrendCharts';
 import VehicleComparisonChart from '../components/dashboard/VehicleComparisonChart';
 import { fetchLogsSince } from '../data/logs';
+import { fetchMaintenanceLogs } from '../data/maintenance';
 import { fetchVehicles } from '../data/vehicles';
 import { fetchUserStations } from '../firebase/firestoreService';
 import type { DistanceUnit, EfficiencyUnit } from '@fuelog/core';
-import type { Log, Vehicle } from '../utils/types';
+import type { Log, MaintenanceLog, Vehicle } from '../utils/types';
 
 const mockT = (key: string, opts?: Record<string, unknown>) => {
   if (opts && 'defaultValue' in opts) return opts.defaultValue as string;
@@ -57,6 +58,10 @@ vi.mock('../data/vehicles', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../data/vehicles')>();
   return { ...actual, fetchVehicles: vi.fn() };
 });
+vi.mock('../data/maintenance', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../data/maintenance')>();
+  return { ...actual, fetchMaintenanceLogs: vi.fn() };
+});
 
 vi.mock('recharts', () => ({
   BarChart: ({ children, data }: { children?: ReactNode; data?: unknown[] }) => (
@@ -101,6 +106,7 @@ describe('DashboardPage', () => {
     mockGetLifetimeStats.mockResolvedValue({ totalCost: 0, totalLitres: 0, totalDistanceKm: 0, logCount: 0 });
     vi.mocked(fetchVehicles).mockResolvedValue([]);
     vi.mocked(fetchLogsSince).mockResolvedValue([]);
+    vi.mocked(fetchMaintenanceLogs).mockResolvedValue([]);
     vi.mocked(fetchUserStations).mockResolvedValue([]);
   });
 
@@ -347,5 +353,59 @@ describe('DashboardPage', () => {
     const select = screen.getByLabelText('Vehicle') as HTMLSelectElement;
     const optionTexts = Array.from(select.options).map((o) => o.textContent);
     expect(optionTexts).toEqual(['All Vehicles', 'Active Car (Toyota)', 'Active Van (Ford)']);
+  });
+
+  it('renders TCO Fuel-vs-Maintenance split card and urgent reminder banner while ignoring archived reminders', async () => {
+    const vehicles = [
+      { id: 'v1', name: 'Active Car', make: 'Toyota', userId: 'user-1', isArchived: false },
+      { id: 'v-arch', name: 'Sold Car', make: 'VW', userId: 'user-1', isArchived: true },
+    ] as unknown as Vehicle[];
+    const yesterday = Timestamp.fromDate(new Date(Date.now() - 86_400_000));
+    const maintLogs = [
+      {
+        id: 'm1',
+        userId: 'user-1',
+        vehicleId: 'v1',
+        timestamp: Timestamp.fromDate(new Date(Date.now() - 10 * 86_400_000)),
+        category: 'oil_change',
+        title: 'Oil Change',
+        cost: 140,
+        nextDueDate: yesterday,
+      },
+      {
+        id: 'm-arch',
+        userId: 'user-1',
+        vehicleId: 'v-arch',
+        timestamp: Timestamp.fromDate(new Date(Date.now() - 10 * 86_400_000)),
+        category: 'brakes',
+        title: 'Archived Brakes',
+        cost: 10,
+        nextDueDate: yesterday,
+      },
+    ] as unknown as MaintenanceLog[];
+
+    vi.mocked(fetchVehicles).mockResolvedValue(vehicles);
+    vi.mocked(fetchLogsSince).mockResolvedValue([log('log1', 50, 400, 25), log('log2', 50, 400, 25)]);
+    vi.mocked(fetchMaintenanceLogs).mockResolvedValue(maintLogs);
+
+    renderPage();
+
+    await waitFor(() => expect(screen.getByText('dashboard.tco.sectionTitle')).toBeInTheDocument());
+    expect(screen.getByText('€250.00')).toBeInTheDocument();
+    expect(screen.getByText('€150.00')).toBeInTheDocument();
+    expect(screen.getByText('(40.0%)')).toBeInTheDocument();
+    expect(screen.getByText('(60.0%)')).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('dashboard.tco.urgentBannerOverdue');
+    expect(screen.getByRole('link', { name: 'dashboard.tco.viewReminders' })).toHaveAttribute('href', '/maintenance');
+  });
+
+  it('keeps rendering the fuel dashboard without error when fetchMaintenanceLogs rejects', async () => {
+    vi.mocked(fetchMaintenanceLogs).mockRejectedValue(new Error('maintenance unavailable'));
+    vi.mocked(fetchLogsSince).mockResolvedValue([log('log1', 50, 400, 25), log('log2', 30, 200, 15)]);
+
+    renderPage();
+
+    await waitFor(() => expect(screen.getByText('€80.00')).toBeInTheDocument());
+    expect(screen.queryByText(/Failed to load/)).not.toBeInTheDocument();
   });
 });

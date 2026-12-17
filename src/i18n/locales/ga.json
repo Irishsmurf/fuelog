@@ -344,7 +344,8 @@
       "makeDefault": "Déan Réamhshocrú",
       "archive": "Cartlannaigh",
       "restore": "Athchóirigh",
-      "delete": "Scrios"
+      "delete": "Scrios",
+      "service": "Seirbhís"
     },
     "vehicleForm": {
       "nickname": "Leasainm / Ainm",
@@ -596,6 +597,17 @@
       "savePerMonth": "Sábháil ~{{savings}}/mí",
       "stationVsAvg": "{{avg}}/L thar {{visits}} líonadh (meán {{overall}}/L)",
       "viewStationLogs": "Féach ar stáisiún"
+    },
+    "tco": {
+      "sectionTitle": "Costas Iomlán Úinéireachta",
+      "fuelShare": "Breosla",
+      "maintenanceShare": "Cothabháil",
+      "combinedTotal": "Caiteachas comhcheangailte",
+      "costPerDistance": "{{amount}} / {{unit}}",
+      "openMaintenance": "Bainistigh seirbhís",
+      "urgentBannerOverdue": "{{count}} meabhrúchán seirbhíse thar téarma do do gharáiste",
+      "urgentBannerDueSoon": "{{count}} meabhrúchán seirbhíse dlite go luath",
+      "viewReminders": "Féach ar mheabhrúcháin"
     }
   },
   "installPrompt": {
@@ -651,5 +663,92 @@
     "closeDetail": "Dún sonraí an stáisiúin",
     "emptyMap": "Níor aimsíodh aon logaí breosla le sonraí suímh.",
     "loadError": "Theip ar lódáil sonraí áiteanna. Bain triail eile as."
+  },
+  "maintenance": {
+    "title": "Cothabháil Feithicle",
+    "subtitle": "Rianaigh seirbhísí, eatraimh atá le teacht, agus costas iomlán úinéireachta.",
+    "loading": "Ag lódáil taifead cothabhála...",
+    "loadError": "Theip ar lódáil na dtaifead cothabhála. Bain triail eile as.",
+    "offlineError": "Tá tú as líne. Seiceáil do nasc agus bain triail eile as.",
+    "logService": "Logáil Seirbhís",
+    "editService": "Cuir Seirbhís in Eagar",
+    "emptyState": {
+      "heading": "Níl aon taifid seirbhíse fós ann",
+      "subtext": "Logáil athrú ola, rothlú bonn, nó cigireacht chun eatraimh agus costas iomlán a rianú.",
+      "noVehicles": "Cuir feithicil leis sa Phróifíl sula logálann tú cothabháil."
+    },
+    "filters": {
+      "vehicle": "Feithicil",
+      "allVehicles": "Gach Feithicil",
+      "category": "Catagóir",
+      "allCategories": "Gach Catagóir"
+    },
+    "reminders": {
+      "title": "Meabhrúcháin Seirbhíse",
+      "overdue": "Thar téarma",
+      "dueSoon": "Dlite go luath",
+      "upcoming": "Atá le teacht",
+      "kmRemaining": "{{value}} {{unit}} fágtha",
+      "kmOverdue": "{{value}} {{unit}} thar téarma",
+      "daysRemaining": "I gceann {{days}} l",
+      "daysOverdue": "{{days}} l thar téarma",
+      "dueToday": "Dlite inniu"
+    },
+    "tco": {
+      "fuel": "Breosla",
+      "maintenance": "Cothabháil",
+      "combined": "Comhcheangailte",
+      "costPerUnit": "Costas / {{unit}}"
+    },
+    "categories": {
+      "oil_change": "Athrú Ola",
+      "tyres": "Boinn",
+      "brakes": "Coscáin",
+      "service": "Seirbhís Ghinearálta",
+      "inspection": "Cigireacht / NCT / MOT",
+      "battery": "Ceallra",
+      "insurance": "Árachas",
+      "tax": "Cáin Bhóthair",
+      "repair": "Deisiúchán",
+      "other": "Eile"
+    },
+    "form": {
+      "vehicle": "Feithicil",
+      "category": "Catagóir",
+      "title": "Teideal na Seirbhíse",
+      "titlePlaceholder": "m.sh. Athrú Ola & Scagaire Bliantúil",
+      "cost": "Costas",
+      "date": "Dáta",
+      "odometer": "Odaiméadar",
+      "odometerHint": "Taifeadadh deireanach: {{value}} {{unit}}",
+      "provider": "Garáiste / Soláthraí",
+      "providerPlaceholder": "m.sh. Garáiste Uí Bhriain",
+      "notes": "Nótaí",
+      "notesPlaceholder": "Páirteanna athraithe, uimhir shonraisc, barántas...",
+      "nextDueSection": "An Chéad Mheabhrúchán Eile (roghnach)",
+      "nextDueOdometer": "An Chéad Odaiméadar Eile",
+      "nextDueDate": "An Chéad Dáta Dlite Eile",
+      "presetKm10k": "+10,000 km",
+      "presetMi6k": "+6,000 mi",
+      "presetKm15k": "+15,000 km",
+      "presetMi10k": "+10,000 mi",
+      "preset6Mo": "+6 mhí",
+      "preset1Yr": "+1 bl",
+      "receipt": "Grianghraf Admhála",
+      "save": "Sábháil Seirbhís",
+      "saving": "Ag Sábháil...",
+      "cancel": "Cealaigh",
+      "validationError": "Roghnaigh feithicil, cuir teideal isteach, agus bain úsáid as luachanna neamh-dhiúltacha do chostas agus d'odaiméadar.",
+      "saveError": "Theip ar shábháil an taifid seirbhíse. Bain triail eile as.",
+      "close": "Dún"
+    },
+    "card": {
+      "edit": "Cuir in Eagar",
+      "delete": "Scrios",
+      "deleteConfirm": "An taifead cothabhála seo a scriosadh? Ní féidir an gníomh seo a chealú.",
+      "viewReceipt": "Féach ar admháil",
+      "dueAt": "Dlite arís: {{target}}",
+      "odometerAt": "{{value}} {{unit}}"
+    }
   }
 }

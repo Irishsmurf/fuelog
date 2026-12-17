@@ -344,7 +344,8 @@
       "makeDefault": "Gör till standard",
       "archive": "Arkivera",
       "restore": "Återställ",
-      "delete": "Radera"
+      "delete": "Radera",
+      "service": "Service"
     },
     "vehicleForm": {
       "nickname": "Smeknamn / Namn",
@@ -596,6 +597,17 @@
       "savePerMonth": "Spara ~{{savings}}/mån",
       "stationVsAvg": "{{avg}}/L över {{visits}} tankningar (snitt {{overall}}/L)",
       "viewStationLogs": "Visa station"
+    },
+    "tco": {
+      "sectionTitle": "Total ägandekostnad (TCO)",
+      "fuelShare": "Bränsle",
+      "maintenanceShare": "Underhåll",
+      "combinedTotal": "Totala utgifter",
+      "costPerDistance": "{{amount}} / {{unit}}",
+      "openMaintenance": "Hantera service",
+      "urgentBannerOverdue": "{{count}} försenad(e) servicepåminnelse(r) för ditt garage",
+      "urgentBannerDueSoon": "{{count}} servicepåminnelse(r) som snart ska utföras",
+      "viewReminders": "Visa påminnelser"
     }
   },
   "installPrompt": {
@@ -651,5 +663,92 @@
     "closeDetail": "Stäng stationsdetaljer",
     "emptyMap": "Inga bränsleloggar med platsdata hittades.",
     "loadError": "Det gick inte att läsa in platsdata. Försök igen."
+  },
+  "maintenance": {
+    "title": "Fordonsunderhåll",
+    "subtitle": "Följ service, kommande intervall och total ägandekostnad.",
+    "loading": "Läser in underhållsposter...",
+    "loadError": "Det gick inte att läsa in underhållsposter. Försök igen.",
+    "offlineError": "Du är offline. Kontrollera din anslutning och försök igen.",
+    "logService": "Logga service",
+    "editService": "Redigera service",
+    "emptyState": {
+      "heading": "Inga serviceposter än",
+      "subtext": "Logga ett oljebyte, däckbyte eller en besiktning för att följa intervall och total ägandekostnad.",
+      "noVehicles": "Lägg till ett fordon i Profil innan du loggar underhåll."
+    },
+    "filters": {
+      "vehicle": "Fordon",
+      "allVehicles": "Alla fordon",
+      "category": "Kategori",
+      "allCategories": "Alla kategorier"
+    },
+    "reminders": {
+      "title": "Servicepåminnelser",
+      "overdue": "Försenad",
+      "dueSoon": "Snart dags",
+      "upcoming": "Kommande",
+      "kmRemaining": "{{value}} {{unit}} kvar",
+      "kmOverdue": "{{value}} {{unit}} försenad",
+      "daysRemaining": "Om {{days}} d",
+      "daysOverdue": "{{days}} d försenad",
+      "dueToday": "Dags idag"
+    },
+    "tco": {
+      "fuel": "Bränsle",
+      "maintenance": "Underhåll",
+      "combined": "Sammanlagt",
+      "costPerUnit": "Kostnad / {{unit}}"
+    },
+    "categories": {
+      "oil_change": "Oljebyte",
+      "tyres": "Däck",
+      "brakes": "Bromsar",
+      "service": "Allmän service",
+      "inspection": "Besiktning / Kontroll",
+      "battery": "Batteri",
+      "insurance": "Försäkring",
+      "tax": "Fordonsskatt",
+      "repair": "Reparation",
+      "other": "Övrigt"
+    },
+    "form": {
+      "vehicle": "Fordon",
+      "category": "Kategori",
+      "title": "Servicetitel",
+      "titlePlaceholder": "t.ex. Årligt olje- och filterbyte",
+      "cost": "Kostnad",
+      "date": "Datum",
+      "odometer": "Vägmätare",
+      "odometerHint": "Senast registrerad: {{value}} {{unit}}",
+      "provider": "Verkstad / Leverantör",
+      "providerPlaceholder": "t.ex. Lindgrens Bilservice",
+      "notes": "Anteckningar",
+      "notesPlaceholder": "Bytta delar, fakturanr, garanti...",
+      "nextDueSection": "Nästa påminnelse (valfritt)",
+      "nextDueOdometer": "Nästa mätarställning",
+      "nextDueDate": "Nästa förfallodatum",
+      "presetKm10k": "+10 000 km",
+      "presetMi6k": "+6 000 mi",
+      "presetKm15k": "+15 000 km",
+      "presetMi10k": "+10 000 mi",
+      "preset6Mo": "+6 mån",
+      "preset1Yr": "+1 år",
+      "receipt": "Kvittofoto",
+      "save": "Spara service",
+      "saving": "Sparar...",
+      "cancel": "Avbryt",
+      "validationError": "Välj ett fordon, ange en titel och ange värden på 0 eller högre för kostnad och vägmätare.",
+      "saveError": "Det gick inte att spara serviceposten. Försök igen.",
+      "close": "Stäng"
+    },
+    "card": {
+      "edit": "Redigera",
+      "delete": "Radera",
+      "deleteConfirm": "Radera denna underhållspost? Denna åtgärd kan inte ångras.",
+      "viewReceipt": "Visa kvitto",
+      "dueAt": "Nästa gång: {{target}}",
+      "odometerAt": "{{value}} {{unit}}"
+    }
   }
 }

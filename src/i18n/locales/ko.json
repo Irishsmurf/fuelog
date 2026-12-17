@@ -344,7 +344,8 @@
       "makeDefault": "기본으로 설정",
       "archive": "보관",
       "restore": "복원",
-      "delete": "삭제"
+      "delete": "삭제",
+      "service": "정비"
     },
     "vehicleForm": {
       "nickname": "별명 / 이름",
@@ -596,6 +597,17 @@
       "savePerMonth": "월 ~{{savings}} 절약",
       "stationVsAvg": "{{visits}}회 평균 {{avg}}/L (전체 평균 {{overall}}/L)",
       "viewStationLogs": "주유소 보기"
+    },
+    "tco": {
+      "sectionTitle": "총 소유 비용 (TCO)",
+      "fuelShare": "연료",
+      "maintenanceShare": "정비",
+      "combinedTotal": "합산 지출",
+      "costPerDistance": "{{amount}} / {{unit}}",
+      "openMaintenance": "정비 관리",
+      "urgentBannerOverdue": "기한이 지난 정비 알림이 {{count}}건 있습니다",
+      "urgentBannerDueSoon": "곧 도래하는 정비 알림이 {{count}}건 있습니다",
+      "viewReminders": "알림 보기"
     }
   },
   "installPrompt": {
@@ -651,5 +663,92 @@
     "closeDetail": "주유소 세부 정보 닫기",
     "emptyMap": "위치 데이터가 있는 주유 기록을 찾을 수 없습니다.",
     "loadError": "장소 데이터를 불러오지 못했습니다. 다시 시도해 주세요."
+  },
+  "maintenance": {
+    "title": "차량 정비",
+    "subtitle": "정비 내역, 예정된 점검 주기, 총 소유 비용을 관리하세요.",
+    "loading": "정비 기록을 불러오는 중...",
+    "loadError": "정비 기록을 불러오지 못했습니다. 다시 시도하세요.",
+    "offlineError": "오프라인 상태입니다. 연결을 확인하고 다시 시도하세요.",
+    "logService": "정비 기록",
+    "editService": "정비 수정",
+    "emptyState": {
+      "heading": "아직 정비 기록이 없습니다",
+      "subtext": "엔진오일 교체, 타이어 위치 교환, 정기검사 등을 기록해 주기와 총 유지비를 관리하세요.",
+      "noVehicles": "정비를 기록하기 전에 프로필에서 차량을 추가하세요."
+    },
+    "filters": {
+      "vehicle": "차량",
+      "allVehicles": "모든 차량",
+      "category": "카테고리",
+      "allCategories": "모든 카테고리"
+    },
+    "reminders": {
+      "title": "정비 알림",
+      "overdue": "기한 초과",
+      "dueSoon": "곧 도래",
+      "upcoming": "예정",
+      "kmRemaining": "{{value}} {{unit}} 남음",
+      "kmOverdue": "{{value}} {{unit}} 초과",
+      "daysRemaining": "{{days}}일 후",
+      "daysOverdue": "{{days}}일 지남",
+      "dueToday": "오늘 도래"
+    },
+    "tco": {
+      "fuel": "연료",
+      "maintenance": "정비",
+      "combined": "합산",
+      "costPerUnit": "비용 / {{unit}}"
+    },
+    "categories": {
+      "oil_change": "엔진오일 교체",
+      "tyres": "타이어",
+      "brakes": "브레이크",
+      "service": "일반 정비",
+      "inspection": "정기검사 / 점검",
+      "battery": "배터리",
+      "insurance": "자동차 보험",
+      "tax": "자동차세",
+      "repair": "수리",
+      "other": "기타"
+    },
+    "form": {
+      "vehicle": "차량",
+      "category": "카테고리",
+      "title": "정비 제목",
+      "titlePlaceholder": "예: 연간 엔진오일 및 필터 교체",
+      "cost": "비용",
+      "date": "날짜",
+      "odometer": "주행거리계",
+      "odometerHint": "최근 기록: {{value}} {{unit}}",
+      "provider": "정비소 / 업체",
+      "providerPlaceholder": "예: 김씨네 자동차 정비",
+      "notes": "메모",
+      "notesPlaceholder": "교체 부품, 영수증 번호, 보증 정보...",
+      "nextDueSection": "다음 정비 알림 (선택 사항)",
+      "nextDueOdometer": "다음 예정 주행거리",
+      "nextDueDate": "다음 예정일",
+      "presetKm10k": "+10,000 km",
+      "presetMi6k": "+6,000 mi",
+      "presetKm15k": "+15,000 km",
+      "presetMi10k": "+10,000 mi",
+      "preset6Mo": "+6개월",
+      "preset1Yr": "+1년",
+      "receipt": "영수증 사진",
+      "save": "정비 저장",
+      "saving": "저장 중...",
+      "cancel": "취소",
+      "validationError": "차량을 선택하고 제목을 입력하며 비용과 주행거리에 0 이상의 값을 입력하세요.",
+      "saveError": "정비 기록을 저장하지 못했습니다. 다시 시도하세요.",
+      "close": "닫기"
+    },
+    "card": {
+      "edit": "수정",
+      "delete": "삭제",
+      "deleteConfirm": "이 정비 기록을 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.",
+      "viewReceipt": "영수증 보기",
+      "dueAt": "다음 예정: {{target}}",
+      "odometerAt": "{{value}} {{unit}}"
+    }
   }
 }

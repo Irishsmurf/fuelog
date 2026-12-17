@@ -49,6 +49,7 @@ const PrivacyPolicyPage = lazyWithRetry(() => import('../pages/PrivacyPolicyPage
 const AboutPage = lazyWithRetry(() => import('../pages/AboutPage'));
 const PlacesPage = lazyWithRetry(() => import('../pages/PlacesPage'));
 const DashboardPage = lazyWithRetry(() => import('../pages/DashboardPage'));
+const MaintenancePage = lazyWithRetry(() => import('../pages/MaintenancePage'));
 const AdminConsolePage = lazyWithRetry(() => import('../pages/AdminConsolePage'));
 
 // Pages with wide data tables need more horizontal room than the default
@@ -174,6 +175,7 @@ function AuthenticatedApp(): JSX.Element {
             <Route path="/places" element={<PlacesPage initialView="map" />} />
             <Route path="/map" element={<PlacesPage initialView="map" />} />
             <Route path="/stations" element={<PlacesPage initialView="list" />} />
+            <Route path="/maintenance" element={<MaintenancePage />} />
             <Route path="/admin" element={<AdminConsolePage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

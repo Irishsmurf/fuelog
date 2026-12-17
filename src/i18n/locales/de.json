@@ -344,7 +344,8 @@
       "makeDefault": "Als Standard festlegen",
       "archive": "Archivieren",
       "restore": "Wiederherstellen",
-      "delete": "Löschen"
+      "delete": "Löschen",
+      "service": "Wartung"
     },
     "vehicleForm": {
       "nickname": "Spitzname / Name",
@@ -596,6 +597,17 @@
       "savePerMonth": "Spare ~{{savings}}/Mon.",
       "stationVsAvg": "{{avg}}/L bei {{visits}} Tankfüllungen (Ø {{overall}}/L)",
       "viewStationLogs": "Station ansehen"
+    },
+    "tco": {
+      "sectionTitle": "Gesamtkosten (TCO)",
+      "fuelShare": "Kraftstoff",
+      "maintenanceShare": "Wartung",
+      "combinedTotal": "Gesamtausgaben",
+      "costPerDistance": "{{amount}} / {{unit}}",
+      "openMaintenance": "Wartung verwalten",
+      "urgentBannerOverdue": "{{count}} überfällige Service-Erinnerung(en) für deine Garage",
+      "urgentBannerDueSoon": "{{count}} bald fällige Service-Erinnerung(en)",
+      "viewReminders": "Erinnerungen ansehen"
     }
   },
   "installPrompt": {
@@ -651,5 +663,92 @@
     "closeDetail": "Tankstellendetails schließen",
     "emptyMap": "Keine Tankeinträge mit Standortdaten gefunden.",
     "loadError": "Ortsdaten konnten nicht geladen werden. Bitte versuche es erneut."
+  },
+  "maintenance": {
+    "title": "Fahrzeugwartung",
+    "subtitle": "Verfolge Wartungen, anstehende Intervalle und deine Gesamtkosten.",
+    "loading": "Wartungseinträge werden geladen...",
+    "loadError": "Wartungseinträge konnten nicht geladen werden. Bitte versuche es erneut.",
+    "offlineError": "Du bist offline. Bitte überprüfe deine Verbindung und versuche es erneut.",
+    "logService": "Wartung erfassen",
+    "editService": "Wartung bearbeiten",
+    "emptyState": {
+      "heading": "Noch keine Wartungseinträge",
+      "subtext": "Erfasse einen Ölwechsel, Reifenwechsel oder eine Inspektion, um Intervalle und Gesamtkosten zu verfolgen.",
+      "noVehicles": "Füge zuerst ein Fahrzeug im Profil hinzu, bevor du eine Wartung erfasst."
+    },
+    "filters": {
+      "vehicle": "Fahrzeug",
+      "allVehicles": "Alle Fahrzeuge",
+      "category": "Kategorie",
+      "allCategories": "Alle Kategorien"
+    },
+    "reminders": {
+      "title": "Wartungserinnerungen",
+      "overdue": "Überfällig",
+      "dueSoon": "Bald fällig",
+      "upcoming": "Anstehend",
+      "kmRemaining": "Noch {{value}} {{unit}}",
+      "kmOverdue": "{{value}} {{unit}} überfällig",
+      "daysRemaining": "In {{days}} Tg.",
+      "daysOverdue": "{{days}} Tg. überfällig",
+      "dueToday": "Heute fällig"
+    },
+    "tco": {
+      "fuel": "Kraftstoff",
+      "maintenance": "Wartung",
+      "combined": "Gesamt",
+      "costPerUnit": "Kosten / {{unit}}"
+    },
+    "categories": {
+      "oil_change": "Ölwechsel",
+      "tyres": "Reifen",
+      "brakes": "Bremsen",
+      "service": "Allgemeiner Service",
+      "inspection": "Hauptuntersuchung (HU / TÜV)",
+      "battery": "Batterie",
+      "insurance": "Versicherung",
+      "tax": "Kfz-Steuer",
+      "repair": "Reparatur",
+      "other": "Sonstiges"
+    },
+    "form": {
+      "vehicle": "Fahrzeug",
+      "category": "Kategorie",
+      "title": "Service-Titel",
+      "titlePlaceholder": "z. B. Jährlicher Öl- & Filterwechsel",
+      "cost": "Kosten",
+      "date": "Datum",
+      "odometer": "Kilometerstand",
+      "odometerHint": "Zuletzt erfasst: {{value}} {{unit}}",
+      "provider": "Werkstatt / Anbieter",
+      "providerPlaceholder": "z. B. Autowerkstatt Müller",
+      "notes": "Notizen",
+      "notesPlaceholder": "Ersetzte Teile, Rechnungsnr., Garantie...",
+      "nextDueSection": "Nächste Fälligkeit (optional)",
+      "nextDueOdometer": "Nächster Kilometerstand",
+      "nextDueDate": "Nächstes Fälligkeitsdatum",
+      "presetKm10k": "+10.000 km",
+      "presetMi6k": "+6.000 mi",
+      "presetKm15k": "+15.000 km",
+      "presetMi10k": "+10.000 mi",
+      "preset6Mo": "+6 Mon.",
+      "preset1Yr": "+1 J.",
+      "receipt": "Quittungsfoto",
+      "save": "Wartung speichern",
+      "saving": "Wird gespeichert...",
+      "cancel": "Abbrechen",
+      "validationError": "Bitte wähle ein Fahrzeug aus, gib einen Titel ein und verwende für Kosten und Kilometerstand keine negativen Werte.",
+      "saveError": "Wartungseintrag konnte nicht gespeichert werden. Bitte versuche es erneut.",
+      "close": "Schließen"
+    },
+    "card": {
+      "edit": "Bearbeiten",
+      "delete": "Löschen",
+      "deleteConfirm": "Diesen Wartungseintrag löschen? Diese Aktion kann nicht rückgängig gemacht werden.",
+      "viewReceipt": "Quittung ansehen",
+      "dueAt": "Nächste Fälligkeit: {{target}}",
+      "odometerAt": "{{value}} {{unit}}"
+    }
   }
 }

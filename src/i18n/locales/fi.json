@@ -344,7 +344,8 @@
       "makeDefault": "Aseta oletukseksi",
       "archive": "Arkistoi",
       "restore": "Palauta",
-      "delete": "Poista"
+      "delete": "Poista",
+      "service": "Huolto"
     },
     "vehicleForm": {
       "nickname": "Lempinimi / Nimi",
@@ -596,6 +597,17 @@
       "savePerMonth": "Säästä ~{{savings}}/kk",
       "stationVsAvg": "{{avg}}/L {{visits}} tankkauksessa (ka. {{overall}}/L)",
       "viewStationLogs": "Näytä asema"
+    },
+    "tco": {
+      "sectionTitle": "Kokonaiskustannukset (TCO)",
+      "fuelShare": "Polttoaine",
+      "maintenanceShare": "Huolto",
+      "combinedTotal": "Yhteiskulut",
+      "costPerDistance": "{{amount}} / {{unit}}",
+      "openMaintenance": "Hallitse huoltoja",
+      "urgentBannerOverdue": "{{count}} erääntynyttä huoltomuistutusta autotallissasi",
+      "urgentBannerDueSoon": "{{count}} pian erääntyvää huoltomuistutusta",
+      "viewReminders": "Näytä muistutukset"
     }
   },
   "installPrompt": {
@@ -651,5 +663,92 @@
     "closeDetail": "Sulje aseman tiedot",
     "emptyMap": "Sijaintitietoja sisältäviä polttoainemerkintöjä ei löytynyt.",
     "loadError": "Paikkojen tietojen lataaminen epäonnistui. Yritä uudelleen."
+  },
+  "maintenance": {
+    "title": "Ajoneuvon Huolto",
+    "subtitle": "Seuraa huoltoja, tulevia huoltovälejä ja omistamisen kokonaiskustannuksia.",
+    "loading": "Ladataan huoltomerkintöjä...",
+    "loadError": "Huoltomerkintöjen lataaminen epäonnistui. Yritä uudelleen.",
+    "offlineError": "Olet offline-tilassa. Tarkista yhteytesi ja yritä uudelleen.",
+    "logService": "Kirjaa huolto",
+    "editService": "Muokkaa huoltoa",
+    "emptyState": {
+      "heading": "Ei vielä huoltomerkintöjä",
+      "subtext": "Kirjaa öljynvaihto, renkaiden vaihto tai katsastus seurataksesi huoltovälejä ja kokonaiskuluja.",
+      "noVehicles": "Lisää ajoneuvo Profiilissa ennen huollon kirjaamista."
+    },
+    "filters": {
+      "vehicle": "Ajoneuvo",
+      "allVehicles": "Kaikki ajoneuvot",
+      "category": "Kategoria",
+      "allCategories": "Kaikki kategoriat"
+    },
+    "reminders": {
+      "title": "Huoltomuistutukset",
+      "overdue": "Myöhässä",
+      "dueSoon": "Erääntyy pian",
+      "upcoming": "Tulossa",
+      "kmRemaining": "{{value}} {{unit}} jäljellä",
+      "kmOverdue": "{{value}} {{unit}} myöhässä",
+      "daysRemaining": "{{days}} pv kuluttua",
+      "daysOverdue": "{{days}} pv myöhässä",
+      "dueToday": "Erääntyy tänään"
+    },
+    "tco": {
+      "fuel": "Polttoaine",
+      "maintenance": "Huolto",
+      "combined": "Yhteensä",
+      "costPerUnit": "Kulu / {{unit}}"
+    },
+    "categories": {
+      "oil_change": "Öljynvaihto",
+      "tyres": "Renkaat",
+      "brakes": "Jarrut",
+      "service": "Määräaikaishuolto",
+      "inspection": "Katsastus / Tarkastus",
+      "battery": "Akku",
+      "insurance": "Vakuutus",
+      "tax": "Ajoneuvovero",
+      "repair": "Korjaus",
+      "other": "Muu"
+    },
+    "form": {
+      "vehicle": "Ajoneuvo",
+      "category": "Kategoria",
+      "title": "Huollon otsikko",
+      "titlePlaceholder": "esim. Vuotuinen öljyn- ja suodattimenvaihto",
+      "cost": "Kustannus",
+      "date": "Päivämäärä",
+      "odometer": "Matkamittari",
+      "odometerHint": "Viimeksi kirjattu: {{value}} {{unit}}",
+      "provider": "Korjaamo / Palveluntarjoaja",
+      "providerPlaceholder": "esim. Autohuolto Virtanen",
+      "notes": "Muistiinpanot",
+      "notesPlaceholder": "Vaihdetut osat, laskun viite, takuu...",
+      "nextDueSection": "Seuraava muistutus (valinnainen)",
+      "nextDueOdometer": "Seuraava matkamittarilukema",
+      "nextDueDate": "Seuraava eräpäivä",
+      "presetKm10k": "+10 000 km",
+      "presetMi6k": "+6 000 mi",
+      "presetKm15k": "+15 000 km",
+      "presetMi10k": "+10 000 mi",
+      "preset6Mo": "+6 kk",
+      "preset1Yr": "+1 v",
+      "receipt": "Kuittikuva",
+      "save": "Tallenna huolto",
+      "saving": "Tallennetaan...",
+      "cancel": "Peruuta",
+      "validationError": "Valitse ajoneuvo, anna otsikko ja syötä kustannukselle sekä matkamittarille luvut, jotka ovat vähintään 0.",
+      "saveError": "Huoltomerkinnän tallennus epäonnistui. Yritä uudelleen.",
+      "close": "Sulje"
+    },
+    "card": {
+      "edit": "Muokkaa",
+      "delete": "Poista",
+      "deleteConfirm": "Poistetaanko tämä huoltomerkintä? Toimintoa ei voi peruuttaa.",
+      "viewReceipt": "Näytä kuitti",
+      "dueAt": "Seuraava huolto: {{target}}",
+      "odometerAt": "{{value}} {{unit}}"
+    }
   }
 }

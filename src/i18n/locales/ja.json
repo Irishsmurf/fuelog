@@ -344,7 +344,8 @@
       "makeDefault": "デフォルトに設定",
       "archive": "アーカイブ",
       "restore": "復元",
-      "delete": "削除"
+      "delete": "削除",
+      "service": "整備"
     },
     "vehicleForm": {
       "nickname": "ニックネーム / 名前",
@@ -596,6 +597,17 @@
       "savePerMonth": "月あたり約 {{savings}} お得",
       "stationVsAvg": "{{visits}} 回の給油で {{avg}}/L（平均 {{overall}}/L）",
       "viewStationLogs": "スタンドを見る"
+    },
+    "tco": {
+      "sectionTitle": "総所有コスト (TCO)",
+      "fuelShare": "燃料",
+      "maintenanceShare": "メンテナンス",
+      "combinedTotal": "合計支出",
+      "costPerDistance": "{{amount}} / {{unit}}",
+      "openMaintenance": "整備を管理",
+      "urgentBannerOverdue": "期限切れの整備リマインダーが {{count}} 件あります",
+      "urgentBannerDueSoon": "まもなく期限の整備リマインダーが {{count}} 件あります",
+      "viewReminders": "リマインダーを見る"
     }
   },
   "installPrompt": {
@@ -651,5 +663,92 @@
     "closeDetail": "スタンドの詳細を閉じる",
     "emptyMap": "位置情報付きの給油記録が見つかりません。",
     "loadError": "場所データの読み込みに失敗しました。再試行してください。"
+  },
+  "maintenance": {
+    "title": "車両メンテナンス",
+    "subtitle": "整備履歴、今後の点検時期、総所有コストを管理します。",
+    "loading": "メンテナンス記録を読み込み中...",
+    "loadError": "メンテナンス記録の読み込みに失敗しました。再試行してください。",
+    "offlineError": "オフラインです。接続を確認して再試行してください。",
+    "logService": "整備を記録",
+    "editService": "整備を編集",
+    "emptyState": {
+      "heading": "整備記録はまだありません",
+      "subtext": "オイル交換、タイヤローテーション、車検などを記録して、交換時期や総コストを把握しましょう。",
+      "noVehicles": "整備を記録する前に、プロフィールで車両を追加してください。"
+    },
+    "filters": {
+      "vehicle": "車両",
+      "allVehicles": "すべての車両",
+      "category": "カテゴリ",
+      "allCategories": "すべてのカテゴリ"
+    },
+    "reminders": {
+      "title": "整備リマインダー",
+      "overdue": "期限超過",
+      "dueSoon": "まもなく期限",
+      "upcoming": "予定",
+      "kmRemaining": "残り {{value}} {{unit}}",
+      "kmOverdue": "{{value}} {{unit}} 超過",
+      "daysRemaining": "あと{{days}}日",
+      "daysOverdue": "{{days}}日超過",
+      "dueToday": "今日が期限"
+    },
+    "tco": {
+      "fuel": "燃料",
+      "maintenance": "メンテナンス",
+      "combined": "合計",
+      "costPerUnit": "コスト / {{unit}}"
+    },
+    "categories": {
+      "oil_change": "オイル交換",
+      "tyres": "タイヤ",
+      "brakes": "ブレーキ",
+      "service": "定期点検・整備",
+      "inspection": "車検・点検",
+      "battery": "バッテリー",
+      "insurance": "自動車保険",
+      "tax": "自動車税",
+      "repair": "修理",
+      "other": "その他"
+    },
+    "form": {
+      "vehicle": "車両",
+      "category": "カテゴリ",
+      "title": "整備タイトル",
+      "titlePlaceholder": "例：年次オイル・フィルター交換",
+      "cost": "費用",
+      "date": "日付",
+      "odometer": "オドメーター",
+      "odometerHint": "前回記録：{{value}} {{unit}}",
+      "provider": "整備工場・業者",
+      "providerPlaceholder": "例：山田オートサービス",
+      "notes": "メモ",
+      "notesPlaceholder": "交換部品、請求書番号、保証など...",
+      "nextDueSection": "次回リマインダー（任意）",
+      "nextDueOdometer": "次回予定オドメーター",
+      "nextDueDate": "次回予定日",
+      "presetKm10k": "+10,000 km",
+      "presetMi6k": "+6,000 mi",
+      "presetKm15k": "+15,000 km",
+      "presetMi10k": "+10,000 mi",
+      "preset6Mo": "+6か月",
+      "preset1Yr": "+1年",
+      "receipt": "レシート写真",
+      "save": "整備を保存",
+      "saving": "保存中...",
+      "cancel": "キャンセル",
+      "validationError": "車両を選択し、タイトルを入力してください。費用とオドメーターは0以上の数値にしてください。",
+      "saveError": "整備記録の保存に失敗しました。再試行してください。",
+      "close": "閉じる"
+    },
+    "card": {
+      "edit": "編集",
+      "delete": "削除",
+      "deleteConfirm": "この整備記録を削除しますか？この操作は元に戻せません。",
+      "viewReceipt": "レシートを見る",
+      "dueAt": "次回予定：{{target}}",
+      "odometerAt": "{{value}} {{unit}}"
+    }
   }
 }

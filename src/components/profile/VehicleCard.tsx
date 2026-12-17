@@ -1,7 +1,29 @@
-import type { JSX } from 'react';
+import type { JSX, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Archive, Car, CheckCircle2, Trash2 } from 'lucide-react';
+import { Link, useInRouterContext } from 'react-router-dom';
+import { Archive, Car, CheckCircle2, Trash2, Wrench } from 'lucide-react';
 import type { Vehicle } from '../../utils/types';
+
+function ServiceLink({
+  to,
+  className,
+  children,
+}: {
+  to: string;
+  className: string;
+  children: ReactNode;
+}): JSX.Element {
+  const inRouter = useInRouterContext();
+  return inRouter ? (
+    <Link to={to} className={className}>
+      {children}
+    </Link>
+  ) : (
+    <a href={to} className={className}>
+      {children}
+    </a>
+  );
+}
 
 interface Props {
   vehicle: Vehicle;
@@ -55,6 +77,13 @@ export default function VehicleCard({ vehicle: v, onSetDefault, onToggleArchive,
             <span>{t('profile.vehicleCard.makeDefault')}</span>
           </button>
         )}
+        <ServiceLink
+          to={`/maintenance?vehicleId=${encodeURIComponent(v.id)}`}
+          className="flex-1 py-3 text-[10px] font-bold uppercase tracking-wider text-gray-500 hover:text-brand-primary hover:bg-brand-primary/5 transition-all flex items-center justify-center space-x-1.5"
+        >
+          <Wrench size={12} aria-hidden="true" />
+          <span>{t('profile.vehicleCard.service')}</span>
+        </ServiceLink>
         <button
           onClick={() => onToggleArchive(v)}
           className="flex-1 py-3 text-[10px] font-bold uppercase tracking-wider text-gray-500 hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-900/10 transition-all flex items-center justify-center space-x-1.5"

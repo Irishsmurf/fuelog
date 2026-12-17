@@ -344,7 +344,8 @@
       "makeDefault": "Make Default",
       "archive": "Archive",
       "restore": "Restore",
-      "delete": "Delete"
+      "delete": "Delete",
+      "service": "Service"
     },
     "vehicleForm": {
       "nickname": "Nickname / Name",
@@ -596,6 +597,17 @@
       "savePerMonth": "Save ~{{savings}}/mo",
       "stationVsAvg": "{{avg}}/L across {{visits}} fills (vs {{overall}}/L avg)",
       "viewStationLogs": "View station"
+    },
+    "tco": {
+      "sectionTitle": "Total Cost of Ownership",
+      "fuelShare": "Fuel",
+      "maintenanceShare": "Maintenance",
+      "combinedTotal": "Combined spend",
+      "costPerDistance": "{{amount}} / {{unit}}",
+      "openMaintenance": "Manage service",
+      "urgentBannerOverdue": "{{count}} overdue service reminder(s) for your garage",
+      "urgentBannerDueSoon": "{{count}} service reminder(s) due soon",
+      "viewReminders": "View reminders"
     }
   },
   "map": {
@@ -651,5 +663,92 @@
     "closeDetail": "Close station details",
     "emptyMap": "No fuel logs with location data found.",
     "loadError": "Failed to load places data. Please try again."
+  },
+  "maintenance": {
+    "title": "Vehicle Maintenance",
+    "subtitle": "Track services, upcoming intervals, and total ownership cost.",
+    "loading": "Loading maintenance records...",
+    "loadError": "Failed to load maintenance records. Please try again.",
+    "offlineError": "You are offline. Please check your connection and try again.",
+    "logService": "Log Service",
+    "editService": "Edit Service",
+    "emptyState": {
+      "heading": "No service records yet",
+      "subtext": "Log an oil change, tyre rotation, or inspection to track intervals and TCO.",
+      "noVehicles": "Add a vehicle in Profile before logging maintenance."
+    },
+    "filters": {
+      "vehicle": "Vehicle",
+      "allVehicles": "All Vehicles",
+      "category": "Category",
+      "allCategories": "All Categories"
+    },
+    "reminders": {
+      "title": "Service Reminders",
+      "overdue": "Overdue",
+      "dueSoon": "Due soon",
+      "upcoming": "Upcoming",
+      "kmRemaining": "{{value}} {{unit}} left",
+      "kmOverdue": "{{value}} {{unit}} overdue",
+      "daysRemaining": "In {{days}}d",
+      "daysOverdue": "{{days}}d overdue",
+      "dueToday": "Due today"
+    },
+    "tco": {
+      "fuel": "Fuel",
+      "maintenance": "Maintenance",
+      "combined": "Combined",
+      "costPerUnit": "Cost / {{unit}}"
+    },
+    "categories": {
+      "oil_change": "Oil Change",
+      "tyres": "Tyres",
+      "brakes": "Brakes",
+      "service": "General Service",
+      "inspection": "Inspection / NCT / MOT",
+      "battery": "Battery",
+      "insurance": "Insurance",
+      "tax": "Road Tax",
+      "repair": "Repair",
+      "other": "Other"
+    },
+    "form": {
+      "vehicle": "Vehicle",
+      "category": "Category",
+      "title": "Service Title",
+      "titlePlaceholder": "e.g. Annual Oil & Filter Change",
+      "cost": "Cost",
+      "date": "Date",
+      "odometer": "Odometer",
+      "odometerHint": "Last recorded: {{value}} {{unit}}",
+      "provider": "Workshop / Provider",
+      "providerPlaceholder": "e.g. Joe's Auto Care",
+      "notes": "Notes",
+      "notesPlaceholder": "Parts replaced, invoice ref, warranty...",
+      "nextDueSection": "Next Due Reminder (optional)",
+      "nextDueOdometer": "Next Due Odometer",
+      "nextDueDate": "Next Due Date",
+      "presetKm10k": "+10,000 km",
+      "presetMi6k": "+6,000 mi",
+      "presetKm15k": "+15,000 km",
+      "presetMi10k": "+10,000 mi",
+      "preset6Mo": "+6 mo",
+      "preset1Yr": "+1 yr",
+      "receipt": "Receipt Photo",
+      "save": "Save Service",
+      "saving": "Saving...",
+      "cancel": "Cancel",
+      "validationError": "Please select a vehicle, enter a title, and use non-negative cost and odometer values.",
+      "saveError": "Failed to save service record. Please try again.",
+      "close": "Close"
+    },
+    "card": {
+      "edit": "Edit",
+      "delete": "Delete",
+      "deleteConfirm": "Delete this maintenance record? This action cannot be undone.",
+      "viewReceipt": "View receipt",
+      "dueAt": "Next due: {{target}}",
+      "odometerAt": "{{value}} {{unit}}"
+    }
   }
 }

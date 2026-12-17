@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import type { TFunction } from 'i18next';
 import { extractDataFromReceipt, type ReceiptData } from '../utils/gemini';
+import { COMMON_CURRENCIES } from '../utils/currencyApi';
 import { geocodeAddress } from '../utils/locationService';
 import { toDatetimeLocal } from '../utils/formatDate';
 import type { SetMessage } from '../components/quicklog/types';
@@ -11,6 +12,7 @@ import type { LocationPinState } from './useLocationPin';
 interface Options {
   fields: QuickLogFields;
   pin: LocationPinState;
+  onCurrencyDetected?: (currency: string) => void;
   setMessage: SetMessage;
   t: TFunction;
 }
@@ -22,7 +24,7 @@ export function receiptDateTime(data: ReceiptData): string | null {
   return isNaN(parsed.getTime()) ? null : toDatetimeLocal(parsed);
 }
 
-export function useReceiptExtraction({ fields, pin, setMessage, t }: Options) {
+export function useReceiptExtraction({ fields, pin, onCurrencyDetected, setMessage, t }: Options) {
   const [receiptFile, setReceiptFile] = useState<File | null>(null);
   const [isExtracting, setIsExtracting] = useState<boolean>(false);
   const [extractedData, setExtractedData] = useState<ReceiptData | null>(null);
@@ -61,6 +63,13 @@ export function useReceiptExtraction({ fields, pin, setMessage, t }: Options) {
     // ("Shell") would resolve to a random matching location worldwide.
     if (extractedData.address) {
       geocodeAddress(extractedData.address).then(coords => { if (coords) pin.pinAndShow(coords); });
+    }
+
+    if (typeof extractedData.currency === 'string') {
+      const normalized = extractedData.currency.trim().toUpperCase();
+      if (/^[A-Z]{3}$/.test(normalized) && COMMON_CURRENCIES.some((c) => c.code === normalized)) {
+        onCurrencyDetected?.(normalized);
+      }
     }
 
     setExtractedData(null);

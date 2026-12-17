@@ -88,7 +88,8 @@
       "fillType": "Repostaje",
       "fillType_full": "Depósito lleno",
       "fillType_partial": "Parcial",
-      "missedPrevious": "Olvidé registrar un repostaje anterior a este"
+      "missedPrevious": "Olvidé registrar un repostaje anterior a este",
+      "repeatLast": "Repetir último: {{brand}}"
     },
     "sanityPreview": {
       "unitPrice": "{{symbol}}{{price}}/L",
@@ -133,6 +134,9 @@
       "none": "Aún sin ubicación: ajústala en el mapa.",
       "autoOnSave": "GPS detectado automáticamente al guardar",
       "detectNow": "Detectar ahora"
+    },
+    "ai": {
+      "mismatchWarning": "Aviso: litros × precio unitario ({{computed}}) difiere del total ({{total}}). Por favor, revisa los valores."
     },
     "viewInHistory": "Ver en el Historial"
   },
@@ -315,6 +319,13 @@
   },
   "profile": {
     "appPreferences": "Preferencias de la App",
+    "appearance": {
+      "label": "Apariencia",
+      "desc": "Elige tema claro, oscuro o sigue el de tu dispositivo.",
+      "system": "Sistema",
+      "light": "Claro",
+      "dark": "Oscuro"
+    },
     "homeCurrency": "Divisa Local",
     "homeCurrencyDesc": "Establece tu divisa principal para todos los registros y análisis.",
     "monthlyBudget": "Presupuesto Mensual",
@@ -399,7 +410,9 @@
     "extractionFailed": "Error al extraer datos del recibo.",
     "autoFilled": "¡Campos autocompletados desde el recibo!",
     "date": "Fecha",
-    "location": "Ubicación"
+    "location": "Ubicación",
+    "currency": "Divisa",
+    "unitPrice": "Precio Unitario"
   },
   "import": {
     "title": "Importar Registros de Combustible",

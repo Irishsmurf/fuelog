@@ -1,6 +1,7 @@
 // Vehicle picker (segmented for up to three vehicles, a select beyond) and
 // the filling-station / brand field with autocomplete.
 import type { JSX } from 'react';
+import { RotateCcw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { Vehicle } from '../../utils/types';
 
@@ -11,6 +12,7 @@ interface Props {
   brand: string;
   onBrandChange: (brand: string) => void;
   knownBrands: string[];
+  lastBrand?: string | null;
   isSaving: boolean;
   isLoadingBrands?: boolean;
 }
@@ -55,6 +57,19 @@ export default function VehicleAndBrandFields(p: Props): JSX.Element {
           <span className="text-gray-700 dark:text-gray-400 font-normal">{t('quickLog.fields.fillingStationOptional')}</span>
         </label>
         <input type="text" id="brand" value={p.brand} onChange={(e) => p.onBrandChange(e.target.value)} placeholder={t('quickLog.fields.fillingStationPlaceholder')} className="nocturne-input" disabled={p.isSaving} list="brand-suggestions" autoComplete="off" />
+        {!p.brand.trim() && p.lastBrand && (
+          <div className="mt-2">
+            <button
+              type="button"
+              onClick={() => p.onBrandChange(p.lastBrand!)}
+              disabled={p.isSaving}
+              className="inline-flex items-center gap-1.5 rounded-full border border-amber-300 dark:border-brand-primary/40 bg-amber-100/80 dark:bg-brand-primary/15 px-3 py-1 text-xs font-medium text-amber-800 dark:text-amber-200 hover:bg-amber-200/80 dark:hover:bg-brand-primary/25 transition-colors disabled:opacity-45 disabled:pointer-events-none"
+            >
+              <RotateCcw size={12} aria-hidden="true" />
+              <span>{t('quickLog.fields.repeatLast', { brand: p.lastBrand })}</span>
+            </button>
+          </div>
+        )}
         <datalist id="brand-suggestions">{p.knownBrands.map((b) => ( <option key={b} value={b} /> ))}</datalist>
       </div>
     </div>

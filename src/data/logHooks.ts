@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getLastOdometerReading } from '../firebase/firestoreService';
 import * as firestoreService from '../firebase/firestoreService';
 import { logKeys } from './keys';
-import { addLog, deleteLog, fetchLogsSince, fetchRecentBrands, updateLog, type NewFuelLog } from './logs';
+import { addLog, deleteLog, fetchLastBrand, fetchLogsSince, fetchRecentBrands, updateLog, type NewFuelLog } from './logs';
 import type { FuelLogData } from '../utils/types';
 
 /** Distinct recent brands, for the brand autocomplete. */
@@ -12,6 +12,15 @@ export function useRecentBrands(userId: string | undefined) {
   return useQuery({
     queryKey: logKeys.recentBrands(userId),
     queryFn: () => fetchRecentBrands(userId!),
+    enabled: !!userId,
+  });
+}
+
+/** Most recent real filling station brand, for the 1-tap repeat pill. */
+export function useLastBrand(userId: string | undefined) {
+  return useQuery({
+    queryKey: logKeys.lastBrand(userId),
+    queryFn: () => fetchLastBrand(userId!),
     enabled: !!userId,
   });
 }

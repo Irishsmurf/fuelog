@@ -111,8 +111,10 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       4. Purchase Date (as a string in ISO format "YYYY-MM-DD")
       5. Purchase Time (as a string in 24-hour format "HH:MM")
       6. Station Address (the full street address or location of the station, as a string)
+      7. Currency Code (3-letter ISO 4217 uppercase code such as "EUR", "GBP", "USD", as a string)
+      8. Unit Price per Liter (as a number)
 
-      Return ONLY a raw JSON object with exactly these keys: "cost", "fuelAmountLiters", "brand", "purchaseDate", "purchaseTime", "address".
+      Return ONLY a raw JSON object with exactly these keys: "cost", "fuelAmountLiters", "brand", "purchaseDate", "purchaseTime", "address", "currency", "unitPrice".
       If a value cannot be found, use null.
       Do not use markdown formatting like \`\`\`json.
     `;
@@ -134,6 +136,18 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     if (jsonMatch?.[1]) jsonText = jsonMatch[1];
 
     const parsed = JSON.parse(jsonText);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new Error('Invalid extraction payload');
+    }
+    const currency =
+      typeof parsed.currency === 'string' && /^[A-Z]{3}$/.test(parsed.currency.trim().toUpperCase())
+        ? parsed.currency.trim().toUpperCase()
+        : null;
+    const unitPrice =
+      typeof parsed.unitPrice === 'number' && Number.isFinite(parsed.unitPrice) && parsed.unitPrice > 0
+        ? parsed.unitPrice
+        : null;
+
     log('info', 'extract-receipt', 'Extraction complete', { durationMs: Date.now() - startMs });
     return sendResponse(res, 200, {
       cost: typeof parsed.cost === 'number' ? parsed.cost : null,
@@ -142,6 +156,8 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       purchaseDate: typeof parsed.purchaseDate === 'string' ? parsed.purchaseDate : null,
       purchaseTime: typeof parsed.purchaseTime === 'string' ? parsed.purchaseTime : null,
       address: typeof parsed.address === 'string' ? parsed.address : null,
+      currency,
+      unitPrice,
     });
   } catch (err) {
     log('error', 'extract-receipt', 'Gemini extraction failed', { message: (err as Error).message, durationMs: Date.now() - startMs });

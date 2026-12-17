@@ -1,11 +1,11 @@
 // src/pages/QuickLogPage.tsx
-import { buildCanonicalBrandList, currencySymbolOf } from '@fuelog/core';
+import { buildCanonicalBrandList, currencySymbolOf, normalizeBrandName } from '@fuelog/core';
 import { JSX, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useInRouterContext, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useVehicles } from '../data/vehicleHooks';
-import { useLastOdometerReading, useNextOdometerReading, useRecentBrands } from '../data/logHooks';
+import { useLastBrand, useLastOdometerReading, useNextOdometerReading, useRecentBrands } from '../data/logHooks';
 import { pickDefaultVehicle } from '../data/vehicles';
 import { useOdometerDistance, useQuickLogFields } from '../hooks/useQuickLogFields';
 import { useExchangeRate } from '../hooks/useExchangeRate';
@@ -58,6 +58,14 @@ function QuickLogPageInner({ initialVehicleId }: { initialVehicleId: string }): 
       .sort((a, b) => a.localeCompare(b));
     return canonical.length > 0 ? canonical : NO_BRANDS;
   }, [brandsQuery.data]);
+  const lastBrandQuery = useLastBrand(uid);
+  const resolvedLastBrand = useMemo(() => {
+    const raw = lastBrandQuery.data?.trim();
+    if (!raw) return null;
+    const normalizedRaw = normalizeBrandName(raw);
+    if (!normalizedRaw) return raw;
+    return knownBrands.find((b) => normalizeBrandName(b) === normalizedRaw) ?? raw;
+  }, [lastBrandQuery.data, knownBrands]);
   const fields = useQuickLogFields();
 
   // --- Odometer: closest earlier and later readings to derive distance & bracket readings ---
@@ -84,7 +92,7 @@ function QuickLogPageInner({ initialVehicleId }: { initialVehicleId: string }): 
 
   const rate = useExchangeRate({ homeCurrency, rateDate: fields.loggedAtDate, setMessage, t });
   const pin = useLocationPin({ setBrand: fields.setBrand, setStationWarning, t });
-  const receipt = useReceiptExtraction({ fields, pin, setMessage, t });
+  const receipt = useReceiptExtraction({ fields, pin, onCurrencyDetected: rate.setCurrency, setMessage, t });
   const { handleSubmit, isSaving, savingStep } = useQuickLogSubmit({
     user,
     hasVehicles: vehicles.length > 0,
@@ -122,6 +130,7 @@ function QuickLogPageInner({ initialVehicleId }: { initialVehicleId: string }): 
                 brand={fields.brand}
                 onBrandChange={fields.setBrand}
                 knownBrands={knownBrands}
+                lastBrand={resolvedLastBrand}
                 isSaving={isSaving}
               />
 

@@ -159,6 +159,20 @@ export async function fetchRecentBrands(userId: string, recent = 200): Promise<s
     .sort((a, b) => a.localeCompare(b));
 }
 
+/**
+ * Most recent real filling station brand from the user's logs, for 1-tap quick fill.
+ */
+export async function fetchLastBrand(userId: string): Promise<string | null> {
+  const snap = await getDocs(query(
+    collection(db, 'fuelLogs'), where('userId', '==', userId), orderBy('timestamp', 'desc'), limit(25),
+  ));
+  for (const d of snap.docs) {
+    const brand = (d.data() as { brand?: unknown }).brand;
+    if (isRealBrand(brand)) return brand.trim();
+  }
+  return null;
+}
+
 /** How many logs reference a vehicle (server count; needs a connection). */
 export async function countVehicleLogs(userId: string, vehicleId: string): Promise<number> {
   const snap = await getCountFromServer(query(

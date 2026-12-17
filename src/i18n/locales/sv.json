@@ -88,7 +88,8 @@
       "fillType": "Tankning",
       "fillType_full": "Full tank",
       "fillType_partial": "Delvis",
-      "missedPrevious": "Jag missade att logga en tankning före den här"
+      "missedPrevious": "Jag missade att logga en tankning före den här",
+      "repeatLast": "Upprepa senaste: {{brand}}"
     },
     "sanityPreview": {
       "unitPrice": "{{symbol}}{{price}}/L",
@@ -133,6 +134,9 @@
       "none": "Ingen plats ännu – ange den på kartan.",
       "autoOnSave": "GPS hämtas automatiskt vid sparning",
       "detectNow": "Hämta nu"
+    },
+    "ai": {
+      "mismatchWarning": "Obs: liter × enhetspris ({{computed}}) skiljer sig från totalen ({{total}}). Dubbelkolla siffrorna."
     },
     "viewInHistory": "Visa i Historik"
   },
@@ -315,6 +319,13 @@
   },
   "profile": {
     "appPreferences": "Appinställningar",
+    "appearance": {
+      "label": "Utseende",
+      "desc": "Välj ljust, mörkt eller följ enhetens tema.",
+      "system": "System",
+      "light": "Ljust",
+      "dark": "Mörkt"
+    },
     "homeCurrency": "Hemvaluta",
     "homeCurrencyDesc": "Ställ in din primära valuta för alla bränsleloggar och sammanfattande analys.",
     "monthlyBudget": "Månadsbudget",
@@ -399,7 +410,9 @@
     "extractionFailed": "Misslyckades med att extrahera data från kvitto.",
     "autoFilled": "Fält fylldes i automatiskt från kvitto!",
     "date": "Datum",
-    "location": "Plats"
+    "location": "Plats",
+    "currency": "Valuta",
+    "unitPrice": "Enhetspris"
   },
   "import": {
     "title": "Importera bränsleloggar",

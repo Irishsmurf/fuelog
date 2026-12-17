@@ -88,7 +88,8 @@
       "fillType": "Plein",
       "fillType_full": "Plein complet",
       "fillType_partial": "Partiel",
-      "missedPrevious": "J'ai oublié d'enregistrer un plein avant celui-ci"
+      "missedPrevious": "J'ai oublié d'enregistrer un plein avant celui-ci",
+      "repeatLast": "Répéter le dernier : {{brand}}"
     },
     "sanityPreview": {
       "unitPrice": "{{symbol}}{{price}}/L",
@@ -133,6 +134,9 @@
       "none": "Aucun emplacement pour l’instant — définissez-le sur la carte.",
       "autoOnSave": "GPS détecté automatiquement lors de l'enregistrement",
       "detectNow": "Détecter maintenant"
+    },
+    "ai": {
+      "mismatchWarning": "Attention : litres × prix unitaire ({{computed}}) diffère du total ({{total}}). Veuillez vérifier les chiffres."
     },
     "viewInHistory": "Voir dans l'Historique"
   },
@@ -315,6 +319,13 @@
   },
   "profile": {
     "appPreferences": "Préférences de l'App",
+    "appearance": {
+      "label": "Apparence",
+      "desc": "Choisissez le thème clair, sombre ou celui de votre appareil.",
+      "system": "Système",
+      "light": "Clair",
+      "dark": "Sombre"
+    },
     "homeCurrency": "Devise Locale",
     "homeCurrencyDesc": "Définissez votre devise principale pour toutes les saisies et analyses.",
     "monthlyBudget": "Budget Mensuel",
@@ -399,7 +410,9 @@
     "extractionFailed": "Échec de l'extraction des données du reçu.",
     "autoFilled": "Champs remplis automatiquement depuis le reçu !",
     "date": "Date",
-    "location": "Emplacement"
+    "location": "Emplacement",
+    "currency": "Devise",
+    "unitPrice": "Prix Unitaire"
   },
   "import": {
     "title": "Importer des Saisies de Carburant",

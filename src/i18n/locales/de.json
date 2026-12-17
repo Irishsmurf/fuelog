@@ -88,7 +88,8 @@
       "fillType": "Tankfüllung",
       "fillType_full": "Volltank",
       "fillType_partial": "Teilweise",
-      "missedPrevious": "Ich habe eine Tankfüllung davor nicht erfasst"
+      "missedPrevious": "Ich habe eine Tankfüllung davor nicht erfasst",
+      "repeatLast": "Letzten wiederholen: {{brand}}"
     },
     "sanityPreview": {
       "unitPrice": "{{symbol}}{{price}}/L",
@@ -133,6 +134,9 @@
       "none": "Noch kein Standort – auf der Karte festlegen.",
       "autoOnSave": "GPS wird beim Speichern automatisch erfasst",
       "detectNow": "Jetzt ermitteln"
+    },
+    "ai": {
+      "mismatchWarning": "Hinweis: Liter × Einzelpreis ({{computed}}) weicht vom Gesamtbetrag ({{total}}) ab. Bitte überprüfe die Werte."
     },
     "viewInHistory": "Im Verlauf anzeigen"
   },
@@ -315,6 +319,13 @@
   },
   "profile": {
     "appPreferences": "App-Einstellungen",
+    "appearance": {
+      "label": "Erscheinungsbild",
+      "desc": "Wähle hell, dunkel oder folge dem Design deines Geräts.",
+      "system": "System",
+      "light": "Hell",
+      "dark": "Dunkel"
+    },
     "homeCurrency": "Heimwährung",
     "homeCurrencyDesc": "Legen Sie Ihre Hauptwährung für alle Einträge und Analysen fest.",
     "monthlyBudget": "Monatsbudget",
@@ -399,7 +410,9 @@
     "extractionFailed": "Fehler beim Extrahieren der Daten aus der Quittung.",
     "autoFilled": "Felder automatisch aus der Quittung ausgefüllt!",
     "date": "Datum",
-    "location": "Standort"
+    "location": "Standort",
+    "currency": "Währung",
+    "unitPrice": "Einzelpreis"
   },
   "import": {
     "title": "Kraftstoffeinträge importieren",

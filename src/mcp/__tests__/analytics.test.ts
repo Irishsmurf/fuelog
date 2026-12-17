@@ -1,26 +1,84 @@
 // @vitest-environment node
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 
 const state = vi.hoisted(() => ({
   logs: [] as { id: string; data: () => Record<string, unknown> }[],
   vehicles: [] as { id: string; data: () => Record<string, unknown> }[],
+  stations: {} as Record<string, Record<string, unknown>>,
+  minimalStationsStub: false,
+  useGetAll: false,
+  getAllCalls: [] as string[][],
+  stationDocGetCalls: 0,
   homeCurrency: 'EUR',
+  monthlyBudget: undefined as number | undefined,
 }));
 
 vi.mock('../firebase-admin.js', () => ({
   getAdminDb: () => ({
+    ...(state.useGetAll
+      ? {
+          getAll: async (...refs: { id: string }[]) => {
+            state.getAllCalls.push(refs.map((r) => r.id));
+            return refs.map((ref) => {
+              const s = state.stations[ref.id];
+              return s ? { exists: true, id: ref.id, data: () => s } : { exists: false, id: ref.id, data: () => undefined };
+            });
+          },
+        }
+      : {}),
     collection: (col: string) => {
-      const makeQuery = () => ({
-        where: () => makeQuery(),
-        orderBy: () => makeQuery(),
-        get: async () => ({ docs: col === 'vehicles' ? state.vehicles : state.logs }),
+      if (col === 'stations' && state.minimalStationsStub) {
+        return {
+          where: () => ({ get: async () => ({ docs: [] }) }),
+          get: async () => ({ docs: [] }),
+        };
+      }
+      const makeQuery = (filters: [string, string, unknown][] = []) => ({
+        where: (field: string, op: string, val: unknown) => makeQuery([...filters, [field, op, val]]),
+        orderBy: () => makeQuery(filters),
+        get: async () => {
+          const source = col === 'vehicles' ? state.vehicles : col === 'fuelLogs' ? state.logs : [];
+          const docs = source.filter((doc) => {
+            const d = doc.data();
+            return filters.every(([f, op, v]) => {
+              if (op === '==') return d[f] === v;
+              if (op === '>=') {
+                const lhs = (d[f] as { toMillis?: () => number } | undefined)?.toMillis?.();
+                const rhs = (v as { toMillis?: () => number } | undefined)?.toMillis?.();
+                if (typeof lhs === 'number' && typeof rhs === 'number') return lhs >= rhs;
+              }
+              return true;
+            });
+          });
+          return { docs };
+        },
       });
       return {
         ...makeQuery(),
-        doc: () => ({
-          get: async () => ({ exists: true, data: () => ({ homeCurrency: state.homeCurrency }) }),
-        }),
+        doc: (id: string) => {
+          if (col === 'stations' && id.includes('/')) {
+            throw new Error(`Invalid station doc id: ${id}`);
+          }
+          return {
+            id,
+            get: async () => {
+              if (col === 'stations') {
+                state.stationDocGetCalls += 1;
+                const s = state.stations[id];
+                return s ? { exists: true, id, data: () => s } : { exists: false, id, data: () => undefined };
+              }
+              return {
+                exists: true,
+                id,
+                data: () => ({
+                  homeCurrency: state.homeCurrency,
+                  ...(state.monthlyBudget !== undefined ? { monthlyBudget: state.monthlyBudget } : {}),
+                }),
+              };
+            },
+          };
+        },
       };
     },
   }),
@@ -37,7 +95,13 @@ const ts = (iso: string) => ({
 describe('MCP analytics tools and resources (interval efficiency)', () => {
   beforeEach(() => {
     state.homeCurrency = 'EUR';
-    state.vehicles = [{ id: 'v1', data: () => ({ name: 'Corolla' }) }];
+    state.monthlyBudget = undefined;
+    state.stations = {};
+    state.minimalStationsStub = false;
+    state.useGetAll = false;
+    state.getAllCalls = [];
+    state.stationDocGetCalls = 0;
+    state.vehicles = [{ id: 'v1', data: () => ({ userId: 'u1', name: 'Corolla' }) }];
     state.logs = [
       {
         id: 'l1',
@@ -68,6 +132,10 @@ describe('MCP analytics tools and resources (interval efficiency)', () => {
         }),
       },
     ];
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it('uses aggregateIntervalEfficiency in get_analytics and compare_vehicles (excluding trailing partial)', async () => {
@@ -102,5 +170,185 @@ describe('MCP analytics tools and resources (interval efficiency)', () => {
     const vehicles = JSON.parse((await resources['analytics-vehicles']()).contents[0].text);
     expect(vehicles[0].avgEfficiencyKml).toBeCloseTo(1000 / 90, 5);
     expect(vehicles[0].avgMpgUS).toBeGreaterThan(26);
+  });
+
+  it('returns forecast, efficiency anomaly, refuel prediction, and station insights from get_driver_insights', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-15T12:00:00Z'));
+
+    state.homeCurrency = 'EUR';
+    state.monthlyBudget = 250;
+    state.vehicles = [
+      { id: 'v1', data: () => ({ userId: 'u1', name: 'Corolla', isArchived: false }) },
+      { id: 'v2', data: () => ({ userId: 'u1', name: 'Civic', isArchived: false }) },
+    ];
+    state.stations = {
+      s1: { name: 'Circle K M50', brand: 'Circle K' },
+      s2: { name: 'Shell N7', brand: 'Shell' },
+    };
+    state.logs = [
+      {
+        id: 'l1',
+        data: () => ({
+          userId: 'u1', vehicleId: 'v1', stationId: 's1', brand: 'Circle K',
+          cost: 45, distanceKm: 600, fuelAmountLiters: 30, fillType: 'full', homeCurrency: 'EUR',
+          timestamp: ts('2026-10-26T10:00:00Z'),
+        }),
+      },
+      {
+        id: 'l2',
+        data: () => ({
+          userId: 'u1', vehicleId: 'v1', stationId: 's2', brand: 'Shell',
+          cost: 54, distanceKm: 600, fuelAmountLiters: 30, fillType: 'full', homeCurrency: 'EUR',
+          timestamp: ts('2026-11-05T10:00:00Z'),
+        }),
+      },
+      {
+        id: 'l3',
+        data: () => ({
+          userId: 'u1', vehicleId: 'v1', stationId: 's1', brand: 'circle-k',
+          cost: 45, distanceKm: 600, fuelAmountLiters: 30, fillType: 'full', homeCurrency: 'EUR',
+          timestamp: ts('2026-11-15T10:00:00Z'),
+        }),
+      },
+      {
+        id: 'l4',
+        data: () => ({
+          userId: 'u1', vehicleId: 'v1', stationId: 's2', brand: 'Shell',
+          cost: 54, distanceKm: 450, fuelAmountLiters: 30, fillType: 'full', homeCurrency: 'EUR',
+          timestamp: ts('2026-12-03T10:00:00Z'),
+        }),
+      },
+      {
+        id: 'l5',
+        data: () => ({
+          userId: 'u1', vehicleId: 'v1', stationId: 's1', brand: 'Circle K',
+          cost: 45, distanceKm: 420, fuelAmountLiters: 30, fillType: 'full', homeCurrency: 'EUR',
+          timestamp: ts('2026-12-13T10:00:00Z'),
+        }),
+      },
+      {
+        id: 'l6',
+        data: () => ({
+          userId: 'u1', vehicleId: 'v2', stationId: 's2', brand: 'Maxol',
+          cost: 50, distanceKm: 500, fuelAmountLiters: 25, fillType: 'full', homeCurrency: 'EUR',
+          timestamp: ts('2026-12-10T10:00:00Z'),
+        }),
+      },
+    ];
+
+    const tools: Record<string, (args: Record<string, unknown>) => Promise<{ content: { text: string }[] }>> = {};
+    const server = { registerTool: (name: string, _def: unknown, fn: (typeof tools)[string]) => { tools[name] = fn; } };
+    registerAnalyticsTools(server as unknown as McpServer, 'u1');
+
+    const res = JSON.parse((await tools.get_driver_insights({})).content[0].text);
+    expect(res.homeCurrency).toBe('EUR');
+    expect(res.vehicleId).toBeNull();
+    expect(res.forecast).toMatchObject({ mtdSpend: 149, budget: 250, status: 'over_pace' });
+    expect(res.anomalies).toHaveLength(1);
+    expect(res.anomalies[0]).toMatchObject({
+      vehicleId: 'v1',
+      vehicleName: 'Corolla',
+      baselineKmPerLitre: 20,
+      recentKmPerLitre: 14,
+      dropPercent: 30,
+    });
+    expect(res.refuelPredictions).toHaveLength(1);
+    expect(res.refuelPredictions[0]).toMatchObject({
+      vehicleId: 'v1',
+      vehicleName: 'Corolla',
+      medianIntervalDays: 10,
+      isOverdue: false,
+      estimatedCost: 45,
+      avgPricePerLitre: 1.5,
+    });
+    expect(res.bestValueStations[0]).toMatchObject({
+      key: 'station:s1',
+      label: 'Circle K M50',
+      stationId: 's1',
+      brand: 'Circle K',
+      avgPricePerLitre: 1.5,
+      visitCount: 3,
+    });
+    expect(res.canonicalBrands).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ key: 'circle k', label: 'Circle K', count: 3, variants: ['Circle K', 'circle-k'] }),
+        expect.objectContaining({ key: 'maxol', label: 'Maxol', count: 1 }),
+      ]),
+    );
+
+    const filtered = JSON.parse((await tools.get_driver_insights({ vehicleId: 'v1' })).content[0].text);
+    expect(filtered.vehicleId).toBe('v1');
+    expect(filtered.forecast.mtdSpend).toBe(99);
+    expect(filtered.canonicalBrands.some((b: { key: string }) => b.key === 'maxol')).toBe(false);
+
+    // Minimal query stub for stations without .doc() should degrade gracefully
+    state.minimalStationsStub = true;
+    const minimalStubRes = JSON.parse((await tools.get_driver_insights({})).content[0].text);
+    expect(minimalStubRes.bestValueStations[0]).toMatchObject({
+      key: 'station:s1',
+      label: 'Circle K',
+      stationId: 's1',
+    });
+  });
+
+  it('batches station lookups via db.getAll and skips corrupt stationId containing /', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-15T12:00:00Z'));
+
+    state.useGetAll = true;
+    state.getAllCalls = [];
+    state.stationDocGetCalls = 0;
+    state.stations = {
+      s1: { name: 'Circle K M50', brand: 'Circle K' },
+      s2: { name: 'Shell N7', brand: 'Shell' },
+    };
+    state.logs = [
+      {
+        id: 'l1',
+        data: () => ({
+          userId: 'u1', vehicleId: 'v1', stationId: 's1', brand: 'Circle K',
+          cost: 45, distanceKm: 500, fuelAmountLiters: 30, homeCurrency: 'EUR',
+          timestamp: ts('2026-12-01T10:00:00Z'),
+        }),
+      },
+      {
+        id: 'l2',
+        data: () => ({
+          userId: 'u1', vehicleId: 'v1', stationId: 's1', brand: 'Circle K',
+          cost: 45, distanceKm: 500, fuelAmountLiters: 30, homeCurrency: 'EUR',
+          timestamp: ts('2026-12-05T10:00:00Z'),
+        }),
+      },
+      {
+        id: 'l3',
+        data: () => ({
+          userId: 'u1', vehicleId: 'v1', stationId: 's2', brand: 'Shell',
+          cost: 60, distanceKm: 500, fuelAmountLiters: 30, homeCurrency: 'EUR',
+          timestamp: ts('2026-12-08T10:00:00Z'),
+        }),
+      },
+      {
+        id: 'lBad',
+        data: () => ({
+          userId: 'u1', vehicleId: 'v1', stationId: 'stations/corrupt', brand: 'Shell',
+          cost: 60, distanceKm: 500, fuelAmountLiters: 30, homeCurrency: 'EUR',
+          timestamp: ts('2026-12-10T10:00:00Z'),
+        }),
+      },
+    ];
+
+    const tools: Record<string, (args: Record<string, unknown>) => Promise<{ content: { text: string }[] }>> = {};
+    const server = { registerTool: (name: string, _def: unknown, fn: (typeof tools)[string]) => { tools[name] = fn; } };
+    registerAnalyticsTools(server as unknown as McpServer, 'u1');
+
+    const res = JSON.parse((await tools.get_driver_insights({})).content[0].text);
+    expect(state.getAllCalls).toEqual([['s1', 's2']]);
+    expect(state.stationDocGetCalls).toBe(0);
+    expect(res.bestValueStations[0]).toMatchObject({
+      key: 'station:s1',
+      label: 'Circle K M50',
+      stationId: 's1',
+    });
   });
 });

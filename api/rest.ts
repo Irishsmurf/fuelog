@@ -7,9 +7,12 @@ import { log } from './_logger.js';
 // Relative import (not '@fuelog/core'): Vercel compiles api/ itself and is
 // known to follow relative .ts imports; server code moves to Functions in step 3.
 import {
-  aggregateIntervalEfficiency, pricePerLitre, validateOdometerReading, CURRENT_SCHEMA_VERSION,
-  type IntervalLogInput,
+  aggregateIntervalEfficiency, computeDriverInsights, pricePerLitre, validateOdometerReading,
+  CURRENT_SCHEMA_VERSION,
 } from '../packages/core/src/index.js';
+import {
+  fetchStationsForLogs, readProfilePrefs, toInsightLogs, toInsightVehicles,
+} from '../src/mcp/insightsData.js';
 import type { ServerLog, ServerVehicle } from '../src/mcp/types.js';
 import type { z } from 'zod';
 import {
@@ -112,11 +115,6 @@ async function checkOdometerOrder(
     : `odometerKm (${odometerKm}) must be less than next reading (${check.bound})`;
 }
 
-function readHomeCurrency(profileDoc: { exists: boolean; data(): Record<string, unknown> | undefined }): string {
-  const raw = profileDoc.exists ? profileDoc.data()?.homeCurrency : undefined;
-  return (typeof raw === 'string' ? raw.trim() : '') || 'EUR';
-}
-
 function sendResponse(res: ServerResponse, statusCode: number, data: unknown) {
   res.writeHead(statusCode, { 'Content-Type': 'application/json' });
   res.end(JSON.stringify(data));
@@ -195,7 +193,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
           if (odoErr) return sendResponse(res, 400, { error: odoErr });
         }
         const profileDoc = await db.collection('userProfiles').doc(userId).get();
-        const homeCurrency = readHomeCurrency(profileDoc);
+        const { homeCurrency } = readProfilePrefs(profileDoc);
         const data = {
           ...definedOnly(fields),
           userId,
@@ -390,7 +388,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
              db.collection('userProfiles').doc(userId).get(),
           ]);
 
-          const homeCurrency = readHomeCurrency(profileDoc);
+          const { homeCurrency } = readProfilePrefs(profileDoc);
           const logs = logsSnap.docs.map((d) => ({ id: d.id, ...d.data() } as ServerLog));
 
           const totalSpent = logs.reduce((s, l) => s + (l.cost ?? 0), 0);
@@ -398,16 +396,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
           const totalKm = logs.reduce((s, l) => s + (l.distanceKm ?? 0), 0);
           const logCount = logs.length;
 
-          const intervalInputs: IntervalLogInput[] = logs.map((l) => ({
-            id: l.id,
-            at: l.timestamp?.toMillis?.() ?? l.timestamp?.toDate?.()?.getTime?.() ?? 0,
-            vehicleId: l.vehicleId,
-            distanceKm: l.distanceKm ?? 0,
-            fuelAmountLiters: l.fuelAmountLiters ?? 0,
-            fillType: l.fillType,
-            missedPrevious: l.missedPrevious,
-          }));
-          const eff = aggregateIntervalEfficiency(intervalInputs);
+          const eff = aggregateIntervalEfficiency(toInsightLogs(logs));
 
           const result = {
             logCount,
@@ -427,6 +416,45 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
           };
 
           return sendResponse(res, 200, result);
+       }
+    } else if (type === 'insights') {
+       if (req.method === 'GET') {
+          if (!hasScope(identity, 'read:logs')) {
+            return sendResponse(res, 403, { error: 'Missing read:logs scope' });
+          }
+          const vehicleId = url.searchParams.get('vehicleId')?.trim() || undefined;
+          const since = Timestamp.fromDate(new Date(Date.now() - 365 * 86_400_000));
+
+          let logsQuery = db.collection('fuelLogs')
+            .where('userId', '==', userId)
+            .where('timestamp', '>=', since) as FirebaseFirestore.Query;
+          if (vehicleId) logsQuery = logsQuery.where('vehicleId', '==', vehicleId);
+
+          const [logsSnap, vehiclesSnap, profileDoc] = await Promise.all([
+            logsQuery.get(),
+            db.collection('vehicles').where('userId', '==', userId).get(),
+            db.collection('userProfiles').doc(userId).get(),
+          ]);
+
+          const rawLogs = logsSnap.docs.map((d) => ({ id: d.id, ...d.data() } as ServerLog));
+          const logs = toInsightLogs(rawLogs);
+          const vehicles = toInsightVehicles(vehiclesSnap.docs);
+          const { homeCurrency, monthlyBudget } = readProfilePrefs(profileDoc);
+          const stations = await fetchStationsForLogs(db, logs);
+
+          const insights = computeDriverInsights({
+            logs,
+            vehicles,
+            stations,
+            homeCurrency,
+            monthlyBudget,
+          });
+
+          return sendResponse(res, 200, {
+            homeCurrency,
+            vehicleId: vehicleId ?? null,
+            ...insights,
+          });
        }
     }
 

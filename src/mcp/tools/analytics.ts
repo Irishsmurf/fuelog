@@ -2,31 +2,62 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { Timestamp } from 'firebase-admin/firestore';
 import { getAdminDb } from '../firebase-admin.js';
-import { aggregateIntervalEfficiency, pricePerLitre, type IntervalLogInput } from '../../../packages/core/src/index.js';
+import {
+  aggregateIntervalEfficiency,
+  computeDriverInsights,
+  pricePerLitre,
+  type InsightLog,
+  type InsightStation,
+  type InsightVehicle,
+} from '../../../packages/core/src/index.js';
+import {
+  fetchStationsForLogs,
+  readProfilePrefs,
+  toInsightLogs,
+  toInsightVehicles,
+} from '../insightsData.js';
 import type { ServerLog } from '../types.js';
 
-function toIntervalInputs(logs: ServerLog[]): IntervalLogInput[] {
-  return logs.map((l) => ({
-    id: l.id,
-    at: l.timestamp?.toMillis?.() ?? l.timestamp?.toDate?.()?.getTime?.() ?? 0,
-    vehicleId: l.vehicleId,
-    distanceKm: l.distanceKm ?? 0,
-    fuelAmountLiters: l.fuelAmountLiters ?? 0,
-    fillType: l.fillType,
-    missedPrevious: l.missedPrevious,
-  }));
-}
-
-async function fetchLogs(userId: string, opts: { vehicleId?: string; startDate?: string; endDate?: string } = {}): Promise<ServerLog[]> {
+async function fetchLogs(
+  userId: string,
+  opts: { vehicleId?: string; startDate?: string; endDate?: string; since?: Date } = {},
+): Promise<ServerLog[]> {
   const db = getAdminDb();
   let q = db.collection('fuelLogs')
     .where('userId', '==', userId)
     .orderBy('timestamp', 'desc') as FirebaseFirestore.Query;
   if (opts.vehicleId) q = q.where('vehicleId', '==', opts.vehicleId);
-  if (opts.startDate) q = q.where('timestamp', '>=', Timestamp.fromDate(new Date(opts.startDate)));
+  if (opts.since) {
+    q = q.where('timestamp', '>=', Timestamp.fromDate(opts.since));
+  } else if (opts.startDate) {
+    q = q.where('timestamp', '>=', Timestamp.fromDate(new Date(opts.startDate)));
+  }
   if (opts.endDate) q = q.where('timestamp', '<=', Timestamp.fromDate(new Date(opts.endDate + 'T23:59:59Z')));
   const snap = await q.get();
   return snap.docs.map(d => ({ id: d.id, ...d.data() } as ServerLog));
+}
+
+async function fetchDriverInsightsData(userId: string, vehicleId?: string): Promise<{
+  logs: InsightLog[];
+  vehicles: InsightVehicle[];
+  stations: InsightStation[];
+  homeCurrency: string;
+  monthlyBudget: number | null;
+}> {
+  const db = getAdminDb();
+  const since = new Date(Date.now() - 365 * 86_400_000);
+  const [rawLogs, vehiclesSnap, profileDoc] = await Promise.all([
+    fetchLogs(userId, { vehicleId, since }),
+    db.collection('vehicles').where('userId', '==', userId).get(),
+    db.collection('userProfiles').doc(userId).get(),
+  ]);
+
+  const logs = toInsightLogs(rawLogs);
+  const vehicles = toInsightVehicles(vehiclesSnap.docs);
+  const { homeCurrency, monthlyBudget } = readProfilePrefs(profileDoc);
+  const stations = await fetchStationsForLogs(db, logs);
+
+  return { logs, vehicles, stations, homeCurrency, monthlyBudget };
 }
 
 export function registerAnalyticsTools(server: McpServer, userId: string) {
@@ -43,7 +74,7 @@ export function registerAnalyticsTools(server: McpServer, userId: string) {
       fetchLogs(userId, { vehicleId, startDate, endDate }),
       db.collection('userProfiles').doc(userId).get(),
     ]);
-    const homeCurrency = profileDoc.exists ? (profileDoc.data()?.homeCurrency ?? 'EUR') : 'EUR';
+    const { homeCurrency } = readProfilePrefs(profileDoc);
 
     if (logs.length === 0) {
       return { content: [{ type: 'text' as const, text: 'No logs found for the specified filters.' }] };
@@ -52,7 +83,7 @@ export function registerAnalyticsTools(server: McpServer, userId: string) {
     const totalSpent = logs.reduce((s, l) => s + (l.cost ?? 0), 0);
     const totalLiters = logs.reduce((s, l) => s + (l.fuelAmountLiters ?? 0), 0);
     const totalKm = logs.reduce((s, l) => s + (l.distanceKm ?? 0), 0);
-    const eff = aggregateIntervalEfficiency(toIntervalInputs(logs));
+    const eff = aggregateIntervalEfficiency(toInsightLogs(logs));
 
     const result = {
       logCount: logs.length,
@@ -105,7 +136,7 @@ export function registerAnalyticsTools(server: McpServer, userId: string) {
       const totalSpent = logs.reduce((s, l) => s + (l.cost ?? 0), 0);
       const totalLiters = logs.reduce((s, l) => s + (l.fuelAmountLiters ?? 0), 0);
       const totalKm = logs.reduce((s, l) => s + (l.distanceKm ?? 0), 0);
-      const eff = aggregateIntervalEfficiency(toIntervalInputs(logs));
+      const eff = aggregateIntervalEfficiency(toInsightLogs(logs));
       return {
         vehicleId,
         vehicleName: vehicleMap.get(vehicleId) ?? (vehicleId === '__unknown__' ? 'No vehicle' : vehicleId),
@@ -121,5 +152,36 @@ export function registerAnalyticsTools(server: McpServer, userId: string) {
     });
 
     return { content: [{ type: 'text' as const, text: JSON.stringify(comparison, null, 2) }] };
+  });
+
+  server.registerTool('get_driver_insights', {
+    description: 'Compute driver intelligence insights: end-of-month spend forecast, fuel efficiency anomalies, next refuel predictions, best-value stations, and canonical fuel brands.',
+    inputSchema: {
+      vehicleId: z.string().optional().describe('Limit insights to a specific vehicle'),
+    },
+  }, async ({ vehicleId }) => {
+    const normalizedVehicleId = vehicleId?.trim() || undefined;
+    const { logs, vehicles, stations, homeCurrency, monthlyBudget } = await fetchDriverInsightsData(
+      userId,
+      normalizedVehicleId,
+    );
+    const insights = computeDriverInsights({
+      logs,
+      vehicles,
+      stations,
+      homeCurrency,
+      monthlyBudget,
+    });
+
+    return {
+      content: [{
+        type: 'text' as const,
+        text: JSON.stringify({
+          homeCurrency,
+          vehicleId: normalizedVehicleId ?? null,
+          ...insights,
+        }, null, 2),
+      }],
+    };
   });
 }

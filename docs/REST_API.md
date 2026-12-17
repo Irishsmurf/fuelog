@@ -12,7 +12,7 @@ When making a request, include the token in the `Authorization` header:
 Authorization: Bearer <your_token_here>
 ```
 
-Tokens are scoped: `read:logs`, `write:logs`, `read:vehicles`, `write:vehicles`. Reading logs or analytics requires `read:logs`; reading vehicles requires `read:vehicles`; creating, updating or deleting requires the matching `write:*` scope. A token without the required scope receives `403 Forbidden`.
+Tokens are scoped: `read:logs`, `write:logs`, `read:vehicles`, `write:vehicles`. Reading logs, analytics, or insights requires `read:logs`; reading vehicles requires `read:vehicles`; creating, updating or deleting requires the matching `write:*` scope. A token without the required scope receives `403 Forbidden`.
 
 
 ## Base URL
@@ -294,6 +294,90 @@ Get statistics like total spent, average efficiency, and total fuel consumed.
         "startDate": null,
         "endDate": null
       }
+    }
+    ```
+
+---
+
+## Driver Intelligence Insights (`type=insights`)
+
+Retrieve computed Driver Intelligence insights across your trailing 365 days of fuel logs, vehicles, stations, and profile budget settings.
+
+### Get Driver Insights
+Get end-of-month spend forecast, sustained fuel-efficiency anomaly alerts, next refuel predictions, best-value stations, and canonicalized fuel brand groupings.
+
+*   **URL:** `/api/rest?type=insights`
+*   **Method:** `GET`
+*   **Example (cURL):**
+    ```bash
+    curl -X GET "https://<your-fuelog-app-domain>/api/rest?type=insights" \
+      -H "Authorization: Bearer <your_token_here>"
+    ```
+*   **Query Parameters:**
+    *   `vehicleId` (optional): Filter insights to logs for a specific vehicle.
+*   **Required Scope:** `read:logs`
+*   **Response:**
+    ```json
+    {
+      "homeCurrency": "EUR",
+      "vehicleId": null,
+      "forecast": {
+        "mtdSpend": 124.50,
+        "projectedTotal": 240.00,
+        "dayOfMonth": 15,
+        "daysInMonth": 30,
+        "dailyBurnRate": 7.70,
+        "trailingDailyAvg": 7.20,
+        "budget": 250,
+        "projectedBudgetRatio": 0.96,
+        "status": "caution"
+      },
+      "anomalies": [
+        {
+          "vehicleId": "veh_456",
+          "vehicleName": "My Daily Driver",
+          "baselineKmPerLitre": 16,
+          "recentKmPerLitre": 12,
+          "dropPercent": 25,
+          "sampleCount": 5,
+          "latestLogId": "log_99",
+          "latestTimestampMs": 1765792800000
+        }
+      ],
+      "refuelPredictions": [
+        {
+          "vehicleId": "veh_456",
+          "vehicleName": "My Daily Driver",
+          "predictedAtMs": 1766397600000,
+          "daysUntil": 7,
+          "isOverdue": false,
+          "medianIntervalDays": 10,
+          "estimatedCost": 62.00,
+          "avgPricePerLitre": 1.65,
+          "lastFillMs": 1765533600000
+        }
+      ],
+      "bestValueStations": [
+        {
+          "key": "station:st_1",
+          "label": "Circle K M50",
+          "stationId": "st_1",
+          "brand": "Circle K",
+          "avgPricePerLitre": 1.58,
+          "overallAvgPricePerLitre": 1.65,
+          "visitCount": 3,
+          "savingsPerLitre": 0.07,
+          "estimatedMonthlySavings": 8.40
+        }
+      ],
+      "canonicalBrands": [
+        {
+          "key": "circle k",
+          "label": "Circle K",
+          "count": 5,
+          "variants": ["Circle K", "circle-k"]
+        }
+      ]
     }
     ```
 

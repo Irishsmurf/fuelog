@@ -644,14 +644,19 @@
       "fuelShare": "Polttoaine",
       "maintenanceShare": "Huolto",
       "combinedTotal": "Yhteiskulut",
-      "costPerDistance": "{{amount}} / {{unit}}",
       "openMaintenance": "Näytä huollot",
       "urgentBannerOverdue_one": "1 erääntynyt huoltomuistutus",
       "urgentBannerOverdue_other": "{{count}} erääntynyttä huoltomuistutusta",
       "urgentBannerDueSoon_one": "1 pian erääntyvä huoltomuistutus",
       "urgentBannerDueSoon_other": "{{count}} pian erääntyvää huoltomuistutusta",
       "viewReminders": "Näytä muistutukset",
-      "logService": "Kirjaa huolto"
+      "logService": "Kirjaa huolto",
+      "perMonth": "Kuukaudessa",
+      "perQuarter": "Kvartaalissa",
+      "perYear": "Vuodessa",
+      "avgSpanMonths": "Keskiarvo {{count}} kk",
+      "avgSpanYears": "Keskiarvo {{years}} v",
+      "avgSpanUnderMonth": "Seurattu < 1 kk (1 kk perusta)"
     }
   },
   "installPrompt": {
@@ -746,7 +751,17 @@
       "fuel": "Polttoaine",
       "maintenance": "Huolto",
       "combined": "Yhteensä",
-      "costPerUnit": "Kulu / {{unit}}"
+      "perYear": "Vuodessa",
+      "perMonth": "Kuukaudessa",
+      "perQuarter": "Kvartaalissa",
+      "perMonthShort": "{{amount}} / kk",
+      "overTimeTitle": "Kulut ajanjaksoittain",
+      "periodYear": "Vuosi",
+      "periodQuarter": "Kvartaali",
+      "periodMonth": "Kuukausi",
+      "quarterLabel": "Q{{quarter}} {{year}}",
+      "showAllPeriods": "Näytä kaikki ({{count}})",
+      "showLessPeriods": "Näytä vähemmän"
     },
     "categories": {
       "oil_change": "Öljynvaihto",

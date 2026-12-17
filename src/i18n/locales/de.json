@@ -644,14 +644,19 @@
       "fuelShare": "Kraftstoff",
       "maintenanceShare": "Wartung",
       "combinedTotal": "Gesamtausgaben",
-      "costPerDistance": "{{amount}} / {{unit}}",
       "openMaintenance": "Wartung ansehen",
       "urgentBannerOverdue_one": "1 überfällige Wartungserinnerung",
       "urgentBannerOverdue_other": "{{count}} überfällige Wartungserinnerungen",
       "urgentBannerDueSoon_one": "1 bald fällige Wartungserinnerung",
       "urgentBannerDueSoon_other": "{{count}} bald fällige Wartungserinnerungen",
       "viewReminders": "Erinnerungen ansehen",
-      "logService": "Wartung erfassen"
+      "logService": "Wartung erfassen",
+      "perMonth": "Pro Monat",
+      "perQuarter": "Pro Quartal",
+      "perYear": "Pro Jahr",
+      "avgSpanMonths": "Ø über {{count}} Mon.",
+      "avgSpanYears": "Ø über {{years}} J.",
+      "avgSpanUnderMonth": "Erfasst < 1 Mon. (1-Mon.-Basis)"
     }
   },
   "installPrompt": {
@@ -746,7 +751,17 @@
       "fuel": "Kraftstoff",
       "maintenance": "Wartung",
       "combined": "Gesamt",
-      "costPerUnit": "Kosten / {{unit}}"
+      "perYear": "Pro Jahr",
+      "perMonth": "Pro Monat",
+      "perQuarter": "Pro Quartal",
+      "perMonthShort": "{{amount}} / Mon.",
+      "overTimeTitle": "Kosten im Zeitverlauf",
+      "periodYear": "Jahr",
+      "periodQuarter": "Quartal",
+      "periodMonth": "Monat",
+      "quarterLabel": "Q{{quarter}} {{year}}",
+      "showAllPeriods": "Alle anzeigen ({{count}})",
+      "showLessPeriods": "Weniger anzeigen"
     },
     "categories": {
       "oil_change": "Ölwechsel",

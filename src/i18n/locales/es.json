@@ -644,14 +644,19 @@
       "fuelShare": "Combustible",
       "maintenanceShare": "Mantenimiento",
       "combinedTotal": "Gasto combinado",
-      "costPerDistance": "{{amount}} / {{unit}}",
       "openMaintenance": "Ver servicios",
       "urgentBannerOverdue_one": "1 recordatorio de servicio vencido",
       "urgentBannerOverdue_other": "{{count}} recordatorios de servicio vencidos",
       "urgentBannerDueSoon_one": "1 recordatorio de servicio próximo",
       "urgentBannerDueSoon_other": "{{count}} recordatorios de servicio próximos",
       "viewReminders": "Ver recordatorios",
-      "logService": "Registrar servicio"
+      "logService": "Registrar servicio",
+      "perMonth": "Al mes",
+      "perQuarter": "Al trimestre",
+      "perYear": "Al año",
+      "avgSpanMonths": "Media de {{count}} m.",
+      "avgSpanYears": "Media de {{years}} a.",
+      "avgSpanUnderMonth": "< 1 mes (base de 1 mes)"
     }
   },
   "installPrompt": {
@@ -746,7 +751,17 @@
       "fuel": "Combustible",
       "maintenance": "Mantenimiento",
       "combined": "Combinado",
-      "costPerUnit": "Coste / {{unit}}"
+      "perYear": "Al año",
+      "perMonth": "Al mes",
+      "perQuarter": "Al trimestre",
+      "perMonthShort": "{{amount}} / mes",
+      "overTimeTitle": "Gasto por período",
+      "periodYear": "Año",
+      "periodQuarter": "Trimestre",
+      "periodMonth": "Mes",
+      "quarterLabel": "T{{quarter}} {{year}}",
+      "showAllPeriods": "Ver todos ({{count}})",
+      "showLessPeriods": "Ver menos"
     },
     "categories": {
       "oil_change": "Cambio de Aceite",

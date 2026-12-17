@@ -212,12 +212,16 @@ describe('MaintenancePage', () => {
 
     renderPage('/maintenance');
 
-    await waitFor(() => expect(screen.getByText('$200.00')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getAllByText('$200.00').length).toBeGreaterThanOrEqual(1));
     expect(screen.getByText('$80.00')).toBeInTheDocument();
     expect(screen.getAllByText('$120.00').length).toBeGreaterThanOrEqual(2);
-    // 200 / 1000 mi = $0.200 / mi
-    expect(screen.getByText('maintenance.tco.costPerUnit(unit=mi)')).toBeInTheDocument();
-    expect(screen.getByText('$0.200')).toBeInTheDocument();
+    // 10-day span hits 1-month baseline: $200/mo -> $2400/yr (and no costPerUnit/distance TCO metric)
+    expect(screen.queryByText(/maintenance\.tco\.costPerUnit/)).not.toBeInTheDocument();
+    expect(screen.getAllByText('maintenance.tco.perYear').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('$2400.00').length).toBeGreaterThanOrEqual(1);
+    expect(
+      screen.getByText('maintenance.tco.perMonthShort(amount=$200.00)'),
+    ).toBeInTheDocument();
     expect(
       screen.getByText('maintenance.reminders.kmRemaining(value=500,unit=mi)'),
     ).toBeInTheDocument();
@@ -237,11 +241,63 @@ describe('MaintenancePage', () => {
 
     renderPage('/maintenance');
 
-    await waitFor(() => expect(screen.getByText('€300.00')).toBeInTheDocument());
-    // 150 / 300 = 50% fuel, 50% maintenance; 300 / 1000 km = 0.300/km
+    await waitFor(() => expect(screen.getAllByText('€300.00').length).toBeGreaterThanOrEqual(1));
+    // 150 / 300 = 50% fuel, 50% maintenance; 10-day span -> €300/mo, €900/qtr, €3600/yr
     expect(screen.getAllByText('€150.00').length).toBeGreaterThanOrEqual(2);
     expect(screen.getAllByText('50.0%')).toHaveLength(2);
-    expect(screen.getByText('€0.300')).toBeInTheDocument();
+    expect(screen.getAllByText('€3600.00').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText('€900.00')).toBeInTheDocument();
+    expect(
+      screen.getByText('maintenance.tco.perMonthShort(amount=€300.00)'),
+    ).toBeInTheDocument();
+  });
+
+  it('switches Cost Over Time breakdown across Year, Quarter, and Month with Show all pagination', async () => {
+    const fuel = [
+      fuelLog('fy24', { cost: 100, timestamp: Timestamp.fromDate(new Date(2024, 1, 10, 12)) }),
+      fuelLog('fy25a', { cost: 120, timestamp: Timestamp.fromDate(new Date(2025, 0, 5, 12)) }),
+      fuelLog('fy25b', { cost: 80, timestamp: Timestamp.fromDate(new Date(2025, 2, 5, 12)) }),
+      fuelLog('fy25c', { cost: 90, timestamp: Timestamp.fromDate(new Date(2025, 4, 5, 12)) }),
+      fuelLog('fy25d', { cost: 70, timestamp: Timestamp.fromDate(new Date(2025, 6, 5, 12)) }),
+    ];
+    const maint = [
+      maintLog('my24', { cost: 900, timestamp: Timestamp.fromDate(new Date(2024, 3, 1, 12)) }),
+      maintLog('my25e', { cost: 200, timestamp: Timestamp.fromDate(new Date(2025, 8, 1, 12)) }),
+      maintLog('my26a', { cost: 300, timestamp: Timestamp.fromDate(new Date(2026, 0, 1, 12)) }),
+      maintLog('my26b', { cost: 15, category: 'upkeep', timestamp: Timestamp.fromDate(new Date(2026, 5, 1, 12)) }),
+    ];
+    vi.mocked(fetchLogsSince).mockResolvedValue(fuel);
+    vi.mocked(fetchMaintenanceLogs).mockResolvedValue(maint);
+
+    renderPage('/maintenance');
+
+    const heading = await screen.findByText('maintenance.tco.overTimeTitle');
+    const section = heading.closest('section') as HTMLElement;
+
+    // Default Year view: 2026 (€315.00), 2025 (€560.00), 2024 (€1000.00)
+    expect(within(section).getByText('2026')).toBeInTheDocument();
+    expect(within(section).getByText('€315.00')).toBeInTheDocument();
+    expect(within(section).getByText('2025')).toBeInTheDocument();
+    expect(within(section).getByText('€560.00')).toBeInTheDocument();
+    expect(within(section).getByText('2024')).toBeInTheDocument();
+    expect(within(section).getByText('€1000.00')).toBeInTheDocument();
+
+    // Switch to Quarter
+    fireEvent.click(within(section).getByRole('button', { name: 'maintenance.tco.periodQuarter' }));
+    expect(within(section).getByText('maintenance.tco.quarterLabel(quarter=2,year=2026)')).toBeInTheDocument();
+    expect(within(section).getByText('maintenance.tco.quarterLabel(quarter=1,year=2026)')).toBeInTheDocument();
+
+    // Switch to Month (9 distinct months -> capped at 6 initially + Show all toggle)
+    fireEvent.click(within(section).getByRole('button', { name: 'maintenance.tco.periodMonth' }));
+    const showAllBtn = within(section).getByRole('button', {
+      name: 'maintenance.tco.showAllPeriods(count=9)',
+    });
+    expect(showAllBtn).toBeInTheDocument();
+    fireEvent.click(showAllBtn);
+    expect(
+      within(section).getByRole('button', { name: 'maintenance.tco.showLessPeriods' }),
+    ).toBeInTheDocument();
+    expect(within(section).getByText('€900.00')).toBeInTheDocument();
   });
 
   it('filters by vehicle and category while resolving archived vehicle names on cards', async () => {

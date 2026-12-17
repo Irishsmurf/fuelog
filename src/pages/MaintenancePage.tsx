@@ -17,11 +17,13 @@ import {
 } from 'lucide-react';
 import {
   MAINTENANCE_CATEGORIES,
+  computeOwnershipSpendByPeriod,
   computeTotalCostOfOwnership,
   evaluateMaintenanceReminders,
   isValidHttpUrl,
   type MaintenanceRecordInput,
   type MaintenanceReminderStatus,
+  type OwnershipPeriodGranularity,
 } from '@fuelog/core';
 import { useAuth } from '../context/AuthContext';
 import { useLogsSince } from '../data/logHooks';
@@ -38,6 +40,8 @@ import { formatDate } from '../utils/formatDate';
 import type { Log, MaintenanceCategory, MaintenanceLog, Vehicle } from '../utils/types';
 import ReceiptModal from '../components/ReceiptModal';
 import MaintenanceSheet from '../components/maintenance/MaintenanceSheet';
+import OwnershipPaceStrip from '../components/maintenance/OwnershipPaceStrip';
+import { formatTrackingSpan } from '../utils/ownershipPace';
 import type { ServiceLogPrefill } from '../components/maintenance/ServiceLogForm';
 import TripPurposeBadge from '../components/expenses/TripPurposeBadge';
 import TaxExpenseExportModal from '../components/expenses/TaxExpenseExportModal';
@@ -173,6 +177,8 @@ function MaintenancePageInner({
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [offlineNotice, setOfflineNotice] = useState<string | null>(null);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
+  const [periodGranularity, setPeriodGranularity] = useState<OwnershipPeriodGranularity>('year');
+  const [showAllPeriods, setShowAllPeriods] = useState<boolean>(false);
 
   const since = useMemo(() => new Date(0), []);
   const vehiclesQuery = useVehicles(uid, { includeArchived: true });
@@ -309,16 +315,56 @@ function MaintenancePageInner({
   const tco = useMemo(
     () =>
       computeTotalCostOfOwnership(
-        scopedFuelLogs,
+        scopedFuelLogs.map((fl) => ({
+          cost: fl.cost,
+          distanceKm: fl.distanceKm,
+          timestampMs: getTimestampMs(fl.timestamp) ?? undefined,
+          vehicleId: typeof fl.vehicleId === 'string' ? fl.vehicleId : undefined,
+        })),
         scopedMaintenanceLogs.map((log) => ({
           cost: log.cost,
           category: normalizeMaintenanceCategory(log.category),
+          timestampMs: getTimestampMs(log.timestamp) ?? undefined,
           vehicleId: typeof log.vehicleId === 'string' ? log.vehicleId : undefined,
         })),
         effectiveVehicleId || undefined,
       ),
     [scopedFuelLogs, scopedMaintenanceLogs, effectiveVehicleId],
   );
+
+  const periodBuckets = useMemo(
+    () =>
+      computeOwnershipSpendByPeriod(
+        scopedFuelLogs.map((fl) => ({
+          cost: fl.cost,
+          timestampMs: getTimestampMs(fl.timestamp) ?? undefined,
+          vehicleId: typeof fl.vehicleId === 'string' ? fl.vehicleId : undefined,
+        })),
+        scopedMaintenanceLogs.map((log) => ({
+          cost: log.cost,
+          category: normalizeMaintenanceCategory(log.category),
+          timestampMs: getTimestampMs(log.timestamp) ?? undefined,
+          vehicleId: typeof log.vehicleId === 'string' ? log.vehicleId : undefined,
+        })),
+        periodGranularity,
+        effectiveVehicleId || undefined,
+      ),
+    [scopedFuelLogs, scopedMaintenanceLogs, periodGranularity, effectiveVehicleId],
+  );
+
+  const monthYearFormatter = useMemo(
+    () => new Intl.DateTimeFormat(undefined, { month: 'short', year: 'numeric' }),
+    [],
+  );
+
+  const maxPeriodTotal = useMemo(
+    () => periodBuckets.reduce((max, b) => Math.max(max, b.combinedTotal), 0),
+    [periodBuckets],
+  );
+
+  const visiblePeriods = showAllPeriods ? periodBuckets : periodBuckets.slice(0, 6);
+
+  const spanLabel = formatTrackingSpan(t, tco.trackingSpanDays, tco.trackingSpanMonths);
 
   const filteredLogs = useMemo(
     () =>
@@ -334,7 +380,10 @@ function MaintenancePageInner({
     [scopedMaintenanceLogs, filterCategory, filterPurpose],
   );
 
-  const costPerUnitValue = distanceUnit === 'mi' ? tco.costPerMile : tco.costPerKm;
+  const handlePeriodGranularityChange = (next: OwnershipPeriodGranularity) => {
+    setPeriodGranularity(next);
+    setShowAllPeriods(false);
+  };
 
   const openCreateSheet = (prefill?: ServiceLogPrefill) => {
     setEditingLog(null);
@@ -614,14 +663,159 @@ function MaintenancePageInner({
 
           <div className="nocturne-card p-4 flex flex-col items-center gap-1">
             <p className="text-[10px] font-medium text-gray-700 dark:text-gray-400 uppercase tracking-wider text-center">
-              {t('maintenance.tco.costPerUnit', { unit: distanceUnit })}
+              {t('maintenance.tco.perYear')}
             </p>
             <p className="text-xl font-semibold text-gray-900 dark:text-gray-100 fuel-numeral">
-              {costPerUnitValue !== null ? `${currencySymbol}${costPerUnitValue.toFixed(3)}` : 'N/A'}
+              {tco.costPerYear !== null ? `${currencySymbol}${tco.costPerYear.toFixed(2)}` : 'N/A'}
             </p>
+            {tco.costPerMonth !== null && (
+              <span className="text-[11px] text-gray-700 dark:text-gray-400 fuel-numeral">
+                {t('maintenance.tco.perMonthShort', {
+                  amount: `${currencySymbol}${tco.costPerMonth.toFixed(2)}`,
+                })}
+              </span>
+            )}
           </div>
         </div>
       )}
+
+      {/* Cost Over Time Breakdown */}
+      {(scopedFuelLogs.length > 0 || scopedMaintenanceLogs.length > 0) &&
+        periodBuckets.length > 0 && (
+          <section aria-labelledby="maintenance-over-time-heading" className="nocturne-card p-4 sm:p-5 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <div>
+                <h3
+                  id="maintenance-over-time-heading"
+                  className="text-sm font-semibold text-gray-900 dark:text-gray-100"
+                >
+                  {t('maintenance.tco.overTimeTitle')}
+                </h3>
+                {spanLabel && (
+                  <p className="text-xs text-gray-700 dark:text-gray-400 mt-0.5">{spanLabel}</p>
+                )}
+              </div>
+
+              <div
+                className="nocturne-seg self-start sm:self-auto"
+                role="group"
+                aria-label={t('maintenance.tco.overTimeTitle')}
+              >
+                {(
+                  [
+                    { key: 'year', label: t('maintenance.tco.periodYear') },
+                    { key: 'quarter', label: t('maintenance.tco.periodQuarter') },
+                    { key: 'month', label: t('maintenance.tco.periodMonth') },
+                  ] as const
+                ).map((opt) => {
+                  const active = periodGranularity === opt.key;
+                  return (
+                    <button
+                      key={opt.key}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => handlePeriodGranularityChange(opt.key)}
+                      className={`nocturne-seg-opt justify-center px-3 py-1.5 text-xs ${
+                        active
+                          ? 'bg-brand-primary/10 text-amber-800 dark:text-brand-primary shadow-[inset_0_0_0_1px_var(--color-brand-primary)] font-semibold'
+                          : 'text-gray-700 dark:text-gray-300 hover:bg-gray-900/5 dark:hover:bg-gray-100/5 font-medium'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {tco.costPerMonth !== null &&
+              tco.costPerQuarter !== null &&
+              tco.costPerYear !== null && (
+                <OwnershipPaceStrip
+                  currencySymbol={currencySymbol}
+                  items={[
+                    { key: 'perMonth', label: t('maintenance.tco.perMonth'), amount: tco.costPerMonth },
+                    {
+                      key: 'perQuarter',
+                      label: t('maintenance.tco.perQuarter'),
+                      amount: tco.costPerQuarter,
+                    },
+                    { key: 'perYear', label: t('maintenance.tco.perYear'), amount: tco.costPerYear },
+                  ]}
+                />
+              )}
+
+            <div className="space-y-3">
+              {visiblePeriods.map((bucket) => {
+                const label =
+                  periodGranularity === 'year'
+                    ? String(bucket.year)
+                    : periodGranularity === 'quarter'
+                      ? t('maintenance.tco.quarterLabel', {
+                          quarter: bucket.quarter,
+                          year: bucket.year,
+                        })
+                      : monthYearFormatter.format(
+                          new Date(bucket.year, (bucket.month ?? 1) - 1, 1),
+                        );
+                const barWidthPct =
+                  maxPeriodTotal > 0
+                    ? Math.max(
+                        bucket.combinedTotal > 0 ? 4 : 0,
+                        (bucket.combinedTotal / maxPeriodTotal) * 100,
+                      )
+                    : 0;
+
+                return (
+                  <div key={bucket.key} className="space-y-1.5">
+                    <div className="flex items-baseline justify-between gap-3 text-sm">
+                      <span className="font-medium text-gray-900 dark:text-gray-100">{label}</span>
+                      <span className="font-semibold text-gray-900 dark:text-gray-100 fuel-numeral shrink-0">
+                        {currencySymbol}
+                        {bucket.combinedTotal.toFixed(2)}
+                      </span>
+                    </div>
+                    <div
+                      className="w-full h-2 rounded-full bg-gray-100 dark:bg-gray-900/60 overflow-hidden"
+                      aria-hidden="true"
+                    >
+                      <div className="h-full flex" style={{ width: `${barWidthPct}%` }}>
+                        <div
+                          className="h-full bg-amber-600 dark:bg-brand-primary transition-all duration-300"
+                          style={{ width: `${bucket.fuelSharePct}%` }}
+                        />
+                        <div
+                          className="h-full bg-emerald-600 dark:bg-emerald-400 transition-all duration-300"
+                          style={{ width: `${bucket.maintenanceSharePct}%` }}
+                        />
+                      </div>
+                    </div>
+                    <p className="text-xs text-gray-700 dark:text-gray-400 fuel-numeral">
+                      {t('maintenance.tco.fuel')} {currencySymbol}
+                      {bucket.fuelTotal.toFixed(2)} · {t('maintenance.tco.maintenance')}{' '}
+                      {currencySymbol}
+                      {bucket.maintenanceTotal.toFixed(2)}
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+
+            {periodBuckets.length > 6 && (
+              <div className="pt-1">
+                <button
+                  type="button"
+                  onClick={() => setShowAllPeriods((prev) => !prev)}
+                  className="text-xs font-semibold text-amber-700 dark:text-brand-primary hover:underline"
+                >
+                  {showAllPeriods
+                    ? t('maintenance.tco.showLessPeriods')
+                    : t('maintenance.tco.showAllPeriods', { count: periodBuckets.length })}
+                </button>
+              </div>
+            )}
+          </section>
+        )}
 
       {/* Reminders Strip */}
       {reminders.length > 0 && (

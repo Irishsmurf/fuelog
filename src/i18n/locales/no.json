@@ -644,14 +644,19 @@
       "fuelShare": "Drivstoff",
       "maintenanceShare": "Vedlikehold",
       "combinedTotal": "Samlet forbruk",
-      "costPerDistance": "{{amount}} / {{unit}}",
       "openMaintenance": "Vis service",
       "urgentBannerOverdue_one": "1 forfalt servicepåminnelse",
       "urgentBannerOverdue_other": "{{count}} forfalte servicepåminnelser",
       "urgentBannerDueSoon_one": "1 servicepåminnelse forfaller snart",
       "urgentBannerDueSoon_other": "{{count}} servicepåminnelser forfaller snart",
       "viewReminders": "Se påminnelser",
-      "logService": "Logg service"
+      "logService": "Logg service",
+      "perMonth": "Per måned",
+      "perQuarter": "Per kvartal",
+      "perYear": "Per år",
+      "avgSpanMonths": "Snitt over {{count}} mnd.",
+      "avgSpanYears": "Snitt over {{years}} år",
+      "avgSpanUnderMonth": "Registrert < 1 mnd. (1-mnd. basis)"
     }
   },
   "installPrompt": {
@@ -746,7 +751,17 @@
       "fuel": "Drivstoff",
       "maintenance": "Vedlikehold",
       "combined": "Samlet",
-      "costPerUnit": "Kostnad / {{unit}}"
+      "perYear": "Per år",
+      "perMonth": "Per måned",
+      "perQuarter": "Per kvartal",
+      "perMonthShort": "{{amount}} / mnd.",
+      "overTimeTitle": "Kostnad over tid",
+      "periodYear": "År",
+      "periodQuarter": "Kvartal",
+      "periodMonth": "Måned",
+      "quarterLabel": "Q{{quarter}} {{year}}",
+      "showAllPeriods": "Vis alle ({{count}})",
+      "showLessPeriods": "Vis færre"
     },
     "categories": {
       "oil_change": "Oljeskift",

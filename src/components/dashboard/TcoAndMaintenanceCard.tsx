@@ -11,11 +11,14 @@ import {
   type MaintenanceRecordInput,
 } from '@fuelog/core';
 import type { Log, MaintenanceLog, Vehicle } from '../../utils/types';
+import OwnershipPaceStrip from '../maintenance/OwnershipPaceStrip';
+import { formatTrackingSpan } from '../../utils/ownershipPace';
 
 export interface LifetimeFuelSummary {
   totalCost: number;
   totalDistanceKm: number;
   logCount: number;
+  earliestTimestampMs?: number;
 }
 
 interface TcoAndMaintenanceCardProps {
@@ -25,7 +28,7 @@ interface TcoAndMaintenanceCardProps {
   selectedVehicleId?: string;
   lifetimeFuelSummary?: LifetimeFuelSummary | null;
   currencySymbol: string;
-  distanceUnit: DistanceUnit;
+  distanceUnit?: DistanceUnit;
 }
 
 interface SafeLinkProps {
@@ -83,7 +86,6 @@ export default function TcoAndMaintenanceCard({
   selectedVehicleId = '',
   lifetimeFuelSummary = null,
   currencySymbol,
-  distanceUnit,
 }: TcoAndMaintenanceCardProps): JSX.Element {
   const { t } = useTranslation();
   const trimmedVehicleId = selectedVehicleId.trim();
@@ -183,19 +185,41 @@ export default function TcoAndMaintenanceCard({
           Number.isFinite(lifetimeFuelSummary.totalCost) &&
           lifetimeFuelSummary.totalCost > 0));
 
+    const earliestWindowFuelMs = scopedFuelLogs.reduce<number | undefined>((min, fl) => {
+      const ts = getTimestampMs(fl.timestamp);
+      if (ts === null) return min;
+      return min === undefined ? ts : Math.min(min, ts);
+    }, undefined);
+    const lifetimeEarliestMs =
+      typeof lifetimeFuelSummary?.earliestTimestampMs === 'number' &&
+      Number.isFinite(lifetimeFuelSummary.earliestTimestampMs)
+        ? lifetimeFuelSummary.earliestTimestampMs
+        : undefined;
+    const earliestFuelMs =
+      lifetimeEarliestMs !== undefined && earliestWindowFuelMs !== undefined
+        ? Math.min(lifetimeEarliestMs, earliestWindowFuelMs)
+        : (lifetimeEarliestMs ?? earliestWindowFuelMs);
+
     const tcoFuelInputs = hasLifetimeFuel
       ? [
           {
             cost: lifetimeFuelSummary.totalCost,
             distanceKm: lifetimeFuelSummary.totalDistanceKm,
+            timestampMs: earliestFuelMs,
             vehicleId: trimmedVehicleId || undefined,
           },
         ]
-      : scopedFuelLogs;
+      : scopedFuelLogs.map((fl) => ({
+          cost: fl.cost,
+          distanceKm: fl.distanceKm,
+          timestampMs: getTimestampMs(fl.timestamp) ?? undefined,
+          vehicleId: typeof fl.vehicleId === 'string' ? fl.vehicleId : undefined,
+        }));
 
     const normalizedMaintenance = scopedMaintenanceLogs.map((ml) => ({
       cost: ml.cost,
       category: normalizeMaintenanceCategory(ml.category),
+      timestampMs: getTimestampMs(ml.timestamp) ?? undefined,
       vehicleId: typeof ml.vehicleId === 'string' ? ml.vehicleId : undefined,
     }));
 
@@ -203,6 +227,7 @@ export default function TcoAndMaintenanceCard({
       tcoFuelInputs,
       normalizedMaintenance,
       trimmedVehicleId || undefined,
+      earliestFuelMs !== undefined ? { earliestTimestampMs: earliestFuelMs } : undefined,
     );
   }, [lifetimeFuelSummary, scopedFuelLogs, scopedMaintenanceLogs, trimmedVehicleId]);
 
@@ -241,7 +266,7 @@ export default function TcoAndMaintenanceCard({
     );
   }
 
-  const costPerDistance = distanceUnit === 'mi' ? tco.costPerMile : tco.costPerKm;
+  const spanLabel = formatTrackingSpan(t, tco.trackingSpanDays, tco.trackingSpanMonths);
 
   return (
     <section aria-labelledby="tco-maintenance-heading" className="space-y-3">
@@ -305,36 +330,40 @@ export default function TcoAndMaintenanceCard({
               {currencySymbol}
               {tco.combinedTotal.toFixed(2)}
             </p>
+            {spanLabel && (
+              <p className="text-xs text-gray-700 dark:text-gray-400 mt-0.5">{spanLabel}</p>
+            )}
           </div>
 
-          <div className="flex flex-col items-start sm:items-end gap-1.5">
-            {costPerDistance !== null && (
-              <span className="text-xs font-medium text-gray-700 dark:text-gray-300 fuel-numeral">
-                {t('dashboard.tco.costPerDistance', {
-                  amount: `${currencySymbol}${costPerDistance.toFixed(3)}`,
-                  unit: distanceUnit,
-                })}
-              </span>
-            )}
-            <div className="flex flex-wrap items-center sm:justify-end gap-3.5">
-              <SafeLink
-                to={logServiceHref}
-                className="inline-flex items-center gap-1 text-xs font-semibold text-amber-700 dark:text-brand-primary hover:underline"
-              >
-                <Plus size={13} aria-hidden="true" />
-                <span>{t('dashboard.tco.logService')}</span>
-              </SafeLink>
-              <SafeLink
-                to={maintenanceHref}
-                className="inline-flex items-center gap-1 text-xs font-semibold text-amber-700 dark:text-brand-primary hover:underline"
-              >
-                <Wrench size={13} aria-hidden="true" />
-                <span>{t('dashboard.tco.openMaintenance')}</span>
-                <ArrowRight size={13} aria-hidden="true" />
-              </SafeLink>
-            </div>
+          <div className="flex flex-wrap items-center sm:justify-end gap-3.5 shrink-0">
+            <SafeLink
+              to={logServiceHref}
+              className="inline-flex items-center gap-1 text-xs font-semibold text-amber-700 dark:text-brand-primary hover:underline"
+            >
+              <Plus size={13} aria-hidden="true" />
+              <span>{t('dashboard.tco.logService')}</span>
+            </SafeLink>
+            <SafeLink
+              to={maintenanceHref}
+              className="inline-flex items-center gap-1 text-xs font-semibold text-amber-700 dark:text-brand-primary hover:underline"
+            >
+              <Wrench size={13} aria-hidden="true" />
+              <span>{t('dashboard.tco.openMaintenance')}</span>
+              <ArrowRight size={13} aria-hidden="true" />
+            </SafeLink>
           </div>
         </div>
+
+        {tco.costPerMonth !== null && tco.costPerQuarter !== null && tco.costPerYear !== null && (
+          <OwnershipPaceStrip
+            currencySymbol={currencySymbol}
+            items={[
+              { key: 'perMonth', label: t('dashboard.tco.perMonth'), amount: tco.costPerMonth },
+              { key: 'perQuarter', label: t('dashboard.tco.perQuarter'), amount: tco.costPerQuarter },
+              { key: 'perYear', label: t('dashboard.tco.perYear'), amount: tco.costPerYear },
+            ]}
+          />
+        )}
 
         <div
           className="w-full h-2.5 rounded-full bg-gray-200 dark:bg-gray-700 overflow-hidden flex"

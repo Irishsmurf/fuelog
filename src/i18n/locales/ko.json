@@ -644,14 +644,19 @@
       "fuelShare": "연료",
       "maintenanceShare": "정비",
       "combinedTotal": "합산 지출",
-      "costPerDistance": "{{amount}} / {{unit}}",
       "openMaintenance": "정비 보기",
       "urgentBannerOverdue_one": "기한이 지난 정비 알림 1건",
       "urgentBannerOverdue_other": "기한이 지난 정비 알림 {{count}}건",
       "urgentBannerDueSoon_one": "곧 도래하는 정비 알림 1건",
       "urgentBannerDueSoon_other": "곧 도래하는 정비 알림 {{count}}건",
       "viewReminders": "알림 보기",
-      "logService": "정비 기록"
+      "logService": "정비 기록",
+      "perMonth": "월 평균",
+      "perQuarter": "분기 평균",
+      "perYear": "연 평균",
+      "avgSpanMonths": "{{count}}개월 평균",
+      "avgSpanYears": "{{years}}년 평균",
+      "avgSpanUnderMonth": "1개월 미만 기록 (1개월 기준)"
     }
   },
   "installPrompt": {
@@ -746,7 +751,17 @@
       "fuel": "연료",
       "maintenance": "정비",
       "combined": "합산",
-      "costPerUnit": "비용 / {{unit}}"
+      "perYear": "연 평균",
+      "perMonth": "월 평균",
+      "perQuarter": "분기 평균",
+      "perMonthShort": "{{amount}} / 월",
+      "overTimeTitle": "기간별 비용",
+      "periodYear": "연도",
+      "periodQuarter": "분기",
+      "periodMonth": "월",
+      "quarterLabel": "{{year}}년 {{quarter}}분기",
+      "showAllPeriods": "전체 보기 ({{count}})",
+      "showLessPeriods": "접기"
     },
     "categories": {
       "oil_change": "엔진오일 교체",

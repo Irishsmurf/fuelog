@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent, within } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Timestamp } from 'firebase/firestore';
@@ -11,7 +11,7 @@ import { fetchLogsSince } from '../data/logs';
 import { fetchMaintenanceLogs } from '../data/maintenance';
 import { fetchVehicles } from '../data/vehicles';
 import { fetchUserStations } from '../firebase/firestoreService';
-import type { DistanceUnit, EfficiencyUnit } from '@fuelog/core';
+import { DAYS_PER_YEAR, type DistanceUnit, type EfficiencyUnit } from '@fuelog/core';
 import type { Log, MaintenanceLog, Vehicle } from '../utils/types';
 
 const mockT = (key: string, opts?: Record<string, unknown>) => {
@@ -392,7 +392,7 @@ describe('DashboardPage', () => {
     renderPage();
 
     await waitFor(() => expect(screen.getByText('dashboard.tco.sectionTitle')).toBeInTheDocument());
-    expect(screen.getByText('€250.00')).toBeInTheDocument();
+    expect(screen.getAllByText('€250.00').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText('€150.00')).toBeInTheDocument();
     expect(screen.getByText('(40.0%)')).toBeInTheDocument();
     expect(screen.getByText('(60.0%)')).toBeInTheDocument();
@@ -433,9 +433,12 @@ describe('DashboardPage', () => {
     renderPage();
 
     // Lifetime fuel €400 + maintenance €100 = €500 (not 6-month €50 + €100 = €150)
-    await waitFor(() => expect(screen.getByText('€500.00')).toBeInTheDocument());
-    expect(screen.getByText('(80.0%)')).toBeInTheDocument();
-    expect(screen.getByText('(20.0%)')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText('dashboard.tco.sectionTitle')).toBeInTheDocument());
+    const tcoSection = screen.getByText('dashboard.tco.sectionTitle').closest('section') as HTMLElement;
+    expect(within(tcoSection).getAllByText('€500.00').length).toBeGreaterThanOrEqual(1);
+    expect(within(tcoSection).getByText('€400.00')).toBeInTheDocument();
+    expect(within(tcoSection).getByText('(80.0%)')).toBeInTheDocument();
+    expect(within(tcoSection).getByText('(20.0%)')).toBeInTheDocument();
   });
 
   it('still renders TcoAndMaintenanceCard below empty fuel notice when 6-month fuel logs are empty but maintenance logs exist', async () => {
@@ -463,7 +466,7 @@ describe('DashboardPage', () => {
 
     await waitFor(() => expect(screen.getByText('No fuel logs yet')).toBeInTheDocument());
     expect(screen.getByText('dashboard.tco.sectionTitle')).toBeInTheDocument();
-    expect(screen.getByText('€400.00')).toBeInTheDocument();
+    expect(screen.getAllByText('€400.00').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByRole('status')).toHaveTextContent('dashboard.tco.urgentBannerOverdue');
   });
 
@@ -513,12 +516,12 @@ describe('DashboardPage', () => {
 
     renderPage();
 
-    await waitFor(() => expect(screen.getByText('€800.00')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getAllByText('€800.00').length).toBeGreaterThanOrEqual(1));
     expect(screen.getByRole('status')).toHaveTextContent('dashboard.tco.urgentBannerOverdue');
 
     fireEvent.change(screen.getByLabelText('Vehicle'), { target: { value: 'v1' } });
 
-    await waitFor(() => expect(screen.getByText('€250.00')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getAllByText('€250.00').length).toBeGreaterThanOrEqual(1));
     expect(screen.getByRole('status')).toHaveTextContent('dashboard.tco.urgentBannerDueSoon');
     expect(screen.getByRole('status')).not.toHaveTextContent('dashboard.tco.urgentBannerOverdue');
     expect(screen.getByRole('link', { name: 'dashboard.tco.viewReminders' })).toHaveAttribute(
@@ -571,7 +574,7 @@ describe('DashboardPage', () => {
     );
 
     // Only v1 totals: €100 fuel + €100 maint = €200.00; v2's overdue reminder is excluded
-    expect(screen.getByText('€200.00')).toBeInTheDocument();
+    expect(screen.getAllByText('€200.00').length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText('(50.0%)')).toHaveLength(2);
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: /dashboard\.tco\.openMaintenance/ })).toHaveAttribute(
@@ -603,5 +606,74 @@ describe('DashboardPage', () => {
       'href',
       '/maintenance',
     );
+  });
+
+  it('shows per-month, per-quarter, and per-year ownership costs using earliestTimestampMs without distance cost', async () => {
+    const twoYearsAgoMs = Date.now() - 2 * DAYS_PER_YEAR * 86_400_000;
+    mockGetLifetimeStats.mockResolvedValue({
+      totalCost: 2000,
+      totalLitres: 1000,
+      totalDistanceKm: 20000,
+      logCount: 40,
+      earliestTimestampMs: twoYearsAgoMs,
+    });
+    vi.mocked(fetchLogsSince).mockResolvedValue([log('l1', 100, 600, 40)]);
+    vi.mocked(fetchMaintenanceLogs).mockResolvedValue([
+      {
+        id: 'm1',
+        userId: 'user-1',
+        vehicleId: 'v1',
+        timestamp: Timestamp.fromDate(new Date()),
+        category: 'service',
+        title: 'Annual Service',
+        cost: 400,
+      } as unknown as MaintenanceLog,
+    ]);
+
+    renderPage();
+
+    await waitFor(() => expect(screen.getByText('dashboard.tco.sectionTitle')).toBeInTheDocument());
+    const tcoSection = screen.getByText('dashboard.tco.sectionTitle').closest('section') as HTMLElement;
+    expect(within(tcoSection).getByText('€2400.00')).toBeInTheDocument();
+    expect(within(tcoSection).getByText('dashboard.tco.avgSpanYears')).toBeInTheDocument();
+    expect(within(tcoSection).getByText('dashboard.tco.perMonth')).toBeInTheDocument();
+    expect(within(tcoSection).getByText('dashboard.tco.perQuarter')).toBeInTheDocument();
+    expect(within(tcoSection).getByText('dashboard.tco.perYear')).toBeInTheDocument();
+    expect(within(tcoSection).getByText('€100.00')).toBeInTheDocument();
+    expect(within(tcoSection).getByText('€300.00')).toBeInTheDocument();
+    expect(within(tcoSection).getByText('€1200.00')).toBeInTheDocument();
+    expect(screen.queryByText(/dashboard\.tco\.costPerDistance/)).not.toBeInTheDocument();
+  });
+
+  it('applies a 1-month baseline floor on Dashboard TCO when tracked span is under 30 days', async () => {
+    const twoDaysAgoMs = Date.now() - 2 * 86_400_000;
+    mockGetLifetimeStats.mockResolvedValue({
+      totalCost: 50,
+      totalLitres: 30,
+      totalDistanceKm: 400,
+      logCount: 1,
+      earliestTimestampMs: twoDaysAgoMs,
+    });
+    vi.mocked(fetchLogsSince).mockResolvedValue([
+      { ...log('l1', 50, 400, 30), timestamp: Timestamp.fromMillis(twoDaysAgoMs) } as unknown as Log,
+    ]);
+    vi.mocked(fetchMaintenanceLogs).mockResolvedValue([
+      {
+        id: 'm1',
+        userId: 'user-1',
+        vehicleId: 'v1',
+        timestamp: Timestamp.fromDate(new Date()),
+        category: 'upkeep',
+        title: 'Car Wash',
+        cost: 100,
+      } as unknown as MaintenanceLog,
+    ]);
+
+    renderPage();
+
+    await waitFor(() => expect(screen.getByText('dashboard.tco.avgSpanUnderMonth')).toBeInTheDocument());
+    expect(screen.getAllByText('€150.00').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText('€450.00')).toBeInTheDocument();
+    expect(screen.getByText('€1800.00')).toBeInTheDocument();
   });
 });

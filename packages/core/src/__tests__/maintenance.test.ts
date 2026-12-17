@@ -187,6 +187,38 @@ describe('evaluateMaintenanceReminders', () => {
     expect(Object.is(reminders[0].daysRemaining, -0)).toBe(false);
   });
 
+  it('evaluates calendar dateComparison at local day boundaries so due-today stays due_soon', () => {
+    const localMidday = new Date(2026, 11, 17, 13, 12, 0).getTime();
+    const records: MaintenanceRecordInput[] = [
+      makeRecord({
+        id: 'cal-yesterday',
+        category: 'oil_change',
+        nextDueDateMs: new Date(2026, 11, 16, 0, 0, 0).getTime(),
+      }),
+      makeRecord({
+        id: 'cal-today',
+        category: 'tax',
+        nextDueDateMs: new Date(2026, 11, 17, 0, 0, 0).getTime(),
+      }),
+      makeRecord({
+        id: 'cal-plus-60',
+        category: 'tyres',
+        nextDueDateMs: new Date(2027, 1, 15, 0, 0, 0).getTime(),
+      }),
+    ];
+
+    const reminders = evaluateMaintenanceReminders(records, {}, localMidday, {
+      dateComparison: 'calendar',
+    });
+    expect(
+      reminders.map((r) => ({ id: r.recordId, status: r.status, days: r.daysRemaining })),
+    ).toEqual([
+      { id: 'cal-yesterday', status: 'overdue', days: -1 },
+      { id: 'cal-today', status: 'due_soon', days: 0 },
+      { id: 'cal-plus-60', status: 'upcoming', days: 60 },
+    ]);
+  });
+
   it('sets triggerReason to both when both targets trigger or both are upcoming, and specific trigger when only one threshold fires', () => {
     const records: MaintenanceRecordInput[] = [
       makeRecord({

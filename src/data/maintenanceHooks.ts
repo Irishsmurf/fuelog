@@ -32,6 +32,8 @@ export function useAddMaintenanceLog(userId: string | undefined) {
   const invalidate = useInvalidateMaintenance(userId);
   return useMutation({
     mutationFn: (record: NewMaintenanceLog) => addMaintenanceLog(record),
+    // Never pause offline: addMaintenanceLog queues the write and resolves right away.
+    networkMode: 'always',
     onSuccess: invalidate,
   });
 }
@@ -42,6 +44,7 @@ export function useUpdateMaintenanceLog(userId: string | undefined) {
   return useMutation({
     mutationFn: ({ id, updates }: { id: string; updates: MaintenanceLogUpdate }) =>
       updateMaintenanceLog(id, updates),
+    networkMode: 'always',
     onSuccess: invalidate,
   });
 }

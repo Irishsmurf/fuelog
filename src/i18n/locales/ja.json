@@ -5,8 +5,11 @@
     "map": "地図",
     "profile": "プロフィール",
     "stations": "ガソリンスタンド",
-    "dashboard": "ダッシュボード",
-    "places": "場所"
+    "dashboard": "概要",
+    "places": "場所",
+    "service": "整備",
+    "serviceOverdueSr": "期限切れの整備リマインダー",
+    "serviceDueSoonSr": "まもなく期限の整備リマインダー"
   },
   "login": {
     "tagline": "精確な燃料追跡",
@@ -55,7 +58,7 @@
     "loadingVehicles": "車両を読み込み中...",
     "noVehicles": {
       "heading": "車両が見つかりません",
-      "subtext": "燃料の記録を開始するには、少なくとも1台の車両が必要です。",
+      "subtext": "給油や整備の記録を始めるには、少なくとも1台の車両が必要です。",
       "cta": "最初の車両を追加",
       "title": "最初の車両を登録",
       "importLink": "またはCSV/TSVから過去の記録をインポート",
@@ -149,7 +152,14 @@
       "noMatch": "給油データが見つかりませんでした — 例：\"58€ Circle K 34.2L odo 84210\" を試してください。",
       "voiceError": "現在、音声入力は利用できません。代わりにテキストで入力してください。"
     },
-    "viewInHistory": "履歴で見る"
+    "viewInHistory": "履歴で見る",
+    "serviceTitle": "整備記録を入力",
+    "viewInService": "整備で確認",
+    "mode": {
+      "label": "記録の種類",
+      "fuel": "給油",
+      "service": "整備"
+    }
   },
   "history": {
     "title": "燃料履歴",
@@ -635,10 +645,13 @@
       "maintenanceShare": "メンテナンス",
       "combinedTotal": "合計支出",
       "costPerDistance": "{{amount}} / {{unit}}",
-      "openMaintenance": "整備を管理",
-      "urgentBannerOverdue": "期限切れの整備リマインダーが {{count}} 件あります",
-      "urgentBannerDueSoon": "まもなく期限の整備リマインダーが {{count}} 件あります",
-      "viewReminders": "リマインダーを見る"
+      "openMaintenance": "整備を見る",
+      "urgentBannerOverdue_one": "期限切れの整備リマインダーが1件あります",
+      "urgentBannerOverdue_other": "期限切れの整備リマインダーが{{count}}件あります",
+      "urgentBannerDueSoon_one": "まもなく期限の整備リマインダーが1件あります",
+      "urgentBannerDueSoon_other": "まもなく期限の整備リマインダーが{{count}}件あります",
+      "viewReminders": "リマインダーを見る",
+      "logService": "整備を記録"
     }
   },
   "installPrompt": {
@@ -696,7 +709,7 @@
     "loadError": "場所データの読み込みに失敗しました。再試行してください。"
   },
   "maintenance": {
-    "title": "車両メンテナンス",
+    "title": "整備・メンテナンス",
     "subtitle": "整備履歴、今後の点検時期、総所有コストを管理します。",
     "loading": "メンテナンス記録を読み込み中...",
     "loadError": "メンテナンス記録の読み込みに失敗しました。再試行してください。",
@@ -706,13 +719,16 @@
     "emptyState": {
       "heading": "整備記録はまだありません",
       "subtext": "オイル交換、タイヤローテーション、車検などを記録して、交換時期や総コストを把握しましょう。",
-      "noVehicles": "整備を記録する前に、プロフィールで車両を追加してください。"
+      "noVehicles": "整備を記録する前に、プロフィールで車両を追加してください。",
+      "noMatches": "現在のフィルターに一致する整備記録はありません。",
+      "goToProfile": "プロフィールで車両を追加"
     },
     "filters": {
       "vehicle": "車両",
       "allVehicles": "すべての車両",
       "category": "カテゴリ",
-      "allCategories": "すべてのカテゴリ"
+      "allCategories": "すべてのカテゴリ",
+      "clear": "フィルターをクリア"
     },
     "reminders": {
       "title": "整備リマインダー",
@@ -723,7 +739,8 @@
       "kmOverdue": "{{value}} {{unit}} 超過",
       "daysRemaining": "あと{{days}}日",
       "daysOverdue": "{{days}}日超過",
-      "dueToday": "今日が期限"
+      "dueToday": "今日が期限",
+      "logDone": "完了を記録"
     },
     "tco": {
       "fuel": "燃料",
@@ -780,7 +797,12 @@
       "viewReceipt": "レシートを見る",
       "dueAt": "次回予定：{{target}}",
       "odometerAt": "{{value}} {{unit}}"
-    }
+    },
+    "messages": {
+      "savedSuccess": "整備記録を保存しました！",
+      "updatedSuccess": "整備記録を更新しました！"
+    },
+    "recordsHeading": "整備履歴"
   },
   "purpose": {
     "label": "走行目的",

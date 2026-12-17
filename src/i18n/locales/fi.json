@@ -5,8 +5,11 @@
     "map": "Kartta",
     "profile": "Profiili",
     "stations": "Asemat",
-    "dashboard": "Yleiskatsaus",
-    "places": "Paikat"
+    "dashboard": "Kooste",
+    "places": "Paikat",
+    "service": "Huolto",
+    "serviceOverdueSr": "Erääntyneet huoltomuistutukset",
+    "serviceDueSoonSr": "Pian erääntyvät huoltomuistutukset"
   },
   "login": {
     "tagline": "Tarkka polttoaineen seuranta",
@@ -55,7 +58,7 @@
     "loadingVehicles": "Ladataan ajoneuvoja...",
     "noVehicles": {
       "heading": "Ajoneuvoja ei löytynyt",
-      "subtext": "Tarvitset vähintään yhden ajoneuvon aloittaaksesi polttoaineen kirjaamisen.",
+      "subtext": "Tarvitset vähintään yhden ajoneuvon tankkausten tai huoltojen kirjaamiseen.",
       "cta": "Lisää ensimmäinen ajoneuvosi",
       "title": "Rekisteröi ensimmäinen ajoneuvosi",
       "importLink": "Tai tuo aiemmat lokit CSV/TSV-tiedostosta",
@@ -149,7 +152,14 @@
       "noMatch": "Tankkaustietoja ei löytynyt — kokeile esim. \"58 euroa Circle K 34.2L odo 84210\".",
       "voiceError": "Äänisyöttö ei ole juuri nyt käytettävissä. Kirjoita teksti sen sijaan."
     },
-    "viewInHistory": "Näytä historiassa"
+    "viewInHistory": "Näytä historiassa",
+    "serviceTitle": "Kirjaa huolto",
+    "viewInService": "Näytä huolloissa",
+    "mode": {
+      "label": "Kirjaustyyppi",
+      "fuel": "Polttoaine",
+      "service": "Huolto"
+    }
   },
   "history": {
     "title": "Tankkaushistoria",
@@ -635,10 +645,13 @@
       "maintenanceShare": "Huolto",
       "combinedTotal": "Yhteiskulut",
       "costPerDistance": "{{amount}} / {{unit}}",
-      "openMaintenance": "Hallitse huoltoja",
-      "urgentBannerOverdue": "{{count}} erääntynyttä huoltomuistutusta autotallissasi",
-      "urgentBannerDueSoon": "{{count}} pian erääntyvää huoltomuistutusta",
-      "viewReminders": "Näytä muistutukset"
+      "openMaintenance": "Näytä huollot",
+      "urgentBannerOverdue_one": "1 erääntynyt huoltomuistutus",
+      "urgentBannerOverdue_other": "{{count}} erääntynyttä huoltomuistutusta",
+      "urgentBannerDueSoon_one": "1 pian erääntyvä huoltomuistutus",
+      "urgentBannerDueSoon_other": "{{count}} pian erääntyvää huoltomuistutusta",
+      "viewReminders": "Näytä muistutukset",
+      "logService": "Kirjaa huolto"
     }
   },
   "installPrompt": {
@@ -696,7 +709,7 @@
     "loadError": "Paikkojen tietojen lataaminen epäonnistui. Yritä uudelleen."
   },
   "maintenance": {
-    "title": "Ajoneuvon Huolto",
+    "title": "Huolto ja kunnossapito",
     "subtitle": "Seuraa huoltoja, tulevia huoltovälejä ja omistamisen kokonaiskustannuksia.",
     "loading": "Ladataan huoltomerkintöjä...",
     "loadError": "Huoltomerkintöjen lataaminen epäonnistui. Yritä uudelleen.",
@@ -706,13 +719,16 @@
     "emptyState": {
       "heading": "Ei vielä huoltomerkintöjä",
       "subtext": "Kirjaa öljynvaihto, renkaiden vaihto tai katsastus seurataksesi huoltovälejä ja kokonaiskuluja.",
-      "noVehicles": "Lisää ajoneuvo Profiilissa ennen huollon kirjaamista."
+      "noVehicles": "Lisää ajoneuvo Profiilissa ennen huollon kirjaamista.",
+      "noMatches": "Nykyisiä suodattimia vastaavia huoltomerkintöjä ei löytynyt.",
+      "goToProfile": "Lisää ajoneuvo Profiilissa"
     },
     "filters": {
       "vehicle": "Ajoneuvo",
       "allVehicles": "Kaikki ajoneuvot",
       "category": "Kategoria",
-      "allCategories": "Kaikki kategoriat"
+      "allCategories": "Kaikki kategoriat",
+      "clear": "Tyhjennä suodattimet"
     },
     "reminders": {
       "title": "Huoltomuistutukset",
@@ -723,7 +739,8 @@
       "kmOverdue": "{{value}} {{unit}} myöhässä",
       "daysRemaining": "{{days}} pv kuluttua",
       "daysOverdue": "{{days}} pv myöhässä",
-      "dueToday": "Erääntyy tänään"
+      "dueToday": "Erääntyy tänään",
+      "logDone": "Kirjaa tehdyksi"
     },
     "tco": {
       "fuel": "Polttoaine",
@@ -780,7 +797,12 @@
       "viewReceipt": "Näytä kuitti",
       "dueAt": "Seuraava huolto: {{target}}",
       "odometerAt": "{{value}} {{unit}}"
-    }
+    },
+    "messages": {
+      "savedSuccess": "Huoltomerkintä tallennettu!",
+      "updatedSuccess": "Huoltomerkintä päivitetty!"
+    },
+    "recordsHeading": "Huoltomerkinnät"
   },
   "purpose": {
     "label": "Matkan tarkoitus",

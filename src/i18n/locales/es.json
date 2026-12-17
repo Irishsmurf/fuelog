@@ -6,7 +6,10 @@
     "profile": "Perfil",
     "stations": "Gasolineras",
     "dashboard": "Panel",
-    "places": "Lugares"
+    "places": "Lugares",
+    "service": "Servicios",
+    "serviceOverdueSr": "Recordatorios de servicio vencidos",
+    "serviceDueSoonSr": "Recordatorios de servicio próximos"
   },
   "login": {
     "tagline": "Seguimiento de Combustible Preciso",
@@ -55,7 +58,7 @@
     "loadingVehicles": "Cargando vehículos...",
     "noVehicles": {
       "heading": "No se encontraron vehículos",
-      "subtext": "Necesitas al menos un vehículo para empezar a registrar combustible.",
+      "subtext": "Necesitas al menos un vehículo para empezar a registrar combustible o servicios.",
       "cta": "Añadir Tu Primer Vehículo",
       "title": "Registra tu primer vehículo",
       "importLink": "O importa registros anteriores desde CSV/TSV",
@@ -149,7 +152,14 @@
       "noMatch": "No se encontraron datos de repostaje — prueba p. ej. \"58 euros Circle K 34.2L odo 84210\".",
       "voiceError": "La entrada de voz no está disponible en este momento. Por favor, escríbelo en su lugar."
     },
-    "viewInHistory": "Ver en el Historial"
+    "viewInHistory": "Ver en el Historial",
+    "serviceTitle": "Registrar Servicio",
+    "viewInService": "Ver en Servicios",
+    "mode": {
+      "label": "Tipo de registro",
+      "fuel": "Combustible",
+      "service": "Servicio"
+    }
   },
   "history": {
     "title": "Historial de Combustible",
@@ -635,10 +645,13 @@
       "maintenanceShare": "Mantenimiento",
       "combinedTotal": "Gasto combinado",
       "costPerDistance": "{{amount}} / {{unit}}",
-      "openMaintenance": "Gestionar mantenimiento",
-      "urgentBannerOverdue": "{{count}} recordatorio(s) de mantenimiento vencido(s) en tu garaje",
-      "urgentBannerDueSoon": "{{count}} recordatorio(s) de mantenimiento próximo(s)",
-      "viewReminders": "Ver recordatorios"
+      "openMaintenance": "Ver servicios",
+      "urgentBannerOverdue_one": "1 recordatorio de servicio vencido",
+      "urgentBannerOverdue_other": "{{count}} recordatorios de servicio vencidos",
+      "urgentBannerDueSoon_one": "1 recordatorio de servicio próximo",
+      "urgentBannerDueSoon_other": "{{count}} recordatorios de servicio próximos",
+      "viewReminders": "Ver recordatorios",
+      "logService": "Registrar servicio"
     }
   },
   "installPrompt": {
@@ -696,7 +709,7 @@
     "loadError": "No se pudieron cargar los datos de lugares. Inténtalo de nuevo."
   },
   "maintenance": {
-    "title": "Mantenimiento del Vehículo",
+    "title": "Servicios y Mantenimiento",
     "subtitle": "Controla revisiones, próximos intervalos y el coste total de propiedad.",
     "loading": "Cargando registros de mantenimiento...",
     "loadError": "No se pudieron cargar los registros de mantenimiento. Inténtalo de nuevo.",
@@ -706,13 +719,16 @@
     "emptyState": {
       "heading": "Aún no hay registros de mantenimiento",
       "subtext": "Registra un cambio de aceite, rotación de neumáticos o inspección para seguir los intervalos y el coste total.",
-      "noVehicles": "Añade un vehículo en Perfil antes de registrar un mantenimiento."
+      "noVehicles": "Añade un vehículo en Perfil antes de registrar un mantenimiento.",
+      "noMatches": "Ningún registro de servicio coincide con los filtros actuales.",
+      "goToProfile": "Añadir vehículo en Perfil"
     },
     "filters": {
       "vehicle": "Vehículo",
       "allVehicles": "Todos los Vehículos",
       "category": "Categoría",
-      "allCategories": "Todas las Categorías"
+      "allCategories": "Todas las Categorías",
+      "clear": "Limpiar filtros"
     },
     "reminders": {
       "title": "Recordatorios de Servicio",
@@ -723,7 +739,8 @@
       "kmOverdue": "{{value}} {{unit}} de retraso",
       "daysRemaining": "En {{days}} d",
       "daysOverdue": "{{days}} d de retraso",
-      "dueToday": "Vence hoy"
+      "dueToday": "Vence hoy",
+      "logDone": "Registrar realizado"
     },
     "tco": {
       "fuel": "Combustible",
@@ -780,7 +797,12 @@
       "viewReceipt": "Ver recibo",
       "dueAt": "Próximo vencimiento: {{target}}",
       "odometerAt": "{{value}} {{unit}}"
-    }
+    },
+    "messages": {
+      "savedSuccess": "¡Registro de servicio guardado!",
+      "updatedSuccess": "¡Registro de servicio actualizado!"
+    },
+    "recordsHeading": "Registros de servicio"
   },
   "purpose": {
     "label": "Motivo del viaje",

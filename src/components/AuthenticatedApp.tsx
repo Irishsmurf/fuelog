@@ -1,4 +1,5 @@
-import React, { JSX, lazy, Suspense } from 'react';
+import React, { JSX, lazy, Suspense, useContext } from 'react';
+import { QueryClientContext } from '@tanstack/react-query';
 import { useAuth } from '../context/AuthContext';
 import ErrorBoundary from './ErrorBoundary';
 import { useTranslation } from 'react-i18next';
@@ -10,6 +11,10 @@ import InstallPrompt from './InstallPrompt';
 import BottomNav from './BottomNav';
 import SyncStatus from './SyncStatus';
 import ImportOnboardingPrompt from './ImportOnboardingPrompt';
+import {
+  useUrgentMaintenanceStatus,
+  type UrgentMaintenanceStatus,
+} from '../hooks/useUrgentMaintenanceStatus';
 
 // Wraps React.lazy with a single reload on chunk fetch failure.
 // This handles the stale-PWA-cache scenario where a new deploy renames
@@ -76,7 +81,11 @@ const PageLoader = () => {
 
 const normalizePath = (p: string): string => (p.length > 1 ? p.replace(/\/+$/, '') || '/' : p);
 
-function AuthenticatedApp(): JSX.Element {
+function AuthenticatedAppShell({
+  urgentServiceStatus,
+}: {
+  urgentServiceStatus: UrgentMaintenanceStatus;
+}): JSX.Element {
   const { user, logout } = useAuth();
   const location = useLocation();
   const { t } = useTranslation();
@@ -84,12 +93,16 @@ function AuthenticatedApp(): JSX.Element {
   const currentPath = normalizePath(location.pathname);
   const isFullBleed = FULL_BLEED_PATHS.has(currentPath);
 
+  const isNavActive = (path: string, matches?: string[]): boolean =>
+    matches ? matches.includes(currentPath) : currentPath === path;
+
   const getNavLinkClass = (path: string, matches?: string[]): string => {
-    const baseClass = "px-2 py-1.5 text-sm font-medium rounded-md transition-colors duration-200";
-    const activeClass = "text-brand-primary-hover dark:text-brand-primary";
-    const inactiveClass = "text-gray-600 dark:text-gray-300 hover:text-brand-primary-hover dark:hover:text-brand-primary";
-    const isActive = matches ? matches.includes(currentPath) : currentPath === path;
-    return `${baseClass} ${isActive ? activeClass : inactiveClass}`;
+    const baseClass =
+      'inline-flex items-center gap-1.5 px-2 py-1.5 text-sm font-medium rounded-md transition-colors duration-200 whitespace-nowrap';
+    const activeClass = 'text-brand-primary-hover dark:text-brand-primary';
+    const inactiveClass =
+      'text-gray-600 dark:text-gray-300 hover:text-brand-primary-hover dark:hover:text-brand-primary';
+    return `${baseClass} ${isNavActive(path, matches) ? activeClass : inactiveClass}`;
   };
 
   const handleSignOut = () => {
@@ -98,8 +111,11 @@ function AuthenticatedApp(): JSX.Element {
     }
   };
 
+  const serviceMatches = ['/maintenance', '/service'];
+  const placesMatches = ['/places', '/map', '/stations'];
+
   return (<>
-    <div className="min-h-screen flex flex-col pb-16 sm:pb-0 overflow-x-hidden">
+    <div className="min-h-screen flex flex-col pb-16 md:pb-0 overflow-x-hidden">
       {/* Brand Glass Header */}
       <header className="glass-header">
         <nav className="container mx-auto px-4 sm:px-6 lg:px-8 py-3 flex justify-between items-center">
@@ -113,11 +129,60 @@ function AuthenticatedApp(): JSX.Element {
           </Link>
 
           {/* Desktop Navigation */}
-          <div className="hidden sm:flex items-center space-x-2">
-            <Link to="/" className={getNavLinkClass("/")}>{t('nav.log')}</Link>
-            <Link to="/dashboard" className={getNavLinkClass("/dashboard")}>{t('nav.dashboard')}</Link>
-            <Link to="/history" className={getNavLinkClass("/history")}>{t('nav.history')}</Link>
-            <Link to="/places" className={getNavLinkClass("/places", ['/places', '/map', '/stations'])}>{t('nav.places')}</Link>
+          <div className="hidden md:flex items-center space-x-1 lg:space-x-2">
+            <Link
+              to="/"
+              aria-current={isNavActive('/') ? 'page' : undefined}
+              className={getNavLinkClass('/')}
+            >
+              {t('nav.log')}
+            </Link>
+            <Link
+              to="/dashboard"
+              aria-current={isNavActive('/dashboard') ? 'page' : undefined}
+              className={getNavLinkClass('/dashboard')}
+            >
+              {t('nav.dashboard')}
+            </Link>
+            <Link
+              to="/history"
+              aria-current={isNavActive('/history') ? 'page' : undefined}
+              className={getNavLinkClass('/history')}
+            >
+              {t('nav.history')}
+            </Link>
+            <Link
+              to="/maintenance"
+              aria-current={isNavActive('/maintenance', serviceMatches) ? 'page' : undefined}
+              className={getNavLinkClass('/maintenance', serviceMatches)}
+            >
+              <span>{t('nav.service')}</span>
+              {(urgentServiceStatus === 'overdue' || urgentServiceStatus === 'due_soon') && (
+                <>
+                  <span
+                    data-testid="desktop-nav-service-dot"
+                    aria-hidden="true"
+                    className={`w-2 h-2 rounded-full shrink-0 ${
+                      urgentServiceStatus === 'overdue' ? 'bg-red-500' : 'bg-orange-500'
+                    }`}
+                  />
+                  <span className="sr-only">
+                    {t(
+                      urgentServiceStatus === 'overdue'
+                        ? 'nav.serviceOverdueSr'
+                        : 'nav.serviceDueSoonSr',
+                    )}
+                  </span>
+                </>
+              )}
+            </Link>
+            <Link
+              to="/places"
+              aria-current={isNavActive('/places', placesMatches) ? 'page' : undefined}
+              className={getNavLinkClass('/places', placesMatches)}
+            >
+              {t('nav.places')}
+            </Link>
           </div>
 
           <div className="flex items-center space-x-2 sm:space-x-3 flex-shrink-0">
@@ -176,6 +241,7 @@ function AuthenticatedApp(): JSX.Element {
             <Route path="/map" element={<PlacesPage initialView="map" />} />
             <Route path="/stations" element={<PlacesPage initialView="list" />} />
             <Route path="/maintenance" element={<MaintenancePage />} />
+            <Route path="/service" element={<MaintenancePage />} />
             <Route path="/admin" element={<AdminConsolePage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
@@ -183,7 +249,7 @@ function AuthenticatedApp(): JSX.Element {
         </ErrorBoundary>
       </main>
 
-      <footer className="hidden sm:block relative z-30 bg-transparent border-t border-gray-200 dark:border-gray-700/60 py-4 mb-0">
+      <footer className="hidden md:block relative z-30 bg-transparent border-t border-gray-200 dark:border-gray-700/60 py-4 mb-0">
           <div className="container mx-auto px-4 sm:px-6 lg:px-8 text-center text-sm text-gray-500 dark:text-gray-400">
                {t('footer.copyright', { year: new Date().getFullYear() })} | {' '}
                <Link to="/about" className="hover:text-amber-600 dark:hover:text-amber-400 underline underline-offset-2">
@@ -196,11 +262,26 @@ function AuthenticatedApp(): JSX.Element {
       </footer>
 
       {/* Mobile Only Navigation */}
-      <BottomNav />
-      
+      <BottomNav urgentServiceStatus={urgentServiceStatus} />
+
       <InstallPrompt />
     </div>
   </>);
+}
+
+function AuthenticatedAppWithReminders(): JSX.Element {
+  const { user } = useAuth();
+  const { status } = useUrgentMaintenanceStatus(user?.uid);
+  return <AuthenticatedAppShell urgentServiceStatus={status} />;
+}
+
+function AuthenticatedApp(): JSX.Element {
+  const hasQueryClient = Boolean(useContext(QueryClientContext));
+  return hasQueryClient ? (
+    <AuthenticatedAppWithReminders />
+  ) : (
+    <AuthenticatedAppShell urgentServiceStatus={null} />
+  );
 }
 
 export default AuthenticatedApp;

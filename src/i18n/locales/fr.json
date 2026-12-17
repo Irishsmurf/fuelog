@@ -5,8 +5,11 @@
     "map": "Carte",
     "profile": "Profil",
     "stations": "Stations",
-    "dashboard": "Tableau de bord",
-    "places": "Lieux"
+    "dashboard": "Aperçu",
+    "places": "Lieux",
+    "service": "Entretien",
+    "serviceOverdueSr": "Rappels d'entretien en retard",
+    "serviceDueSoonSr": "Rappels d'entretien bientôt dus"
   },
   "login": {
     "tagline": "Suivi de Carburant Précis",
@@ -55,7 +58,7 @@
     "loadingVehicles": "Chargement des véhicules...",
     "noVehicles": {
       "heading": "Aucun véhicule trouvé",
-      "subtext": "Vous avez besoin d'au moins un véhicule pour commencer à enregistrer du carburant.",
+      "subtext": "Vous avez besoin d'au moins un véhicule pour saisir du carburant ou des entretiens.",
       "cta": "Ajouter Votre Premier Véhicule",
       "title": "Enregistrez votre premier véhicule",
       "importLink": "Ou importer d'anciens relevés depuis CSV/TSV",
@@ -149,7 +152,14 @@
       "noMatch": "Aucune valeur de carburant détectée — essayez ex. \"58 euros Circle K 34.2L odo 84210\".",
       "voiceError": "La saisie vocale n'est pas disponible pour le moment. Veuillez plutôt taper le texte."
     },
-    "viewInHistory": "Voir dans l'Historique"
+    "viewInHistory": "Voir dans l'Historique",
+    "serviceTitle": "Saisir un entretien",
+    "viewInService": "Voir dans Entretien",
+    "mode": {
+      "label": "Type de saisie",
+      "fuel": "Carburant",
+      "service": "Entretien"
+    }
   },
   "history": {
     "title": "Historique de Carburant",
@@ -635,10 +645,13 @@
       "maintenanceShare": "Entretien",
       "combinedTotal": "Dépenses combinées",
       "costPerDistance": "{{amount}} / {{unit}}",
-      "openMaintenance": "Gérer l'entretien",
-      "urgentBannerOverdue": "{{count}} rappel(s) d'entretien en retard pour votre garage",
-      "urgentBannerDueSoon": "{{count}} rappel(s) d'entretien à venir bientôt",
-      "viewReminders": "Voir les rappels"
+      "openMaintenance": "Voir l'entretien",
+      "urgentBannerOverdue_one": "1 rappel d’entretien en retard",
+      "urgentBannerOverdue_other": "{{count}} rappels d’entretien en retard",
+      "urgentBannerDueSoon_one": "1 rappel d’entretien à venir",
+      "urgentBannerDueSoon_other": "{{count}} rappels d’entretien à venir",
+      "viewReminders": "Voir les rappels",
+      "logService": "Saisir un entretien"
     }
   },
   "installPrompt": {
@@ -696,7 +709,7 @@
     "loadError": "Échec du chargement des données de lieux. Veuillez réessayer."
   },
   "maintenance": {
-    "title": "Entretien du Véhicule",
+    "title": "Entretien & Maintenance",
     "subtitle": "Suivez vos entretiens, les échéances à venir et le coût total de possession.",
     "loading": "Chargement des dossiers d'entretien...",
     "loadError": "Échec du chargement des entretiens. Veuillez réessayer.",
@@ -706,13 +719,16 @@
     "emptyState": {
       "heading": "Aucun entretien enregistré",
       "subtext": "Enregistrez une vidange, une permutation de pneus ou un contrôle pour suivre vos échéances et votre coût total.",
-      "noVehicles": "Ajoutez un véhicule dans votre Profil avant d'enregistrer un entretien."
+      "noVehicles": "Ajoutez un véhicule dans votre Profil avant d'enregistrer un entretien.",
+      "noMatches": "Aucun entretien ne correspond aux filtres actuels.",
+      "goToProfile": "Ajouter un véhicule dans Profil"
     },
     "filters": {
       "vehicle": "Véhicule",
       "allVehicles": "Tous les Véhicules",
       "category": "Catégorie",
-      "allCategories": "Toutes les Catégories"
+      "allCategories": "Toutes les Catégories",
+      "clear": "Effacer les filtres"
     },
     "reminders": {
       "title": "Rappels d'entretien",
@@ -723,7 +739,8 @@
       "kmOverdue": "{{value}} {{unit}} de retard",
       "daysRemaining": "Dans {{days}} j",
       "daysOverdue": "Retard {{days}} j",
-      "dueToday": "Dû aujourd'hui"
+      "dueToday": "Dû aujourd'hui",
+      "logDone": "Marquer fait"
     },
     "tco": {
       "fuel": "Carburant",
@@ -780,7 +797,12 @@
       "viewReceipt": "Voir le reçu",
       "dueAt": "Prochaine échéance : {{target}}",
       "odometerAt": "{{value}} {{unit}}"
-    }
+    },
+    "messages": {
+      "savedSuccess": "Entretien enregistré !",
+      "updatedSuccess": "Entretien mis à jour !"
+    },
+    "recordsHeading": "Historique d’entretien"
   },
   "purpose": {
     "label": "Motif du trajet",

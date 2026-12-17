@@ -1,7 +1,7 @@
 import { JSX, ReactNode, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useInRouterContext } from 'react-router-dom';
-import { AlertTriangle, ArrowRight, Wrench } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Plus, Wrench } from 'lucide-react';
 import {
   MAINTENANCE_CATEGORIES,
   computeTotalCostOfOwnership,
@@ -164,7 +164,9 @@ export default function TcoAndMaintenanceCard({
       });
     }
 
-    const reminders = evaluateMaintenanceReminders(inputs, latestOdo);
+    const reminders = evaluateMaintenanceReminders(inputs, latestOdo, undefined, {
+      dateComparison: 'calendar',
+    });
     return {
       overdueCount: reminders.filter((r) => r.status === 'overdue').length,
       dueSoonCount: reminders.filter((r) => r.status === 'due_soon').length,
@@ -208,21 +210,33 @@ export default function TcoAndMaintenanceCard({
   const maintenanceHref = trimmedVehicleId
     ? `/maintenance?vehicleId=${encodeURIComponent(trimmedVehicleId)}`
     : '/maintenance';
+  const logServiceHref = trimmedVehicleId
+    ? `/?type=service&vehicleId=${encodeURIComponent(trimmedVehicleId)}`
+    : '/?type=service';
 
   if (scopedMaintenanceLogs.length === 0) {
     return (
-      <div className="nocturne-card px-4 py-3 flex items-center justify-between gap-3">
+      <div className="nocturne-card px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
         <div className="flex items-center gap-2 text-sm font-medium text-gray-700 dark:text-gray-300">
           <Wrench size={16} className="text-amber-700 dark:text-brand-primary shrink-0" aria-hidden="true" />
           <span>{t('dashboard.tco.sectionTitle')}</span>
         </div>
-        <SafeLink
-          to={maintenanceHref}
-          className="inline-flex items-center gap-1 text-xs font-semibold text-amber-700 dark:text-brand-primary hover:underline shrink-0"
-        >
-          {t('dashboard.tco.openMaintenance')}
-          <ArrowRight size={14} aria-hidden="true" />
-        </SafeLink>
+        <div className="flex flex-wrap items-center gap-4 shrink-0">
+          <SafeLink
+            to={logServiceHref}
+            className="inline-flex items-center gap-1 text-xs font-semibold text-amber-700 dark:text-brand-primary hover:underline shrink-0"
+          >
+            <Plus size={14} aria-hidden="true" />
+            <span>{t('dashboard.tco.logService')}</span>
+          </SafeLink>
+          <SafeLink
+            to={maintenanceHref}
+            className="inline-flex items-center gap-1 text-xs font-semibold text-gray-700 dark:text-gray-300 hover:text-amber-700 dark:hover:text-brand-primary hover:underline shrink-0"
+          >
+            <span>{t('dashboard.tco.openMaintenance')}</span>
+            <ArrowRight size={14} aria-hidden="true" />
+          </SafeLink>
+        </div>
       </div>
     );
   }
@@ -259,12 +273,12 @@ export default function TcoAndMaintenanceCard({
             />
             <div className="flex flex-wrap items-center gap-2">
               {overdueCount > 0 && (
-                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-400">
+                <span className="inline-flex items-center px-2.5 py-0.5 rounded-lg text-xs font-medium bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-400">
                   {t('dashboard.tco.urgentBannerOverdue', { count: overdueCount })}
                 </span>
               )}
               {dueSoonCount > 0 && (
-                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-brand-primary">
+                <span className="inline-flex items-center px-2.5 py-0.5 rounded-lg text-xs font-medium bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-brand-primary">
                   {t('dashboard.tco.urgentBannerDueSoon', { count: dueSoonCount })}
                 </span>
               )}
@@ -282,7 +296,7 @@ export default function TcoAndMaintenanceCard({
       )}
 
       <div className="nocturne-card p-4 sm:p-5 space-y-4">
-        <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2.5">
           <div>
             <p className="text-xs font-medium text-gray-700 dark:text-gray-400">
               {t('dashboard.tco.combinedTotal')}
@@ -293,7 +307,7 @@ export default function TcoAndMaintenanceCard({
             </p>
           </div>
 
-          <div className="flex flex-col items-end gap-1">
+          <div className="flex flex-col items-start sm:items-end gap-1.5">
             {costPerDistance !== null && (
               <span className="text-xs font-medium text-gray-700 dark:text-gray-300 fuel-numeral">
                 {t('dashboard.tco.costPerDistance', {
@@ -302,14 +316,23 @@ export default function TcoAndMaintenanceCard({
                 })}
               </span>
             )}
-            <SafeLink
-              to={maintenanceHref}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-amber-700 dark:text-brand-primary hover:underline"
-            >
-              <Wrench size={13} aria-hidden="true" />
-              <span>{t('dashboard.tco.openMaintenance')}</span>
-              <ArrowRight size={13} aria-hidden="true" />
-            </SafeLink>
+            <div className="flex flex-wrap items-center sm:justify-end gap-3.5">
+              <SafeLink
+                to={logServiceHref}
+                className="inline-flex items-center gap-1 text-xs font-semibold text-amber-700 dark:text-brand-primary hover:underline"
+              >
+                <Plus size={13} aria-hidden="true" />
+                <span>{t('dashboard.tco.logService')}</span>
+              </SafeLink>
+              <SafeLink
+                to={maintenanceHref}
+                className="inline-flex items-center gap-1 text-xs font-semibold text-amber-700 dark:text-brand-primary hover:underline"
+              >
+                <Wrench size={13} aria-hidden="true" />
+                <span>{t('dashboard.tco.openMaintenance')}</span>
+                <ArrowRight size={13} aria-hidden="true" />
+              </SafeLink>
+            </div>
           </div>
         </div>
 

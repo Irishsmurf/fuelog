@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { addDoc } from 'firebase/firestore';
 import { addLog, fetchLastBrand, fetchRecentBrands } from '../data/logs';
+import { addMaintenanceLog, fetchMaintenanceLogs } from '../data/maintenance';
 import { addVehicle } from '../data/vehicles';
 import { fetchExchangeRate } from '../utils/currencyApi';
 import { getLastOdometerReading, getNextOdometerReading, getOrCreateStation, fetchVehicles } from '../firebase/firestoreService';
@@ -106,6 +107,15 @@ vi.mock('../data/vehicles', async (importOriginal) => {
   };
 });
 
+vi.mock('../data/maintenance', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../data/maintenance')>();
+  return {
+    ...actual,
+    fetchMaintenanceLogs: vi.fn().mockResolvedValue([]),
+    addMaintenanceLog: vi.fn().mockResolvedValue({ id: 'm-created', savedOffline: false }),
+  };
+});
+
 vi.mock('../utils/gemini', () => ({
   extractDataFromReceipt: vi.fn(),
 }));
@@ -139,6 +149,8 @@ describe('QuickLogPage', () => {
     vi.mocked(addLog).mockResolvedValue({ savedOffline: false });
     vi.mocked(fetchLastBrand).mockResolvedValue(null);
     vi.mocked(addVehicle).mockResolvedValue();
+    vi.mocked(fetchMaintenanceLogs).mockResolvedValue([]);
+    vi.mocked(addMaintenanceLog).mockResolvedValue({ id: 'm-created', savedOffline: false });
     vi.mocked(getLastOdometerReading).mockResolvedValue(null);
     vi.mocked(getNextOdometerReading).mockResolvedValue(null);
     vi.mocked(findNearestStation).mockResolvedValue(null);
@@ -1418,5 +1430,132 @@ describe('QuickLogPage', () => {
     expect(Number.isInteger(Number(odometerVal))).toBe(true);
     expect(distanceVal).toMatch(/^\d+(?:\.\d)?$/);
     expect((document.getElementById('fuelAmount') as HTMLInputElement).value).toBe('34');
+  });
+
+  it('defaults to Fuel mode without fetching maintenance logs, and switches cleanly to Service mode', async () => {
+    renderPage();
+
+    await waitFor(() => expect(screen.getByLabelText('quickLog.fields.totalCost')).toBeInTheDocument());
+    const modeGroup = screen.getByRole('group', { name: 'quickLog.mode.label' });
+    const fuelBtn = modeGroup.querySelector('button:first-child') as HTMLButtonElement;
+    const serviceBtn = modeGroup.querySelector('button:last-child') as HTMLButtonElement;
+
+    expect(fuelBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(serviceBtn).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('heading', { name: 'quickLog.title' })).toBeInTheDocument();
+    expect(fetchMaintenanceLogs).not.toHaveBeenCalled();
+
+    fireEvent.click(serviceBtn);
+
+    expect(serviceBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(fuelBtn).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('heading', { name: 'quickLog.serviceTitle' })).toBeInTheDocument();
+    expect(screen.getByLabelText('maintenance.form.title')).toBeInTheDocument();
+    await waitFor(() => expect(fetchMaintenanceLogs).toHaveBeenCalledWith('user-1', undefined));
+  });
+
+  it('prefills Service mode from URL query params (type, vehicleId, category, title) and sanitizes invalid/long params', async () => {
+    vi.mocked(fetchVehicles).mockResolvedValue([
+      { ...mockVehicle, id: 'v1', name: 'Car 1', isDefault: true },
+      { ...mockVehicle, id: 'v2', name: 'Car 2', isDefault: false },
+    ] as never);
+
+    const firstRender = renderPage('/?type=service&vehicleId=v2&category=oil_change&title=Oil');
+
+    expect(await screen.findByRole('radio', { name: 'Car 2' })).toBeChecked();
+    expect(screen.getByRole('heading', { name: 'quickLog.serviceTitle' })).toBeInTheDocument();
+    expect((screen.getByLabelText('maintenance.form.category') as HTMLSelectElement).value).toBe('oil_change');
+    expect((screen.getByLabelText('maintenance.form.title') as HTMLInputElement).value).toBe('Oil');
+    firstRender.unmount();
+
+    // Invalid category falls back to 'service', long title caps at 200 chars
+    const longTitle = 'A'.repeat(250);
+    renderPage(`/?type=service&category=bogus_cat&title=${longTitle}`);
+    expect((await screen.findByLabelText('maintenance.form.category') as HTMLSelectElement).value).toBe('service');
+    expect((screen.getByLabelText('maintenance.form.title') as HTMLInputElement).value).toHaveLength(200);
+  });
+
+  it('carries over selected vehicle when switching Fuel -> Service -> Fuel', async () => {
+    vi.mocked(fetchVehicles).mockResolvedValue([
+      { ...mockVehicle, id: 'v1', name: 'Car 1', isDefault: true },
+      { ...mockVehicle, id: 'v2', name: 'Car 2', isDefault: false },
+    ] as never);
+
+    renderPage();
+
+    fireEvent.click(await screen.findByRole('radio', { name: 'Car 2' }));
+    expect(screen.getByRole('radio', { name: 'Car 2' })).toBeChecked();
+
+    fireEvent.click(screen.getByRole('button', { name: 'quickLog.mode.service' }));
+    expect(await screen.findByRole('radio', { name: 'Car 2' })).toBeChecked();
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Car 1' }));
+    fireEvent.click(screen.getByRole('button', { name: 'quickLog.mode.fuel' }));
+    expect(await screen.findByRole('radio', { name: 'Car 1' })).toBeChecked();
+  });
+
+  it('submits an inline service entry, resets fields, keeps vehicle, and shows View in Service link', async () => {
+    vi.mocked(fetchVehicles).mockResolvedValue([
+      { ...mockVehicle, id: 'v1', name: 'Car 1', isDefault: true },
+      { ...mockVehicle, id: 'v2', name: 'Car 2', isDefault: false },
+    ] as never);
+    vi.mocked(getLastOdometerReading).mockResolvedValue(42000);
+
+    renderPage('/?type=service&vehicleId=v2');
+
+    const titleInput = (await screen.findByLabelText('maintenance.form.title')) as HTMLInputElement;
+    expect(await screen.findByText('maintenance.form.odometerHint')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('maintenance.form.category'), {
+      target: { value: 'brakes' },
+    });
+    fireEvent.change(titleInput, { target: { value: 'Brake Pads' } });
+    fireEvent.change(screen.getByLabelText('maintenance.form.cost'), {
+      target: { value: '240' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'maintenance.form.save' }));
+
+    await waitFor(() => expect(addMaintenanceLog).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(addMaintenanceLog).mock.calls[0][0]).toMatchObject({
+      userId: 'user-1',
+      vehicleId: 'v2',
+      category: 'brakes',
+      title: 'Brake Pads',
+      cost: 240,
+    });
+
+    const banner = await screen.findByRole('status');
+    expect(banner).toHaveTextContent('maintenance.messages.savedSuccess');
+    expect(screen.getByRole('link', { name: 'quickLog.viewInService' })).toHaveAttribute(
+      'href',
+      '/maintenance?vehicleId=v2',
+    );
+
+    // Fields reset while selected vehicle stays v2 and category resets to 'service'
+    expect(titleInput.value).toBe('');
+    expect((screen.getByLabelText('maintenance.form.cost') as HTMLInputElement).value).toBe('');
+    expect((screen.getByLabelText('maintenance.form.category') as HTMLSelectElement).value).toBe('service');
+    expect(screen.getByRole('radio', { name: 'Car 2' })).toBeChecked();
+  });
+
+  it('shows offline confirmation notice with View in Service link when inline service saves offline', async () => {
+    vi.mocked(addMaintenanceLog).mockResolvedValueOnce({ id: 'm-off', savedOffline: true });
+
+    renderPage('/?type=service');
+
+    fireEvent.change(await screen.findByLabelText('maintenance.form.title'), {
+      target: { value: 'Offline Tyre Check' },
+    });
+    fireEvent.change(screen.getByLabelText('maintenance.form.cost'), {
+      target: { value: '35' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'maintenance.form.save' }));
+
+    const banner = await screen.findByRole('status');
+    expect(banner).toHaveTextContent('quickLog.messages.savedOffline');
+    expect(screen.getByRole('link', { name: 'quickLog.viewInService' })).toHaveAttribute(
+      'href',
+      '/maintenance?vehicleId=vehicle-1',
+    );
   });
 });

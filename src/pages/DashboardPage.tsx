@@ -111,7 +111,7 @@ function DashboardPage(): JSX.Element {
                         <p className="text-gray-700 dark:text-gray-300 font-medium">{t('dashboard.emptyState.heading', { defaultValue: 'No fuel logs yet' })}</p>
                         <p className="text-gray-500 dark:text-gray-400 text-sm">{t('dashboard.emptyState.subtext', { defaultValue: 'Log your first fill-up to see your spending summary here.' })}</p>
                     </div>
-                    {maintenanceLogs.length > 0 && (
+                    {(maintenanceLogs.length > 0 || activeVehicles.length > 0) && (
                         <TcoAndMaintenanceCard
                             fuelLogs={logs}
                             maintenanceLogs={maintenanceLogs}

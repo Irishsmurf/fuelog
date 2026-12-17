@@ -6,7 +6,10 @@
     "profile": "Profil",
     "stations": "Stationer",
     "dashboard": "Översikt",
-    "places": "Platser"
+    "places": "Platser",
+    "service": "Service",
+    "serviceOverdueSr": "Försenade servicepåminnelser",
+    "serviceDueSoonSr": "Servicepåminnelser som snart ska utföras"
   },
   "login": {
     "tagline": "Precision i bränsleuppföljning",
@@ -55,7 +58,7 @@
     "loadingVehicles": "Laddar fordon...",
     "noVehicles": {
       "heading": "Inga fordon hittades",
-      "subtext": "Du behöver minst ett fordon för att börja logga bränsle.",
+      "subtext": "Du behöver minst ett fordon för att börja logga bränsle eller service.",
       "cta": "Lägg till ditt första fordon",
       "title": "Registrera ditt första fordon",
       "importLink": "Eller importera tidigare loggar från CSV/TSV",
@@ -149,7 +152,14 @@
       "noMatch": "Hittade inga bränslevärden — prova t.ex. \"58 euro Circle K 34.2L odo 84210\".",
       "voiceError": "Röstinmatning är inte tillgänglig just nu. Skriv in det i stället."
     },
-    "viewInHistory": "Visa i Historik"
+    "viewInHistory": "Visa i Historik",
+    "serviceTitle": "Logga servicepost",
+    "viewInService": "Visa i Service",
+    "mode": {
+      "label": "Typ av post",
+      "fuel": "Bränsle",
+      "service": "Service"
+    }
   },
   "history": {
     "title": "Bränslehistorik",
@@ -635,10 +645,13 @@
       "maintenanceShare": "Underhåll",
       "combinedTotal": "Totala utgifter",
       "costPerDistance": "{{amount}} / {{unit}}",
-      "openMaintenance": "Hantera service",
-      "urgentBannerOverdue": "{{count}} försenad(e) servicepåminnelse(r) för ditt garage",
-      "urgentBannerDueSoon": "{{count}} servicepåminnelse(r) som snart ska utföras",
-      "viewReminders": "Visa påminnelser"
+      "openMaintenance": "Visa service",
+      "urgentBannerOverdue_one": "1 försenad servicepåminnelse",
+      "urgentBannerOverdue_other": "{{count}} försenade servicepåminnelser",
+      "urgentBannerDueSoon_one": "1 servicepåminnelse snart förfallen",
+      "urgentBannerDueSoon_other": "{{count}} servicepåminnelser snart förfallna",
+      "viewReminders": "Visa påminnelser",
+      "logService": "Logga service"
     }
   },
   "installPrompt": {
@@ -696,7 +709,7 @@
     "loadError": "Det gick inte att läsa in platsdata. Försök igen."
   },
   "maintenance": {
-    "title": "Fordonsunderhåll",
+    "title": "Service och underhåll",
     "subtitle": "Följ service, kommande intervall och total ägandekostnad.",
     "loading": "Läser in underhållsposter...",
     "loadError": "Det gick inte att läsa in underhållsposter. Försök igen.",
@@ -706,13 +719,16 @@
     "emptyState": {
       "heading": "Inga serviceposter än",
       "subtext": "Logga ett oljebyte, däckbyte eller en besiktning för att följa intervall och total ägandekostnad.",
-      "noVehicles": "Lägg till ett fordon i Profil innan du loggar underhåll."
+      "noVehicles": "Lägg till ett fordon i Profil innan du loggar underhåll.",
+      "noMatches": "Inga serviceposter matchar de aktuella filtren.",
+      "goToProfile": "Lägg till fordon i Profil"
     },
     "filters": {
       "vehicle": "Fordon",
       "allVehicles": "Alla fordon",
       "category": "Kategori",
-      "allCategories": "Alla kategorier"
+      "allCategories": "Alla kategorier",
+      "clear": "Rensa filter"
     },
     "reminders": {
       "title": "Servicepåminnelser",
@@ -723,7 +739,8 @@
       "kmOverdue": "{{value}} {{unit}} försenad",
       "daysRemaining": "Om {{days}} d",
       "daysOverdue": "{{days}} d försenad",
-      "dueToday": "Dags idag"
+      "dueToday": "Dags idag",
+      "logDone": "Logga utförd"
     },
     "tco": {
       "fuel": "Bränsle",
@@ -780,7 +797,12 @@
       "viewReceipt": "Visa kvitto",
       "dueAt": "Nästa gång: {{target}}",
       "odometerAt": "{{value}} {{unit}}"
-    }
+    },
+    "messages": {
+      "savedSuccess": "Servicepost sparad!",
+      "updatedSuccess": "Servicepost uppdaterad!"
+    },
+    "recordsHeading": "Servicehistorik"
   },
   "purpose": {
     "label": "Resesyfte",

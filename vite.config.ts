@@ -95,6 +95,13 @@ export default defineConfig({
             description: 'View fuel history',
             url: '/history',
             icons: [{ src: 'icon-192x192.png', sizes: '192x192' }]
+          },
+          {
+            name: 'Log Service',
+            short_name: 'Service',
+            description: 'Log a vehicle service or maintenance entry',
+            url: '/?type=service',
+            icons: [{ src: 'icon-192x192.png', sizes: '192x192' }]
           }
         ]
       },

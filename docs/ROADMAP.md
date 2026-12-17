@@ -23,7 +23,7 @@ Turn raw fuel logs into proactive savings, anomaly detection, and cadence intell
    - Uses `computeLogEfficiencies` strictly over clean full-to-full intervals per vehicle (ignoring partial fills and missed/tainted chains).
    - Requires `>= 4` clean intervals per vehicle; compares latest 1–2 clean intervals against baseline median using Median Absolute Deviation (`15%+` drop and `> 1.5 × MAD`) to catch tyre pressure loss, sensor drift, or driving-cycle changes without false alarms.
 3. **Per-Vehicle Refuel Cadence Predictor (`predictNextRefuels`):**
-   - Computes median days between fill-ups per active vehicle (excluding same-day `< 0.5d` top-offs) and estimates next fill date & expected fill cost with 1-tap `/log?vehicleId=<id>` deep-linking.
+   - Computes median days between fill-ups per active vehicle (excluding same-day `< 0.5d` top-offs) and estimates next fill date & expected fill cost with 1-tap `/?vehicleId=<id>` deep-linking.
 4. **Best-Value Station Coach & Fuzzy Brand Grouping (`findBestValueStations`, `normalizeBrandName`, `buildCanonicalBrandList`):**
    - Groups trailing 90-day fill-ups strictly within matching `homeCurrency` by `stationId` or normalized brand name (`Circle-K` -> `Circle K`), computes weighted avg price/L savings vs overall baseline, and estimates monthly savings.
 5. **Interfaces:** `@fuelog/core/src/insights.ts`, `GET /api/rest?type=insights`, MCP `get_driver_insights`, Nocturne Dashboard `InsightsSection`, QuickLog `?vehicleId=` + canonical brand pills, and normalized History brand filters.
@@ -42,7 +42,7 @@ Expand Fuelog from fuel-only tracking into complete garage health and per-km/mil
 
 ### Epic 3 — Everyday Logging Velocity, Appearance & Receipt AI v2 (`PR 5`)
 1. **3-Way Theme Preference (`System / Light / Dark`):** Explicit `themePreference` persisted in `localStorage` with automatic migration from legacy `'theme'` and live OS `matchMedia` tracking while preserving navbar toggle compatibility.
-2. **Receipt AI v2 & Totals Verification:** Extend `/api/extract-receipt` + Gemini prompt to return `currency` (3-letter ISO-4180 validated, triggering automatic FX lookup on QuickLog) and `unitPrice` (`/L`), surfacing a gentle yellow verification banner when `|cost - litres × unitPrice| / cost > 5%`.
+2. **Receipt AI v2 & Totals Verification:** Extend `/api/extract-receipt` + Gemini prompt to return `currency` (3-letter ISO-4217 validated, triggering automatic FX lookup on QuickLog) and `unitPrice` (`/L`), surfacing a gentle yellow verification banner when `|cost - litres × unitPrice| / cost > 5%`.
 3. **1-Tap Repeat Last Brand Pill:** One-tap fill chip in QuickLog when switching or logging for an active vehicle.
 
 ---

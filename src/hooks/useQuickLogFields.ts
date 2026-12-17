@@ -45,12 +45,27 @@ export type QuickLogFields = ReturnType<typeof useQuickLogFields>;
  * reading changes, so a late-arriving last reading (e.g. slow network) still
  * auto-fills the distance instead of being silently missed.
  */
-export function useOdometerDistance(fields: QuickLogFields, lastOdometerReading: number | null) {
+export function useOdometerDistance(
+  fields: QuickLogFields,
+  lastOdometerReading: number | null,
+  options?: {
+    suppressAutoDistanceForOdo?: string | null;
+    clearSuppressAutoDistance?: () => void;
+  },
+) {
   const { odometerKm, setDistanceKm } = fields;
   // Adjusted during render when the inputs change (not in an effect).
   const [derivedFrom, setDerivedFrom] = useState<{ odometerKm: string; last: number | null }>({ odometerKm: '', last: null });
   if (derivedFrom.odometerKm !== odometerKm || derivedFrom.last !== lastOdometerReading) {
+    const odometerChanged = derivedFrom.odometerKm !== odometerKm;
     setDerivedFrom({ odometerKm, last: lastOdometerReading });
+    const suppressedOdo = options?.suppressAutoDistanceForOdo ?? null;
+    if (suppressedOdo !== null && (lastOdometerReading !== null || suppressedOdo !== odometerKm)) {
+      options?.clearSuppressAutoDistance?.();
+    }
+    if (suppressedOdo === odometerKm && (odometerChanged || lastOdometerReading !== null)) {
+      return;
+    }
     const parsedOdo = parseFloat(odometerKm);
     if (odometerKm && lastOdometerReading !== null && !isNaN(parsedOdo)) {
       const diff = calculateDistance(parsedOdo, lastOdometerReading);

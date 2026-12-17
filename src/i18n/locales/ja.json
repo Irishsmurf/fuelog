@@ -138,6 +138,17 @@
     "ai": {
       "mismatchWarning": "注意：リットル × 単価 ({{computed}}) が合計 ({{total}}) と異なります。数値をもう一度ご確認ください。"
     },
+    "quickParse": {
+      "label": "テキストまたは音声でのクイック入力",
+      "placeholder": "例：Circle K で 58€、34.2L、odo 84210",
+      "apply": "入力",
+      "voiceStart": "音声入力を開始",
+      "voiceStop": "音声入力を停止",
+      "listening": "聞き取り中...",
+      "applied": "{{count}}件の項目を入力しました — 保存前に確認してください。",
+      "noMatch": "給油データが見つかりませんでした — 例：\"58€ Circle K 34.2L odo 84210\" を試してください。",
+      "voiceError": "現在、音声入力は利用できません。代わりにテキストで入力してください。"
+    },
     "viewInHistory": "履歴で見る"
   },
   "history": {

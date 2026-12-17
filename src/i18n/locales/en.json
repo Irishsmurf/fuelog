@@ -138,6 +138,17 @@
     "ai": {
       "mismatchWarning": "Heads up: litres × unit price ({{computed}}) differs from total ({{total}}). Please double-check the numbers."
     },
+    "quickParse": {
+      "label": "Quick text or voice entry",
+      "placeholder": "e.g. Spent 58 euro at Circle K for 34.2L odo 84210",
+      "apply": "Fill",
+      "voiceStart": "Start voice input",
+      "voiceStop": "Stop voice input",
+      "listening": "Listening...",
+      "applied": "Filled {{count}} field(s) — review before saving.",
+      "noMatch": "Couldn't find fuel values — try e.g. \"58 euro Circle K 34.2L odo 84210\".",
+      "voiceError": "Voice input isn't available right now. Please type instead."
+    },
     "viewInHistory": "View in History"
   },
   "history": {

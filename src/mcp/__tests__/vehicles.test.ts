@@ -4,7 +4,9 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 
 const state = vi.hoisted(() => ({
   vehicles: {} as Record<string, Record<string, unknown>>,
-  logCount: 0,
+  fuelLogCount: 0,
+  maintenanceLogCount: 0,
+  countQueries: [] as { col: string; filters: [string, unknown][] }[],
   batchUpdates: [] as { id: string; data: Record<string, unknown> }[],
   batchCommits: 0,
   updated: [] as { id: string; data: Record<string, unknown> }[],
@@ -39,7 +41,16 @@ vi.mock('../firebase-admin.js', () => ({
             return { docs };
           },
           count: () => ({
-            get: async () => ({ data: () => ({ count: state.logCount }) }),
+            get: async () => {
+              state.countQueries.push({ col, filters: [...filters] });
+              const count =
+                col === 'fuelLogs'
+                  ? state.fuelLogCount
+                  : col === 'maintenanceLogs'
+                    ? state.maintenanceLogCount
+                    : 0;
+              return { data: () => ({ count }) };
+            },
           }),
         };
         return q;
@@ -80,7 +91,9 @@ describe('MCP vehicle tools', () => {
       v3: { userId: 'u1', name: 'Van', isDefault: false, isArchived: false },
       other: { userId: 'u2', name: 'Other', isDefault: true, isArchived: false },
     };
-    state.logCount = 0;
+    state.fuelLogCount = 0;
+    state.maintenanceLogCount = 0;
+    state.countQueries = [];
     state.batchUpdates = [];
     state.batchCommits = 0;
     state.updated = [];
@@ -141,14 +154,33 @@ describe('MCP vehicle tools', () => {
     expect(tools.delete_vehicle.def.inputSchema.confirm.safeParse(false).success).toBe(false);
   });
 
-  it('delete_vehicle refuses when vehicle has logs and deletes when empty', async () => {
+  it('delete_vehicle refuses when vehicle has fuel logs or maintenance logs and deletes when both are empty', async () => {
     const tools = captureVehicleTools();
-    state.logCount = 2;
-    const blocked = await tools.delete_vehicle.fn({ vehicleId: 'v1', confirm: true });
-    expect(blocked.isError).toBe(true);
+
+    state.fuelLogCount = 2;
+    state.maintenanceLogCount = 0;
+    const blockedByFuel = await tools.delete_vehicle.fn({ vehicleId: 'v1', confirm: true });
+    expect(blockedByFuel.isError).toBe(true);
+    expect(blockedByFuel.content[0].text).toContain(
+      'Error: vehicle v1 still has 2 fuel log(s) and 0 maintenance log(s)',
+    );
+    expect(state.deleted).toHaveLength(0);
+    expect(state.countQueries).toEqual([
+      { col: 'fuelLogs', filters: [['userId', 'u1'], ['vehicleId', 'v1']] },
+      { col: 'maintenanceLogs', filters: [['userId', 'u1'], ['vehicleId', 'v1']] },
+    ]);
+
+    state.fuelLogCount = 0;
+    state.maintenanceLogCount = 3;
+    const blockedByMaintenance = await tools.delete_vehicle.fn({ vehicleId: 'v1', confirm: true });
+    expect(blockedByMaintenance.isError).toBe(true);
+    expect(blockedByMaintenance.content[0].text).toContain(
+      'Error: vehicle v1 still has 0 fuel log(s) and 3 maintenance log(s)',
+    );
     expect(state.deleted).toHaveLength(0);
 
-    state.logCount = 0;
+    state.fuelLogCount = 0;
+    state.maintenanceLogCount = 0;
     const ok = await tools.delete_vehicle.fn({ vehicleId: 'v3', confirm: true });
     expect(ok.isError).toBeUndefined();
     expect(state.deleted).toEqual(['v3']);

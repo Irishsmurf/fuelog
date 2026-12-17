@@ -138,6 +138,17 @@
     "ai": {
       "mismatchWarning": "Obs: liter × enhetspris ({{computed}}) skiljer sig från totalen ({{total}}). Dubbelkolla siffrorna."
     },
+    "quickParse": {
+      "label": "Snabb text- eller röstinmatning",
+      "placeholder": "t.ex. Betalade 58 euro på Circle K för 34.2L odo 84210",
+      "apply": "Fyll i",
+      "voiceStart": "Starta röstinmatning",
+      "voiceStop": "Stoppa röstinmatning",
+      "listening": "Lyssnar...",
+      "applied": "Fyllde i {{count}} fält — granska innan du sparar.",
+      "noMatch": "Hittade inga bränslevärden — prova t.ex. \"58 euro Circle K 34.2L odo 84210\".",
+      "voiceError": "Röstinmatning är inte tillgänglig just nu. Skriv in det i stället."
+    },
     "viewInHistory": "Visa i Historik"
   },
   "history": {

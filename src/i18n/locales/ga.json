@@ -138,6 +138,17 @@
     "ai": {
       "mismatchWarning": "Tabhair faoi deara: ní hionann lítear × praghas aonaid ({{computed}}) agus an t-iomlán ({{total}}). Seiceáil na huimhreacha arís le do thoil."
     },
+    "quickParse": {
+      "label": "Iontráil thapa téacs nó gutha",
+      "placeholder": "m.sh. Chaith mé 58 euro ag Circle K ar 34.2L odo 84210",
+      "apply": "Líon",
+      "voiceStart": "Tosaigh ionchur gutha",
+      "voiceStop": "Stop ionchur gutha",
+      "listening": "Ag éisteacht...",
+      "applied": "Líonadh {{count}} réimse — athbhreithnigh roimh shábháil.",
+      "noMatch": "Níor aimsíodh luachanna breosla — bain triail as m.sh. \"58 euro Circle K 34.2L odo 84210\".",
+      "voiceError": "Níl ionchur gutha ar fáil faoi láthair. Clóscríobh ina áit le do thoil."
+    },
     "viewInHistory": "Féach sa Stair"
   },
   "history": {

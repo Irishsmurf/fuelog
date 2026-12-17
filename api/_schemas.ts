@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { MAINTENANCE_CATEGORIES } from '../packages/core/src/index.js';
+import { MAINTENANCE_CATEGORIES, TRIP_PURPOSES } from '../packages/core/src/index.js';
 
 /**
  * Request-body schemas for the REST API. Unknown keys are stripped, so only
@@ -30,6 +30,10 @@ export const isoDateString = z
 export const MAX_LIST_LIMIT = 500;
 export const DEFAULT_LIST_LIMIT = 100;
 
+export const tripPurpose = z.enum(TRIP_PURPOSES);
+export const expensePurposeFilter = z.enum([...TRIP_PURPOSES, 'untagged'] as const);
+export const expenseSummaryPurposeFilter = z.enum(['all', ...TRIP_PURPOSES, 'untagged'] as const);
+
 export const logCreateSchema = z.object({
   brand: z.string().trim().min(1).max(200),
   cost: nonNegative,
@@ -45,9 +49,12 @@ export const logCreateSchema = z.object({
   longitude: z.number().min(-180).max(180).optional(),
   fillType: z.enum(['full', 'partial']).optional(),
   missedPrevious: z.boolean().optional(),
+  purpose: tripPurpose.optional(),
 });
 
-export const logUpdateSchema = logCreateSchema.partial();
+export const logUpdateSchema = logCreateSchema.partial().extend({
+  purpose: tripPurpose.nullable().optional(),
+});
 
 const fuelType = z.enum(['Petrol', 'Diesel', 'Hybrid', 'Electric']);
 // Vehicles store year as a string; accept numbers for API convenience.
@@ -82,9 +89,12 @@ export const maintenanceCreateSchema = z.object({
   nextDueDate: isoDateString.optional(),
   provider: z.string().trim().max(200).optional(),
   notes: z.string().trim().max(2000).optional(),
+  purpose: tripPurpose.optional(),
 });
 
-export const maintenanceUpdateSchema = maintenanceCreateSchema.partial();
+export const maintenanceUpdateSchema = maintenanceCreateSchema.partial().extend({
+  purpose: tripPurpose.nullable().optional(),
+});
 
 /** Formats zod issues into a compact, client-readable message. */
 export function formatIssues(error: z.ZodError): string {

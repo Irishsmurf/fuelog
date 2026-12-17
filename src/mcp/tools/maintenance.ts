@@ -7,6 +7,7 @@ import { hasScope } from '../auth.js';
 import {
   CURRENT_SCHEMA_VERSION,
   MAINTENANCE_CATEGORIES,
+  TRIP_PURPOSES,
   evaluateMaintenanceReminders,
 } from '../../../packages/core/src/index.js';
 import {
@@ -28,6 +29,7 @@ const textErr = (text: string) => ({
 });
 
 const VALID_CATEGORIES = new Set<string>(MAINTENANCE_CATEGORIES);
+const VALID_TRIP_PURPOSES = new Set<string>(TRIP_PURPOSES);
 
 export function registerMaintenanceTools(
   server: McpServer,
@@ -37,14 +39,18 @@ export function registerMaintenanceTools(
   server.registerTool(
     'list_maintenance',
     {
-      description: 'List maintenance log entries for this user with optional vehicleId and limit filters.',
+      description: 'List maintenance log entries for this user with optional vehicleId, purpose, and limit filters.',
       inputSchema: {
         vehicleId: z.string().optional().describe('Filter by vehicle ID'),
         limit: z.number().min(1).max(500).optional().describe('Max entries to return (1–500, default 100)'),
+        purpose: z.enum([...TRIP_PURPOSES, 'untagged'] as const).optional().describe('Filter by trip purpose (personal, business, commute, or untagged)'),
       },
     },
-    async ({ vehicleId, limit = 100 }) => {
+    async ({ vehicleId, limit = 100, purpose }) => {
       if (!hasScope(identity, 'read:vehicles')) return UNAUTHORIZED;
+      if (purpose !== undefined && purpose !== 'untagged' && !VALID_TRIP_PURPOSES.has(purpose)) {
+        return textErr(`Error: invalid purpose filter "${String(purpose)}".`);
+      }
       const db = getAdminDb();
       const normalizedVehicleId = vehicleId?.trim() || undefined;
       const safeLimit =
@@ -54,6 +60,7 @@ export function registerMaintenanceTools(
       const { serialized } = await fetchMaintenanceRecords(db, userId, {
         vehicleId: normalizedVehicleId,
         limit: safeLimit,
+        purpose,
       });
       return {
         content: [{ type: 'text' as const, text: JSON.stringify(serialized, null, 2) }],
@@ -79,6 +86,7 @@ export function registerMaintenanceTools(
         nextDueDate: z.string().optional().describe('Next service due date (ISO 8601 string)'),
         provider: z.string().max(200).optional().describe('Garage or service provider name'),
         notes: z.string().max(2000).optional().describe('Optional service notes'),
+        purpose: z.enum(TRIP_PURPOSES).optional().describe('Trip purpose: personal, business, or commute'),
       },
     },
     async (args) => {
@@ -138,6 +146,9 @@ export function registerMaintenanceTools(
       if (notes !== undefined && notes.length > 2000) {
         return textErr('Error: notes must be at most 2000 characters.');
       }
+      if (args.purpose !== undefined && !VALID_TRIP_PURPOSES.has(args.purpose)) {
+        return textErr(`Error: invalid trip purpose "${String(args.purpose)}".`);
+      }
 
       const parsedTimestamp = parseOptionalTimestamp(args.timestamp);
       if (parsedTimestamp === null) {
@@ -164,6 +175,7 @@ export function registerMaintenanceTools(
           nextDueOdometerKm: args.nextDueOdometerKm,
           provider,
           notes,
+          purpose: args.purpose,
         }),
         userId,
         vehicleId,

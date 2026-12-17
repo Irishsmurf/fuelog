@@ -4,6 +4,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 
 const state = vi.hoisted(() => ({
   logs: [] as { id: string; data: () => Record<string, unknown> }[],
+  maintenanceLogs: [] as { id: string; data: () => Record<string, unknown> }[],
   vehicles: [] as { id: string; data: () => Record<string, unknown> }[],
   stations: {} as Record<string, Record<string, unknown>>,
   minimalStationsStub: false,
@@ -38,15 +39,25 @@ vi.mock('../firebase-admin.js', () => ({
         where: (field: string, op: string, val: unknown) => makeQuery([...filters, [field, op, val]]),
         orderBy: () => makeQuery(filters),
         get: async () => {
-          const source = col === 'vehicles' ? state.vehicles : col === 'fuelLogs' ? state.logs : [];
+          const source = col === 'vehicles'
+            ? state.vehicles
+            : col === 'fuelLogs'
+              ? state.logs
+              : col === 'maintenanceLogs'
+                ? state.maintenanceLogs
+                : [];
           const docs = source.filter((doc) => {
             const d = doc.data();
             return filters.every(([f, op, v]) => {
               if (op === '==') return d[f] === v;
-              if (op === '>=') {
+              if (op === '>=' || op === '<' || op === '<=') {
                 const lhs = (d[f] as { toMillis?: () => number } | undefined)?.toMillis?.();
                 const rhs = (v as { toMillis?: () => number } | undefined)?.toMillis?.();
-                if (typeof lhs === 'number' && typeof rhs === 'number') return lhs >= rhs;
+                if (typeof lhs === 'number' && typeof rhs === 'number') {
+                  if (op === '>=') return lhs >= rhs;
+                  if (op === '<') return lhs < rhs;
+                  return lhs <= rhs;
+                }
               }
               return true;
             });
@@ -86,6 +97,7 @@ vi.mock('../firebase-admin.js', () => ({
 
 import { registerAnalyticsTools } from '../tools/analytics.js';
 import { registerAnalyticsResources } from '../resources/analytics.js';
+import { createMcpServer } from '../server.js';
 
 const ts = (iso: string) => ({
   toMillis: () => new Date(iso).getTime(),
@@ -97,6 +109,7 @@ describe('MCP analytics tools and resources (interval efficiency)', () => {
     state.homeCurrency = 'EUR';
     state.monthlyBudget = undefined;
     state.stations = {};
+    state.maintenanceLogs = [];
     state.minimalStationsStub = false;
     state.useGetAll = false;
     state.getAllCalls = [];
@@ -350,5 +363,98 @@ describe('MCP analytics tools and resources (interval efficiency)', () => {
       label: 'Circle K M50',
       stationId: 's1',
     });
+  });
+
+  it('computes tax-year expense summary via get_tax_expense_summary across fuel and maintenance logs', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-15T12:00:00Z'));
+
+    state.homeCurrency = 'GBP';
+    state.vehicles = [
+      { id: 'v1', data: () => ({ userId: 'u1', name: 'Corolla' }) },
+      { id: 'v2', data: () => ({ userId: 'u1', name: 'Van' }) },
+    ];
+    state.logs = [
+      {
+        id: 'f1',
+        data: () => ({
+          userId: 'u1', vehicleId: 'v1', brand: 'Circle K', cost: 60, distanceKm: 500, fuelAmountLiters: 40,
+          purpose: 'business', timestamp: ts('2026-03-10T10:00:00Z'),
+        }),
+      },
+      {
+        id: 'f2',
+        data: () => ({
+          userId: 'u1', vehicleId: 'v2', brand: 'Esso', cost: 40, distanceKm: 300, fuelAmountLiters: 25,
+          timestamp: ts('2026-04-02T10:00:00Z'),
+        }),
+      },
+      {
+        id: 'fPriorYear',
+        data: () => ({
+          userId: 'u1', vehicleId: 'v1', brand: 'Shell', cost: 999, distanceKm: 1000, fuelAmountLiters: 50,
+          purpose: 'business', timestamp: ts('2025-12-31T23:59:59Z'),
+        }),
+      },
+    ];
+    state.maintenanceLogs = [
+      {
+        id: 'm1',
+        data: () => ({
+          userId: 'u1', vehicleId: 'v1', category: 'service', title: 'Annual Service', cost: 150,
+          purpose: 'business', timestamp: ts('2026-03-20T10:00:00Z'),
+        }),
+      },
+    ];
+
+    const tools: Record<string, (args: Record<string, unknown>) => Promise<{ content: { text: string }[]; isError?: boolean }>> = {};
+    const server = { registerTool: (name: string, _def: unknown, fn: (typeof tools)[string]) => { tools[name] = fn; } };
+    registerAnalyticsTools(server as unknown as McpServer, 'u1');
+
+    // Defaults to current UTC year (2026) and includes all purposes
+    const allRes = JSON.parse((await tools.get_tax_expense_summary({})).content[0].text);
+    expect(allRes).toMatchObject({
+      year: 2026,
+      homeCurrency: 'GBP',
+      vehicleId: null,
+      purposeFilter: null,
+      entryCount: 3,
+      fuelCount: 2,
+      maintenanceCount: 1,
+      totalCost: 250,
+      fuelCost: 100,
+      maintenanceCost: 150,
+    });
+    expect(allRes.byPurpose).toHaveLength(2);
+    expect(allRes.byVehicle).toHaveLength(2);
+    expect(allRes.byMonth).toHaveLength(2);
+    expect(allRes.entries).toHaveLength(3);
+
+    // Filters by purpose and vehicleId
+    const bizRes = JSON.parse((await tools.get_tax_expense_summary({ year: 2026, vehicleId: 'v1', purpose: 'business' })).content[0].text);
+    expect(bizRes).toMatchObject({
+      year: 2026,
+      vehicleId: 'v1',
+      purposeFilter: 'business',
+      entryCount: 2,
+      totalCost: 210,
+    });
+
+    const untaggedRes = JSON.parse((await tools.get_tax_expense_summary({ year: 2026, purpose: 'untagged' })).content[0].text);
+    expect(untaggedRes.entryCount).toBe(1);
+    expect(untaggedRes.entries[0].id).toBe('f2');
+
+    // Validates bad vehicleId
+    for (const badId of ['vehicles/v1', '__name__', ' v1 ', '']) {
+      const errRes = await tools.get_tax_expense_summary({ vehicleId: badId });
+      expect(errRes.isError).toBe(true);
+    }
+
+    // Registered in createMcpServer only with read:logs
+    const withScope = createMcpServer({ userId: 'u1', scopes: ['read:logs'], tokenId: 't1' });
+    const withoutScope = createMcpServer({ userId: 'u1', scopes: ['read:vehicles'], tokenId: 't1' });
+    const toolNames = (s: unknown) => Object.keys((s as { _registeredTools: Record<string, unknown> })._registeredTools ?? {});
+    expect(toolNames(withScope)).toContain('get_tax_expense_summary');
+    expect(toolNames(withoutScope)).not.toContain('get_tax_expense_summary');
   });
 });

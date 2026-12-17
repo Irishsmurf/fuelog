@@ -9,3 +9,4 @@ export * from './format.js';
 export * from './insights.js';
 export * from './maintenance.js';
 export * from './quickParse.js';
+export * from './expenses.js';

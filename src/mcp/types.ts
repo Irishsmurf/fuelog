@@ -1,4 +1,5 @@
 import type { Timestamp } from 'firebase-admin/firestore';
+import type { TripPurpose } from '../../packages/core/src/index.js';
 
 export interface ServerLog {
   id: string;
@@ -21,6 +22,7 @@ export interface ServerLog {
   homeCurrency?: string;
   fillType?: 'full' | 'partial';
   missedPrevious?: boolean;
+  purpose?: TripPurpose;
 }
 
 export interface ServerVehicle {

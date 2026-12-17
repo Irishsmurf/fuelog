@@ -1,6 +1,6 @@
 # Fuelog REST API
 
-The Fuelog REST API allows you to interact with your fuel logs, vehicles, maintenance logs, analytics, and driver insights programmatically. It is a serverless API hosted on Vercel at `/api/rest`.
+The Fuelog REST API allows you to interact with your fuel logs, vehicles, maintenance logs, analytics, driver insights, and tax-year expense summaries programmatically. It is a serverless API hosted on Vercel at `/api/rest`.
 
 ## Authentication
 
@@ -12,7 +12,7 @@ When making a request, include the token in the `Authorization` header:
 Authorization: Bearer <your_token_here>
 ```
 
-Tokens are scoped: `read:logs`, `write:logs`, `read:vehicles`, `write:vehicles`. Reading logs, analytics, or insights requires `read:logs`; reading vehicles, maintenance logs, or maintenance reminders requires `read:vehicles`; creating, updating or deleting requires the matching `write:*` scope. A token without the required scope receives `403 Forbidden`.
+Tokens are scoped: `read:logs`, `write:logs`, `read:vehicles`, `write:vehicles`. Reading logs, analytics, insights, or expense summaries requires `read:logs`; reading vehicles, maintenance logs, or maintenance reminders requires `read:vehicles`; creating, updating or deleting requires the matching `write:*` scope. A token without the required scope receives `403 Forbidden`.
 
 
 ## Base URL
@@ -39,6 +39,7 @@ Retrieve a list of your fuel logs, ordered by newest first.
     ```
 *   **Query Parameters:**
     *   `limit` (optional): The maximum number of logs to return. Defaults to 100, capped at 500.
+    *   `purpose` (optional): Filter logs by trip purpose (`personal`, `business`, `commute`, or `untagged`).
 *   **Required Scope:** `read:logs`
 *   **Response:**
     ```json
@@ -52,7 +53,8 @@ Retrieve a list of your fuel logs, ordered by newest first.
           "cost": 65.50,
           "distanceKm": 450,
           "fuelAmountLiters": 40.2,
-          "vehicleId": "veh_456"
+          "vehicleId": "veh_456",
+          "purpose": "business"
         }
       ]
     }
@@ -91,6 +93,7 @@ Create a new fuel log entry.
     *   `longitude` (number, optional, −180 to 180): GPS longitude.
     *   `fillType` (string, optional): `full` (tank filled up) or `partial`. Efficiency is only exact between two full fills.
     *   `missedPrevious` (boolean, optional): `true` if a fill-up before this one was not logged.
+    *   `purpose` (string, optional): Trip purpose tag (`personal`, `business`, or `commute`).
 *   **Response:** `201 Created`
     ```json
     {
@@ -102,19 +105,20 @@ Create a new fuel log entry.
 Update an existing fuel log entry.
 
 *   **URL:** `/api/rest?type=logs&id=<log_id>`
-*   **Method:** `PUT`
+*   **Method:** `PUT` or `PATCH`
 *   **Example (cURL):**
     ```bash
-    curl -X PUT "https://<your-fuelog-app-domain>/api/rest?type=logs&id=abc123xyz" \
+    curl -X PATCH "https://<your-fuelog-app-domain>/api/rest?type=logs&id=abc123xyz" \
       -H "Authorization: Bearer <your_token_here>" \
       -H "Content-Type: application/json" \
       -d '{
         "cost": 67.50,
-        "fuelAmountLiters": 41.5
+        "fuelAmountLiters": 41.5,
+        "purpose": "business"
       }'
     ```
 *   **Required Scope:** `write:logs`
-*   **Request Body:** Any of the Create Log fields; provide only those you wish to update. Other fields (`id`, `userId`, `stationId`, …) are ignored. A body with no updatable fields returns `400`.
+*   **Request Body:** Any of the Create Log fields; provide only those you wish to update. Set `"purpose": null` to clear an existing `purpose` tag. Other fields (`id`, `userId`, `stationId`, …) are ignored. A body with no updatable fields returns `400`.
 *   **Response:** `200 OK`
     ```json
     {
@@ -400,6 +404,7 @@ Retrieve a list of your maintenance logs, ordered by newest first.
 *   **Query Parameters:**
     *   `vehicleId` (optional): Filter maintenance logs to a specific vehicle.
     *   `limit` (optional): The maximum number of records to return. Defaults to 100, capped at 500.
+    *   `purpose` (optional): Filter maintenance logs by trip purpose (`personal`, `business`, `commute`, or `untagged`).
 *   **Required Scope:** `read:vehicles`
 *   **Response:**
     ```json
@@ -418,6 +423,7 @@ Retrieve a list of your maintenance logs, ordered by newest first.
           "nextDueDate": "2027-06-15T00:00:00.000Z",
           "provider": "Main Street Garage",
           "notes": "5W-30 synthetic",
+          "purpose": "business",
           "timestamp": "2026-06-15T10:00:00.000Z"
         }
       ]
@@ -460,6 +466,7 @@ Create a new vehicle maintenance log entry. The referenced `vehicleId` must belo
     *   `nextDueDate` (string, optional): ISO 8601 date for next service reminder.
     *   `provider` (string, optional, ≤ 200 characters): Garage or provider name.
     *   `notes` (string, optional, ≤ 2000 characters): Additional notes.
+    *   `purpose` (string, optional): Trip purpose tag (`personal`, `business`, or `commute`).
 *   **Response:** `201 Created`
     ```json
     {
@@ -471,19 +478,20 @@ Create a new vehicle maintenance log entry. The referenced `vehicleId` must belo
 Update an existing maintenance log entry.
 
 *   **URL:** `/api/rest?type=maintenance&id=<maintenance_id>`
-*   **Method:** `PUT`
+*   **Method:** `PUT` or `PATCH`
 *   **Example (cURL):**
     ```bash
-    curl -X PUT "https://<your-fuelog-app-domain>/api/rest?type=maintenance&id=maint_123" \
+    curl -X PATCH "https://<your-fuelog-app-domain>/api/rest?type=maintenance&id=maint_123" \
       -H "Authorization: Bearer <your_token_here>" \
       -H "Content-Type: application/json" \
       -d '{
         "cost": 105.00,
-        "nextDueOdometerKm": 65000
+        "nextDueOdometerKm": 65000,
+        "purpose": "business"
       }'
     ```
 *   **Required Scope:** `write:vehicles`
-*   **Request Body:** Any subset of the Create Maintenance Log fields. Empty bodies or unknown-only payloads return `400`. Reassigning `vehicleId` verifies ownership of the target vehicle.
+*   **Request Body:** Any subset of the Create Maintenance Log fields. Set `"purpose": null` to clear an existing `purpose` tag. Empty bodies or unknown-only payloads return `400`. Reassigning `vehicleId` verifies ownership of the target vehicle.
 *   **Response:** `200 OK`
     ```json
     {
@@ -547,6 +555,116 @@ Retrieve evaluated maintenance reminders sorted by urgency (`overdue`, `due_soon
         }
       ],
       "count": 1
+    }
+    ```
+
+---
+
+## Tax-Year Expenses (`type=expenses`)
+
+Retrieve an accountant-ready UTC calendar-year expense summary combining fuel and maintenance logs, grouped by trip purpose, vehicle, and month, or download it as a CSV spreadsheet.
+
+### Get Tax-Year Expense Summary / CSV Export
+Get aggregated fuel and maintenance expenses for a UTC calendar year, optionally filtered by vehicle and trip purpose.
+
+*   **URL:** `/api/rest?type=expenses`
+*   **Method:** `GET`
+*   **Example (cURL — JSON):**
+    ```bash
+    curl -X GET "https://<your-fuelog-app-domain>/api/rest?type=expenses&year=2026&purpose=business" \
+      -H "Authorization: Bearer <your_token_here>"
+    ```
+*   **Example (cURL — CSV Export):**
+    ```bash
+    curl -X GET "https://<your-fuelog-app-domain>/api/rest?type=expenses&year=2026&format=csv&distanceUnit=km" \
+      -H "Authorization: Bearer <your_token_here>" \
+      -o fuelog-expenses-2026.csv
+    ```
+*   **Query Parameters:**
+    *   `year` (optional): UTC calendar year integer between `1970` and `2100`. Defaults to the current UTC year.
+    *   `vehicleId` (optional): Limit summary to a specific vehicle ID.
+    *   `purpose` (optional): Filter by `all` (default), `personal`, `business`, `commute`, or `untagged`.
+    *   `format` (optional): `json` (default) or `csv`. When `csv`, responds with `Content-Type: text/csv; charset=utf-8` and `Content-Disposition: attachment; filename="fuelog-expenses-<year>.csv"`.
+    *   `distanceUnit` (optional): `km` or `mi` for CSV `Distance` and `DistanceUnit` columns. Defaults to your profile `distanceUnit` (or `km`).
+*   **Required Scope:** `read:logs`
+*   **Response (`format=json`):** `200 OK`
+    ```json
+    {
+      "year": 2026,
+      "homeCurrency": "EUR",
+      "vehicleId": null,
+      "purposeFilter": "business",
+      "entryCount": 2,
+      "fuelCount": 1,
+      "maintenanceCount": 1,
+      "totalCost": 160.5,
+      "fuelCost": 65.5,
+      "maintenanceCost": 95.0,
+      "totalDistanceKm": 450,
+      "totalLiters": 40.2,
+      "byPurpose": [
+        {
+          "purpose": "business",
+          "fuelCount": 1,
+          "maintenanceCount": 1,
+          "entryCount": 2,
+          "totalCost": 160.5,
+          "fuelCost": 65.5,
+          "maintenanceCost": 95.0,
+          "distanceKm": 450,
+          "liters": 40.2
+        }
+      ],
+      "byVehicle": [
+        {
+          "vehicleId": "veh_456",
+          "vehicleName": "My Daily Driver",
+          "fuelCount": 1,
+          "maintenanceCount": 1,
+          "entryCount": 2,
+          "totalCost": 160.5,
+          "fuelCost": 65.5,
+          "maintenanceCost": 95.0,
+          "distanceKm": 450,
+          "liters": 40.2
+        }
+      ],
+      "byMonth": [
+        {
+          "month": "2026-03",
+          "entryCount": 1,
+          "totalCost": 65.5,
+          "fuelCost": 65.5,
+          "maintenanceCost": 0,
+          "distanceKm": 450,
+          "liters": 40.2
+        },
+        {
+          "month": "2026-06",
+          "entryCount": 1,
+          "totalCost": 95.0,
+          "fuelCost": 0,
+          "maintenanceCost": 95.0,
+          "distanceKm": 0,
+          "liters": 0
+        }
+      ],
+      "entries": [
+        {
+          "id": "abc123xyz",
+          "kind": "fuel",
+          "dateIso": "2026-03-15",
+          "timestampMs": 1773568800000,
+          "vehicleId": "veh_456",
+          "vehicleName": "My Daily Driver",
+          "purpose": "business",
+          "categoryOrBrand": "Shell",
+          "cost": 65.5,
+          "homeCurrency": "EUR",
+          "distanceKm": 450,
+          "fuelAmountLiters": 40.2
+        }
+      ]
     }
     ```
 

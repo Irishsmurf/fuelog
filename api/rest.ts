@@ -2,27 +2,30 @@ import type { IncomingMessage, ServerResponse } from 'http';
 import { URL } from 'url';
 import { validateToken, hasScope } from '../src/mcp/auth.js';
 import { getAdminDb } from '../src/mcp/firebase-admin.js';
-import { Timestamp, type Firestore } from 'firebase-admin/firestore';
+import { FieldValue, Timestamp, type Firestore } from 'firebase-admin/firestore';
 import { log } from './_logger.js';
 // Relative import (not '@fuelog/core'): Vercel compiles api/ itself and is
 // known to follow relative .ts imports; server code moves to Functions in step 3.
 import {
   aggregateIntervalEfficiency, computeDriverInsights, evaluateMaintenanceReminders,
-  pricePerLitre, validateOdometerReading, CURRENT_SCHEMA_VERSION,
+  formatExpenseCsv, pricePerLitre, validateOdometerReading, CURRENT_SCHEMA_VERSION,
+  DISTANCE_UNITS,
 } from '../packages/core/src/index.js';
+import { fetchTaxYearExpenseSummary } from '../src/mcp/expensesData.js';
 import {
   fetchStationsForLogs, readProfilePrefs, toInsightLogs, toInsightVehicles,
 } from '../src/mcp/insightsData.js';
 import {
   definedOnly, fetchLatestOdometerByVehicle, fetchMaintenanceRecords,
-  fetchUserHomeCurrency, isValidDocId, parseOptionalTimestamp, verifyVehicleOwned,
+  fetchUserHomeCurrency, formatIsoTimestamp, isValidDocId, matchesExpensePurpose,
+  parseOptionalTimestamp, queryWithMemoryFilter, verifyVehicleOwned,
 } from '../src/mcp/maintenanceData.js';
 import type { ServerLog, ServerVehicle } from '../src/mcp/types.js';
-import type { z } from 'zod';
+import { z } from 'zod';
 import {
-  formatIssues, isoDateString, logCreateSchema, logUpdateSchema,
-  maintenanceCreateSchema, maintenanceUpdateSchema, parseLimit,
-  vehicleCreateSchema, vehicleUpdateSchema,
+  expensePurposeFilter, expenseSummaryPurposeFilter, formatIssues, isoDateString,
+  logCreateSchema, logUpdateSchema, maintenanceCreateSchema, maintenanceUpdateSchema,
+  parseLimit, vehicleCreateSchema, vehicleUpdateSchema,
 } from './_schemas.js';
 
 function extractBearerToken(req: IncomingMessage): string | null {
@@ -127,6 +130,37 @@ async function checkOdometerOrder(
     : `odometerKm (${odometerKm}) must be less than next reading (${check.bound})`;
 }
 
+const expenseFormatSchema = z.enum(['json', 'csv']);
+const expenseDistanceUnitSchema = z.enum(DISTANCE_UNITS);
+
+function parseOptionalQueryEnum<T extends string>(
+  raw: string | null,
+  schema: z.ZodType<T>,
+  label: string,
+): { ok: true; value: T | undefined } | { ok: false; error: string } {
+  if (raw === null || raw === '') return { ok: true, value: undefined };
+  const parsed = schema.safeParse(raw);
+  if (!parsed.success) return { ok: false, error: `Invalid ${label} parameter` };
+  return { ok: true, value: parsed.data };
+}
+
+function serializeFuelLogDoc(id: string, data: Record<string, unknown>): Record<string, unknown> {
+  const timestamp = formatIsoTimestamp(data.timestamp);
+  const result: Record<string, unknown> = {
+    id,
+    ...data,
+  };
+  if (timestamp !== undefined) {
+    result.timestamp = timestamp;
+  } else {
+    delete result.timestamp;
+  }
+  if (result.purpose == null) {
+    delete result.purpose;
+  }
+  return result;
+}
+
 function sendResponse(res: ServerResponse, statusCode: number, data: unknown) {
   res.writeHead(statusCode, { 'Content-Type': 'application/json' });
   res.end(JSON.stringify(data));
@@ -135,7 +169,7 @@ function sendResponse(res: ServerResponse, statusCode: number, data: unknown) {
 function handleCors(req: IncomingMessage, res: ServerResponse): boolean {
   const allowedOrigin = process.env.CORS_ORIGIN || 'https://fuel.paddez.com';
   res.setHeader('Access-Control-Allow-Origin', allowedOrigin);
-  res.setHeader('Access-Control-Allow-Methods', 'POST, GET, DELETE, PUT, OPTIONS');
+  res.setHeader('Access-Control-Allow-Methods', 'POST, GET, DELETE, PUT, PATCH, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
 
   if (req.method === 'OPTIONS') {
@@ -177,13 +211,29 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
           return sendResponse(res, 403, { error: 'Missing read:logs scope' });
         }
         const limit = parseLimit(url.searchParams.get('limit'));
+        const purposeParam = parseOptionalQueryEnum(
+          url.searchParams.get('purpose'),
+          expensePurposeFilter,
+          'purpose',
+        );
+        if (!purposeParam.ok) {
+          return sendResponse(res, 400, { error: purposeParam.error });
+        }
 
-        const q = db.collection('fuelLogs').where('userId', '==', userId).orderBy('timestamp', 'desc').limit(limit);
-        const snapshot = await q.get();
-        const logs = snapshot.docs.map(doc => {
-          const data = doc.data();
-          return { id: doc.id, ...data, timestamp: data.timestamp?.toDate?.()?.toISOString() } as ServerLog & { id: string };
-        });
+        const baseQuery = db.collection('fuelLogs').where('userId', '==', userId).orderBy('timestamp', 'desc');
+        let logs: Record<string, unknown>[];
+        if (!purposeParam.value) {
+          const snapshot = await baseQuery.limit(limit).get();
+          logs = snapshot.docs.map(doc => serializeFuelLogDoc(doc.id, doc.data()));
+        } else {
+          const targetPurpose = purposeParam.value;
+          const matchedDocs = await queryWithMemoryFilter(
+            baseQuery as unknown as Parameters<typeof queryWithMemoryFilter>[0],
+            limit,
+            (data) => matchesExpensePurpose(data.purpose, targetPurpose),
+          );
+          logs = matchedDocs.map(doc => serializeFuelLogDoc(doc.id, doc.data()));
+        }
         return sendResponse(res, 200, { logs });
       }
 
@@ -218,7 +268,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
         return sendResponse(res, 201, { id: ref.id });
       }
 
-      if (req.method === 'PUT') {
+      if (req.method === 'PUT' || req.method === 'PATCH') {
         if (!validateIdParam(id, res)) return;
         const parsed = await readValidBody(req, logUpdateSchema);
         if (!parsed.ok) return sendResponse(res, parsed.status, { error: parsed.error });
@@ -227,9 +277,12 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
         if (!doc.exists || doc.data()?.userId !== userId) {
           return sendResponse(res, 404, { error: 'Log not found' });
         }
-        const { timestamp, ...fields } = parsed.data;
+        const { timestamp, purpose, ...fields } = parsed.data;
         const updates: Record<string, unknown> = definedOnly(fields);
         if (timestamp) updates.timestamp = Timestamp.fromDate(new Date(timestamp));
+        if (purpose !== undefined) {
+          updates.purpose = purpose === null ? FieldValue.delete() : purpose;
+        }
         if (Object.keys(updates).length === 0) {
           return sendResponse(res, 400, { error: 'No updatable fields provided' });
         }
@@ -312,7 +365,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
            return sendResponse(res, 201, { id: ref.id });
        }
 
-       if (req.method === 'PUT') {
+       if (req.method === 'PUT' || req.method === 'PATCH') {
            if (!validateIdParam(id, res)) return;
            const parsed = await readValidBody(req, vehicleUpdateSchema);
            if (!parsed.ok) return sendResponse(res, parsed.status, { error: parsed.error });
@@ -487,7 +540,19 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
         }
         const vehicleId = url.searchParams.get('vehicleId')?.trim() || undefined;
         const limit = parseLimit(url.searchParams.get('limit'));
-        const { serialized } = await fetchMaintenanceRecords(db, userId, { vehicleId, limit });
+        const purposeParam = parseOptionalQueryEnum(
+          url.searchParams.get('purpose'),
+          expensePurposeFilter,
+          'purpose',
+        );
+        if (!purposeParam.ok) {
+          return sendResponse(res, 400, { error: purposeParam.error });
+        }
+        const { serialized } = await fetchMaintenanceRecords(db, userId, {
+          vehicleId,
+          limit,
+          purpose: purposeParam.value,
+        });
         return sendResponse(res, 200, { maintenance: serialized });
       }
 
@@ -524,7 +589,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
         return sendResponse(res, 201, { id: ref.id });
       }
 
-      if (req.method === 'PUT') {
+      if (req.method === 'PUT' || req.method === 'PATCH') {
         if (!validateIdParam(id, res)) return;
         const parsed = await readValidBody(req, maintenanceUpdateSchema);
         if (!parsed.ok) return sendResponse(res, parsed.status, { error: parsed.error });
@@ -535,7 +600,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
           return sendResponse(res, 404, { error: 'Maintenance log not found' });
         }
 
-        const { timestamp, nextDueDate, ...fields } = parsed.data;
+        const { timestamp, nextDueDate, purpose, ...fields } = parsed.data;
         const parsedTs = parseOptionalTimestamp(timestamp);
         if (parsedTs === null) {
           return sendResponse(res, 400, { error: 'Invalid timestamp' });
@@ -549,6 +614,9 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
           timestamp: parsedTs,
           nextDueDate: parsedNextDueDate,
         });
+        if (purpose !== undefined) {
+          updates.purpose = purpose === null ? FieldValue.delete() : purpose;
+        }
         if (Object.keys(updates).length === 0) {
           return sendResponse(res, 400, { error: 'No updatable fields provided' });
         }
@@ -587,6 +655,80 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
           ? allReminders.filter((r) => r.vehicleId === vehicleId)
           : allReminders;
         return sendResponse(res, 200, { reminders, count: reminders.length });
+      }
+    } else if (type === 'expenses') {
+      if (req.method === 'GET') {
+        if (!hasScope(identity, 'read:logs')) {
+          return sendResponse(res, 403, { error: 'Missing read:logs scope' });
+        }
+
+        const rawYear = url.searchParams.get('year');
+        let year = new Date().getUTCFullYear();
+        if (rawYear !== null && rawYear !== '') {
+          if (!/^-?\d+$/.test(rawYear)) {
+            return sendResponse(res, 400, { error: 'Invalid year parameter' });
+          }
+          const parsedYear = Number(rawYear);
+          if (!Number.isInteger(parsedYear) || parsedYear < 1970 || parsedYear > 2100) {
+            return sendResponse(res, 400, { error: 'Invalid year parameter' });
+          }
+          year = parsedYear;
+        }
+
+        const rawVehicleId = url.searchParams.get('vehicleId');
+        let vehicleId: string | undefined;
+        if (rawVehicleId !== null && rawVehicleId !== '') {
+          if (!isValidDocId(rawVehicleId) || rawVehicleId.length > 128) {
+            return sendResponse(res, 400, { error: 'Invalid vehicleId parameter' });
+          }
+          vehicleId = rawVehicleId;
+        }
+
+        const purposeParam = parseOptionalQueryEnum(
+          url.searchParams.get('purpose'),
+          expenseSummaryPurposeFilter,
+          'purpose',
+        );
+        if (!purposeParam.ok) {
+          return sendResponse(res, 400, { error: purposeParam.error });
+        }
+
+        const formatParam = parseOptionalQueryEnum(
+          url.searchParams.get('format'),
+          expenseFormatSchema,
+          'format',
+        );
+        if (!formatParam.ok) {
+          return sendResponse(res, 400, { error: formatParam.error });
+        }
+        const format = formatParam.value ?? 'json';
+
+        const distanceUnitParam = parseOptionalQueryEnum(
+          url.searchParams.get('distanceUnit'),
+          expenseDistanceUnitSchema,
+          'distanceUnit',
+        );
+        if (!distanceUnitParam.ok) {
+          return sendResponse(res, 400, { error: distanceUnitParam.error });
+        }
+
+        const { summary, distanceUnit: profileDistanceUnit } = await fetchTaxYearExpenseSummary(db, userId, {
+          year,
+          vehicleId,
+          purpose: purposeParam.value,
+        });
+
+        if (format === 'csv') {
+          const distanceUnit = distanceUnitParam.value ?? profileDistanceUnit;
+          res.writeHead(200, {
+            'Content-Type': 'text/csv; charset=utf-8',
+            'Content-Disposition': `attachment; filename="fuelog-expenses-${year}.csv"`,
+          });
+          res.end(formatExpenseCsv(summary.entries, { distanceUnit }));
+          return;
+        }
+
+        return sendResponse(res, 200, summary);
       }
     }
 

@@ -51,6 +51,7 @@ service cloud.firestore {
         && optNumber(d, 'schemaVersion')
         && (!d.keys().hasAny(['fillType']) || d.fillType in ['full', 'partial'])
         && (!d.keys().hasAny(['missedPrevious']) || d.missedPrevious is bool)
+        && (!d.keys().hasAny(['purpose']) || d.purpose in ['personal', 'business', 'commute'])
         && (!d.keys().hasAny(['timestamp']) || d.timestamp is timestamp);
     }
 
@@ -71,6 +72,7 @@ service cloud.firestore {
         && (!d.keys().hasAny(['notes']) || (d.notes is string && d.notes.size() <= 2000))
         && optString(d, 'receiptUrl') && optString(d, 'receiptThumbUrl')
         && (!d.keys().hasAny(['source']) || d.source in ['app', 'import', 'api', 'mcp'])
+        && (!d.keys().hasAny(['purpose']) || d.purpose in ['personal', 'business', 'commute'])
         && optNumber(d, 'schemaVersion')
         && d.timestamp is timestamp;
     }

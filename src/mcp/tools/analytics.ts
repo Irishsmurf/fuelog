@@ -6,17 +6,22 @@ import {
   aggregateIntervalEfficiency,
   computeDriverInsights,
   pricePerLitre,
+  TRIP_PURPOSES,
   type InsightLog,
   type InsightStation,
   type InsightVehicle,
 } from '../../../packages/core/src/index.js';
+import { fetchTaxYearExpenseSummary } from '../expensesData.js';
 import {
   fetchStationsForLogs,
   readProfilePrefs,
   toInsightLogs,
   toInsightVehicles,
 } from '../insightsData.js';
+import { isValidDocId } from '../maintenanceData.js';
 import type { ServerLog } from '../types.js';
+
+const VALID_TRIP_PURPOSES = new Set<string>(TRIP_PURPOSES);
 
 async function fetchLogs(
   userId: string,
@@ -182,6 +187,53 @@ export function registerAnalyticsTools(server: McpServer, userId: string) {
           ...insights,
         }, null, 2),
       }],
+    };
+  });
+
+  server.registerTool('get_tax_expense_summary', {
+    description: 'Compute an accountant-ready UTC tax-year expense summary across fuel and maintenance logs, grouped by trip purpose, vehicle, and month.',
+    inputSchema: {
+      year: z.number().int().min(1970).max(2100).optional().describe('UTC calendar year (1970-2100, defaults to current UTC year)'),
+      vehicleId: z.string().min(1).max(128).optional().describe('Limit summary to a specific vehicle ID'),
+      purpose: z.enum(['all', ...TRIP_PURPOSES, 'untagged'] as const).optional().describe('Filter by trip purpose (all, personal, business, commute, or untagged)'),
+    },
+  }, async ({ year, vehicleId, purpose }) => {
+    const targetYear = year ?? new Date().getUTCFullYear();
+    if (!Number.isInteger(targetYear) || targetYear < 1970 || targetYear > 2100) {
+      return {
+        content: [{ type: 'text' as const, text: 'Error: year must be an integer between 1970 and 2100.' }],
+        isError: true,
+      };
+    }
+
+    if (vehicleId !== undefined && (!isValidDocId(vehicleId) || vehicleId.length > 128)) {
+      return {
+        content: [{ type: 'text' as const, text: 'Error: invalid vehicleId.' }],
+        isError: true,
+      };
+    }
+
+    if (
+      purpose !== undefined &&
+      purpose !== 'all' &&
+      purpose !== 'untagged' &&
+      !VALID_TRIP_PURPOSES.has(purpose)
+    ) {
+      return {
+        content: [{ type: 'text' as const, text: 'Error: invalid purpose filter.' }],
+        isError: true,
+      };
+    }
+
+    const db = getAdminDb();
+    const { summary } = await fetchTaxYearExpenseSummary(db, userId, {
+      year: targetYear,
+      vehicleId,
+      purpose,
+    });
+
+    return {
+      content: [{ type: 'text' as const, text: JSON.stringify(summary, null, 2) }],
     };
   });
 }

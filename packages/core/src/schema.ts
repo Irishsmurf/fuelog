@@ -79,6 +79,7 @@ export const createFuelLogSchema = <TS extends z.ZodType>(timestamp: TS) =>
     // v2 fields — absent on legacy documents.
     fillType: z.enum(FILL_TYPES).optional(),
     missedPrevious: z.boolean().optional(),
+    purpose: z.enum(TRIP_PURPOSES).optional(),
     source: z.enum(LOG_SOURCES).optional(),
     schemaVersion: z.number().int().optional(),
   });
@@ -102,6 +103,7 @@ export const createMaintenanceLogSchema = <TS extends z.ZodType>(timestamp: TS) 
     notes: z.string().max(2000).optional(),
     receiptUrl: z.string().optional(),
     receiptThumbUrl: z.string().optional(),
+    purpose: z.enum(TRIP_PURPOSES).optional(),
     source: z.enum(LOG_SOURCES).optional(),
     schemaVersion: z.number().int().optional(),
   });

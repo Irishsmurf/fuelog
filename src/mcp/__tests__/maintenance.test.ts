@@ -184,6 +184,7 @@ describe('MCP maintenance tools', () => {
         category: 'oil_change',
         title: 'Oil & Filter',
         cost: 90,
+        purpose: 'business',
         timestamp: ts('2026-11-01T10:00:00Z'),
         nextDueDate: ts('2027-11-01T00:00:00Z'),
       },
@@ -214,9 +215,21 @@ describe('MCP maintenance tools', () => {
     expect(allItems).toHaveLength(2);
     expect(allItems[0]).toMatchObject({
       id: 'm1',
+      purpose: 'business',
       timestamp: '2026-11-01T10:00:00.000Z',
       nextDueDate: '2027-11-01T00:00:00.000Z',
     });
+    expect(allItems[1]).not.toHaveProperty('purpose');
+
+    const bizRes = await tools.list_maintenance.fn({ purpose: 'business', limit: 1 });
+    const bizItems = JSON.parse(bizRes.content[0].text);
+    expect(bizItems).toHaveLength(1);
+    expect(bizItems[0]).toMatchObject({ id: 'm1', purpose: 'business' });
+
+    const untaggedRes = await tools.list_maintenance.fn({ purpose: 'untagged' });
+    const untaggedItems = JSON.parse(untaggedRes.content[0].text);
+    expect(untaggedItems).toHaveLength(1);
+    expect(untaggedItems[0].id).toBe('m2');
 
     const filteredRes = await tools.list_maintenance.fn({ vehicleId: 'v1' });
     const filteredItems = JSON.parse(filteredRes.content[0].text);
@@ -227,6 +240,11 @@ describe('MCP maintenance tools', () => {
     const stubRes = await tools.list_maintenance.fn({ limit: 1 });
     const stubItems = JSON.parse(stubRes.content[0].text);
     expect(stubItems).toHaveLength(1);
+
+    const stubPurposeRes = await tools.list_maintenance.fn({ purpose: 'untagged', limit: 1 });
+    const stubPurposeItems = JSON.parse(stubPurposeRes.content[0].text);
+    expect(stubPurposeItems).toHaveLength(1);
+    expect(stubPurposeItems[0].id).toBe('m2');
   });
 
   it('logs maintenance with homeCurrency, source mcp, schemaVersion, and validates vehicle & dates', async () => {
@@ -294,6 +312,7 @@ describe('MCP maintenance tools', () => {
       nextDueDate: '2027-12-01T00:00:00Z',
       provider: 'City Test Centre',
       notes: 'Passed first time',
+      purpose: 'business',
     });
     expect(ok.isError).toBeUndefined();
     expect(ok.content[0].text).toContain('maint-1');
@@ -309,9 +328,20 @@ describe('MCP maintenance tools', () => {
       nextDueOdometerKm: 52000,
       provider: 'City Test Centre',
       notes: 'Passed first time',
+      purpose: 'business',
       source: 'mcp',
       schemaVersion: 2,
     });
+
+    const badPurpose = await tools.log_maintenance.fn({
+      vehicleId: 'v1',
+      category: 'oil_change',
+      title: 'Oil',
+      cost: 75,
+      purpose: 'vacation',
+    });
+    expect(badPurpose.isError).toBe(true);
+    expect(state.addedMaintenance).toHaveLength(1);
     expect(
       Object.values(state.addedMaintenance[0]).some((v) => v === undefined),
     ).toBe(false);

@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { FieldValue } from 'firebase-admin/firestore';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 
 const allLogs = vi.hoisted(() => ({ docs: [] as { id: string; data: () => Record<string, unknown> }[] }));
@@ -60,6 +61,28 @@ describe('MCP list_logs', () => {
     const logs = JSON.parse((await list_logs({ limit: 7 })).content[0].text);
     expect(logs).toHaveLength(7);
   });
+
+  it('filters by purpose (including untagged) across cursor pages and includes purpose when present', async () => {
+    allLogs.docs = Array.from({ length: 300 }, (_, i) => ({
+      id: `log${i}`,
+      data: () => ({
+        userId: 'u1',
+        brand: i % 2 === 0 ? 'Circle K' : 'Esso',
+        cost: 50,
+        ...(i === 10 || i === 250 ? { purpose: 'business' } : i % 3 === 0 ? { purpose: 'personal' } : {}),
+      }),
+    }));
+    const { list_logs } = captureTools();
+    const biz = JSON.parse((await list_logs({ limit: 5, purpose: 'business' })).content[0].text);
+    expect(biz.map((l: { id: string; purpose?: string }) => ({ id: l.id, purpose: l.purpose }))).toEqual([
+      { id: 'log10', purpose: 'business' },
+      { id: 'log250', purpose: 'business' },
+    ]);
+
+    const untagged = JSON.parse((await list_logs({ limit: 3, purpose: 'untagged', brand: 'esso' })).content[0].text);
+    expect(untagged).toHaveLength(3);
+    expect(untagged.every((l: { purpose?: string }) => l.purpose === undefined)).toBe(true);
+  });
 });
 
 describe('MCP read scopes', () => {
@@ -93,13 +116,21 @@ describe('MCP log_fuel', () => {
     expect(added[0]).not.toHaveProperty('fillType');
   });
 
-  it('passes fillType and missedPrevious through', async () => {
+  it('passes fillType, missedPrevious, and purpose through', async () => {
     added.length = 0;
     const tools: Record<string, ToolHandler> = {};
     const server = { registerTool: (name: string, _def: unknown, fn: ToolHandler) => { tools[name] = fn; } };
     registerFuelLogTools(server as unknown as McpServer, 'u1', { userId: 'u1', scopes: ['write:logs'], tokenId: 't' });
-    await tools.log_fuel({ brand: 'Esso', cost: 30, distanceKm: 200, fuelAmountLiters: 20, fillType: 'partial', missedPrevious: true });
-    expect(added[0]).toMatchObject({ fillType: 'partial', missedPrevious: true });
+    await tools.log_fuel({
+      brand: 'Esso',
+      cost: 30,
+      distanceKm: 200,
+      fuelAmountLiters: 20,
+      fillType: 'partial',
+      missedPrevious: true,
+      purpose: 'business',
+    });
+    expect(added[0]).toMatchObject({ fillType: 'partial', missedPrevious: true, purpose: 'business' });
   });
 
   it('rejects empty vehicleId in schema and invalid timestamp in log_fuel', async () => {
@@ -259,12 +290,17 @@ describe('MCP log_fuel and edit_fuel_log with full DB mock (vehicleId, odometerK
       expect(updatedDocs).toHaveLength(0);
 
       const ok = await tools.edit_fuel_log({
-        logId: 'l2', odometerKm: 1350, fillType: 'partial', missedPrevious: true,
+        logId: 'l2', odometerKm: 1350, fillType: 'partial', missedPrevious: true, purpose: 'commute',
       });
       expect(ok.isError).toBeUndefined();
       expect(updatedDocs).toEqual([
-        { id: 'l2', data: { odometerKm: 1350, fillType: 'partial', missedPrevious: true } },
+        { id: 'l2', data: { odometerKm: 1350, fillType: 'partial', missedPrevious: true, purpose: 'commute' } },
       ]);
+
+      const cleared = await tools.edit_fuel_log({ logId: 'l2', purpose: null });
+      expect(cleared.isError).toBeUndefined();
+      expect(updatedDocs[1].id).toBe('l2');
+      expect(FieldValue.delete().isEqual(updatedDocs[1].data.purpose as FieldValue)).toBe(true);
 
       const emptyVehicle = await tools.edit_fuel_log({ logId: 'l2', vehicleId: '' });
       expect(emptyVehicle.isError).toBe(true);

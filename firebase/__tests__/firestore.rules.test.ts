@@ -279,3 +279,84 @@ describe('server-only collections', () => {
     await assertFails(getDoc(doc(db, `usageQuotas/${ALICE}_receipt_2026-11-16`)));
   });
 });
+
+describe('maintenanceLogs', () => {
+  const validMaintenance = (userId: string) => ({
+    userId,
+    vehicleId: 'v1',
+    title: 'Annual oil change',
+    category: 'oil_change',
+    cost: 89.5,
+    timestamp: Timestamp.now(),
+  });
+
+  it('lets the owner create, read, update (with optional reminder fields), and delete', async () => {
+    const db = asUser(ALICE);
+    await assertSucceeds(setDoc(doc(db, 'maintenanceLogs/m1'), validMaintenance(ALICE)));
+    await assertSucceeds(getDoc(doc(db, 'maintenanceLogs/m1')));
+    await assertSucceeds(updateDoc(doc(db, 'maintenanceLogs/m1'), {
+      cost: 0,
+      odometerKm: 50000,
+      nextDueOdometerKm: 60000,
+      nextDueDate: Timestamp.fromMillis(Date.now() + 86_400_000),
+      provider: 'Main Street Garage',
+      notes: 'Synthetic 5W-30',
+      source: 'app',
+      schemaVersion: 2,
+    }));
+    await assertSucceeds(deleteDoc(doc(db, 'maintenanceLogs/m1')));
+  });
+
+  it('denies unauthenticated read and write access', async () => {
+    await seed('maintenanceLogs/m1', validMaintenance(ALICE));
+    const db = anon();
+    await assertFails(getDoc(doc(db, 'maintenanceLogs/m1')));
+    await assertFails(setDoc(doc(db, 'maintenanceLogs/m2'), validMaintenance(ALICE)));
+    await assertFails(updateDoc(doc(db, 'maintenanceLogs/m1'), { cost: 10 }));
+    await assertFails(deleteDoc(doc(db, 'maintenanceLogs/m1')));
+  });
+
+  it('rejects creating with wrong userId and blocks cross-user access and ownership reassignment', async () => {
+    await assertFails(setDoc(doc(asUser(ALICE), 'maintenanceLogs/m1'), validMaintenance(BOB)));
+
+    await seed('maintenanceLogs/m1', validMaintenance(ALICE));
+    const bobDb = asUser(BOB);
+    await assertFails(getDoc(doc(bobDb, 'maintenanceLogs/m1')));
+    await assertFails(updateDoc(doc(bobDb, 'maintenanceLogs/m1'), { cost: 1 }));
+    await assertFails(deleteDoc(doc(bobDb, 'maintenanceLogs/m1')));
+
+    await assertFails(updateDoc(doc(asUser(ALICE), 'maintenanceLogs/m1'), { userId: BOB }));
+  });
+
+  it('rejects negative numeric bounds on create and update', async () => {
+    const db = asUser(ALICE);
+    await assertFails(setDoc(doc(db, 'maintenanceLogs/negCost'), { ...validMaintenance(ALICE), cost: -0.01 }));
+    await assertFails(setDoc(doc(db, 'maintenanceLogs/negOdo'), { ...validMaintenance(ALICE), odometerKm: -1 }));
+    await assertFails(setDoc(doc(db, 'maintenanceLogs/negDueOdo'), { ...validMaintenance(ALICE), nextDueOdometerKm: -1 }));
+    await assertFails(setDoc(doc(db, 'maintenanceLogs/negOrigCost'), { ...validMaintenance(ALICE), originalCost: -1 }));
+    await assertFails(setDoc(doc(db, 'maintenanceLogs/zeroRate'), { ...validMaintenance(ALICE), exchangeRate: 0 }));
+
+    await seed('maintenanceLogs/m1', validMaintenance(ALICE));
+    await assertFails(updateDoc(doc(db, 'maintenanceLogs/m1'), { cost: -5 }));
+    await assertFails(updateDoc(doc(db, 'maintenanceLogs/m1'), { odometerKm: -10 }));
+    await assertFails(updateDoc(doc(db, 'maintenanceLogs/m1'), { nextDueOdometerKm: -10 }));
+  });
+
+  it('rejects invalid category, empty title/vehicleId, missing timestamp on create, and non-Timestamp nextDueDate', async () => {
+    const db = asUser(ALICE);
+    await assertFails(setDoc(doc(db, 'maintenanceLogs/badCat'), { ...validMaintenance(ALICE), category: 'magic' }));
+    await assertFails(setDoc(doc(db, 'maintenanceLogs/emptyTitle'), { ...validMaintenance(ALICE), title: '' }));
+    await assertFails(setDoc(doc(db, 'maintenanceLogs/longTitle'), { ...validMaintenance(ALICE), title: 'a'.repeat(201) }));
+    await assertFails(setDoc(doc(db, 'maintenanceLogs/emptyVeh'), { ...validMaintenance(ALICE), vehicleId: '' }));
+    await assertFails(setDoc(doc(db, 'maintenanceLogs/badNextDate'), { ...validMaintenance(ALICE), nextDueDate: '2027-01-01' }));
+    await assertFails(setDoc(doc(db, 'maintenanceLogs/badSource'), { ...validMaintenance(ALICE), source: 'scraper' }));
+
+    const noTimestamp: Partial<ReturnType<typeof validMaintenance>> = validMaintenance(ALICE);
+    delete noTimestamp.timestamp;
+    await assertFails(setDoc(doc(db, 'maintenanceLogs/noTs'), noTimestamp));
+
+    await seed('maintenanceLogs/m1', validMaintenance(ALICE));
+    await assertFails(updateDoc(doc(db, 'maintenanceLogs/m1'), { nextDueDate: '2027-01-01' }));
+    await assertFails(updateDoc(doc(db, 'maintenanceLogs/m1'), { category: 'magic' }));
+  });
+});

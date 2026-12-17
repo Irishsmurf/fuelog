@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { MAINTENANCE_CATEGORIES } from '../packages/core/src/index.js';
 
 /**
  * Request-body schemas for the REST API. Unknown keys are stripped, so only
@@ -51,6 +52,26 @@ export const vehicleCreateSchema = z.object({
 export const vehicleUpdateSchema = vehicleCreateSchema.partial().extend({
   isArchived: z.boolean().optional(),
 });
+
+export const maintenanceCategory = z.enum(MAINTENANCE_CATEGORIES);
+
+export const maintenanceCreateSchema = z.object({
+  vehicleId: z.string().trim().min(1).max(128),
+  category: maintenanceCategory,
+  title: z.string().trim().min(1).max(200),
+  cost: nonNegative,
+  timestamp: isoDateString.optional(),
+  currency: z.string().regex(/^[A-Z]{3}$/, 'Expected a 3-letter ISO currency code').optional(),
+  originalCost: nonNegative.optional(),
+  exchangeRate: positive.optional(),
+  odometerKm: nonNegative.optional(),
+  nextDueOdometerKm: nonNegative.optional(),
+  nextDueDate: isoDateString.optional(),
+  provider: z.string().trim().max(200).optional(),
+  notes: z.string().trim().max(2000).optional(),
+});
+
+export const maintenanceUpdateSchema = maintenanceCreateSchema.partial();
 
 /** Formats zod issues into a compact, client-readable message. */
 export function formatIssues(error: z.ZodError): string {

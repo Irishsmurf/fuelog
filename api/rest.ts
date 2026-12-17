@@ -7,16 +7,21 @@ import { log } from './_logger.js';
 // Relative import (not '@fuelog/core'): Vercel compiles api/ itself and is
 // known to follow relative .ts imports; server code moves to Functions in step 3.
 import {
-  aggregateIntervalEfficiency, computeDriverInsights, pricePerLitre, validateOdometerReading,
-  CURRENT_SCHEMA_VERSION,
+  aggregateIntervalEfficiency, computeDriverInsights, evaluateMaintenanceReminders,
+  pricePerLitre, validateOdometerReading, CURRENT_SCHEMA_VERSION,
 } from '../packages/core/src/index.js';
 import {
   fetchStationsForLogs, readProfilePrefs, toInsightLogs, toInsightVehicles,
 } from '../src/mcp/insightsData.js';
+import {
+  definedOnly, fetchLatestOdometerByVehicle, fetchMaintenanceRecords,
+  isValidDocId, verifyVehicleOwned,
+} from '../src/mcp/maintenanceData.js';
 import type { ServerLog, ServerVehicle } from '../src/mcp/types.js';
 import type { z } from 'zod';
 import {
-  formatIssues, isoDateString, logCreateSchema, logUpdateSchema, parseLimit,
+  formatIssues, isoDateString, logCreateSchema, logUpdateSchema,
+  maintenanceCreateSchema, maintenanceUpdateSchema, parseLimit,
   vehicleCreateSchema, vehicleUpdateSchema,
 } from './_schemas.js';
 
@@ -69,21 +74,28 @@ async function readValidBody<S extends z.ZodType>(req: IncomingMessage, schema: 
   return { ok: true, data: parsed.data };
 }
 
-/** Removes keys whose value is undefined (Firestore rejects them). */
-function definedOnly<T extends Record<string, unknown>>(obj: T): Partial<T> {
-  return Object.fromEntries(Object.entries(obj).filter(([, v]) => v !== undefined)) as Partial<T>;
-}
-
 async function verifyVehicleOwnership(
   db: Firestore,
   userId: string,
   vehicleId: string,
 ): Promise<string | null> {
-  const vehicleDoc = await db.collection('vehicles').doc(vehicleId).get();
-  if (!vehicleDoc.exists || vehicleDoc.data()?.userId !== userId) {
+  const owned = await verifyVehicleOwned(db, userId, vehicleId);
+  if (!owned) {
     return 'Invalid vehicleId: vehicle not found or not owned by user';
   }
   return null;
+}
+
+function validateIdParam(id: string, res: ServerResponse): boolean {
+  if (!id) {
+    sendResponse(res, 400, { error: 'Missing id parameter' });
+    return false;
+  }
+  if (!isValidDocId(id)) {
+    sendResponse(res, 400, { error: 'Invalid id parameter' });
+    return false;
+  }
+  return true;
 }
 
 async function checkOdometerOrder(
@@ -207,7 +219,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       }
 
       if (req.method === 'PUT') {
-        if (!id) return sendResponse(res, 400, { error: 'Missing id parameter' });
+        if (!validateIdParam(id, res)) return;
         const parsed = await readValidBody(req, logUpdateSchema);
         if (!parsed.ok) return sendResponse(res, parsed.status, { error: parsed.error });
         const docRef = db.collection('fuelLogs').doc(id);
@@ -248,7 +260,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       }
 
       if (req.method === 'DELETE') {
-         if (!id) return sendResponse(res, 400, { error: 'Missing id parameter' });
+         if (!validateIdParam(id, res)) return;
          const docRef = db.collection('fuelLogs').doc(id);
          const doc = await docRef.get();
          if (!doc.exists || doc.data()?.userId !== userId) {
@@ -301,7 +313,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
        }
 
        if (req.method === 'PUT') {
-           if (!id) return sendResponse(res, 400, { error: 'Missing id parameter' });
+           if (!validateIdParam(id, res)) return;
            const parsed = await readValidBody(req, vehicleUpdateSchema);
            if (!parsed.ok) return sendResponse(res, parsed.status, { error: parsed.error });
            const updates: Record<string, unknown> = definedOnly(parsed.data);
@@ -348,7 +360,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
        }
 
        if (req.method === 'DELETE') {
-           if (!id) return sendResponse(res, 400, { error: 'Missing id parameter' });
+           if (!validateIdParam(id, res)) return;
            const docRef = db.collection('vehicles').doc(id);
            const doc = await docRef.get();
            if (!doc.exists || doc.data()?.userId !== userId) {
@@ -456,6 +468,97 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
             ...insights,
           });
        }
+    } else if (type === 'maintenance') {
+      if (req.method === 'GET') {
+        if (!hasScope(identity, 'read:vehicles')) {
+          return sendResponse(res, 403, { error: 'Missing read:vehicles scope' });
+        }
+        const vehicleId = url.searchParams.get('vehicleId')?.trim() || undefined;
+        const limit = parseLimit(url.searchParams.get('limit'));
+        const { serialized } = await fetchMaintenanceRecords(db, userId, { vehicleId, limit });
+        return sendResponse(res, 200, { maintenance: serialized });
+      }
+
+      if (!hasScope(identity, 'write:vehicles')) {
+        return sendResponse(res, 403, { error: 'Missing write:vehicles scope' });
+      }
+
+      if (req.method === 'POST') {
+        const parsed = await readValidBody(req, maintenanceCreateSchema);
+        if (!parsed.ok) return sendResponse(res, parsed.status, { error: parsed.error });
+        const { timestamp, nextDueDate, ...fields } = parsed.data;
+        const vehicleErr = await verifyVehicleOwnership(db, userId, fields.vehicleId);
+        if (vehicleErr) return sendResponse(res, 400, { error: vehicleErr });
+
+        const profileDoc = await db.collection('userProfiles').doc(userId).get();
+        const { homeCurrency } = readProfilePrefs(profileDoc);
+        const ts = timestamp ? Timestamp.fromDate(new Date(timestamp)) : Timestamp.now();
+        const data = {
+          ...definedOnly(fields),
+          userId,
+          homeCurrency,
+          timestamp: ts,
+          ...(nextDueDate ? { nextDueDate: Timestamp.fromDate(new Date(nextDueDate)) } : {}),
+          source: 'api',
+          schemaVersion: CURRENT_SCHEMA_VERSION,
+        };
+        const ref = await db.collection('maintenanceLogs').add(data);
+        return sendResponse(res, 201, { id: ref.id });
+      }
+
+      if (req.method === 'PUT') {
+        if (!validateIdParam(id, res)) return;
+        const parsed = await readValidBody(req, maintenanceUpdateSchema);
+        if (!parsed.ok) return sendResponse(res, parsed.status, { error: parsed.error });
+
+        const docRef = db.collection('maintenanceLogs').doc(id);
+        const doc = await docRef.get();
+        if (!doc.exists || doc.data()?.userId !== userId) {
+          return sendResponse(res, 404, { error: 'Maintenance log not found' });
+        }
+
+        const { timestamp, nextDueDate, ...fields } = parsed.data;
+        const updates: Record<string, unknown> = definedOnly(fields);
+        if (timestamp) updates.timestamp = Timestamp.fromDate(new Date(timestamp));
+        if (nextDueDate) updates.nextDueDate = Timestamp.fromDate(new Date(nextDueDate));
+        if (Object.keys(updates).length === 0) {
+          return sendResponse(res, 400, { error: 'No updatable fields provided' });
+        }
+        if (fields.vehicleId) {
+          const vehicleErr = await verifyVehicleOwnership(db, userId, fields.vehicleId);
+          if (vehicleErr) return sendResponse(res, 400, { error: vehicleErr });
+        }
+
+        await docRef.update(updates);
+        return sendResponse(res, 200, { success: true });
+      }
+
+      if (req.method === 'DELETE') {
+        if (!validateIdParam(id, res)) return;
+        const docRef = db.collection('maintenanceLogs').doc(id);
+        const doc = await docRef.get();
+        if (!doc.exists || doc.data()?.userId !== userId) {
+          return sendResponse(res, 404, { error: 'Maintenance log not found' });
+        }
+        await docRef.delete();
+        return sendResponse(res, 200, { success: true });
+      }
+    } else if (type === 'maintenance_reminders') {
+      if (req.method === 'GET') {
+        if (!hasScope(identity, 'read:vehicles')) {
+          return sendResponse(res, 403, { error: 'Missing read:vehicles scope' });
+        }
+        const vehicleId = url.searchParams.get('vehicleId')?.trim() || undefined;
+        const [{ inputs }, latestOdo] = await Promise.all([
+          fetchMaintenanceRecords(db, userId, { vehicleId }),
+          fetchLatestOdometerByVehicle(db, userId),
+        ]);
+        const allReminders = evaluateMaintenanceReminders(inputs, latestOdo, Date.now());
+        const reminders = vehicleId
+          ? allReminders.filter((r) => r.vehicleId === vehicleId)
+          : allReminders;
+        return sendResponse(res, 200, { reminders, count: reminders.length });
+      }
     }
 
     return sendResponse(res, 400, { error: 'Invalid or missing type parameter' });

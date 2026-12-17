@@ -54,6 +54,24 @@ service cloud.firestore {
         && (!d.keys().hasAny(['timestamp']) || d.timestamp is timestamp);
     }
 
+    // Shape checks applied to every write of a maintenance log (create and update).
+    function validMaintenanceFields(d) {
+      return d.userId is string
+        && d.vehicleId is string && d.vehicleId.size() > 0
+        && d.title is string && d.title.size() > 0 && d.title.size() <= 200
+        && d.category in ['oil_change', 'tyres', 'brakes', 'service', 'inspection', 'battery', 'insurance', 'tax', 'repair', 'other']
+        && d.cost is number && d.cost >= 0
+        && (!d.keys().hasAny(['odometerKm']) || (d.odometerKm is number && d.odometerKm >= 0))
+        && (!d.keys().hasAny(['nextDueOdometerKm']) || (d.nextDueOdometerKm is number && d.nextDueOdometerKm >= 0))
+        && (!d.keys().hasAny(['nextDueDate']) || d.nextDueDate is timestamp)
+        && (!d.keys().hasAny(['originalCost']) || (d.originalCost is number && d.originalCost >= 0))
+        && (!d.keys().hasAny(['exchangeRate']) || (d.exchangeRate is number && d.exchangeRate > 0))
+        && optString(d, 'currency') && optString(d, 'homeCurrency') && optString(d, 'provider') && optString(d, 'notes') && optString(d, 'receiptUrl') && optString(d, 'receiptThumbUrl')
+        && (!d.keys().hasAny(['source']) || d.source in ['app', 'import', 'api', 'mcp'])
+        && optNumber(d, 'schemaVersion')
+        && (!d.keys().hasAny(['timestamp']) || d.timestamp is timestamp);
+    }
+
     function validUserProfileFields(d) {
       return (!d.keys().hasAny(['efficiencyUnit']) || d.efficiencyUnit in ['L/100km', 'mpg_uk', 'mpg_us', 'km/L'])
         && (!d.keys().hasAny(['distanceUnit']) || d.distanceUnit in ['km', 'mi']);
@@ -72,6 +90,18 @@ service cloud.firestore {
         && request.resource.data.cost > 0
         && request.resource.data.distanceKm is number
         && request.resource.data.fuelAmountLiters is number
+        && request.resource.data.timestamp is timestamp;
+    }
+
+    // Maintenance logs: users can only read/write their own entries
+    match /maintenanceLogs/{logId} {
+      allow read, delete: if isAuthenticated()
+        && resource.data.userId == request.auth.uid;
+      allow update: if ownsAndKeepsOwnership()
+        && validMaintenanceFields(request.resource.data);
+      allow create: if isAuthenticated()
+        && request.resource.data.userId == request.auth.uid
+        && validMaintenanceFields(request.resource.data)
         && request.resource.data.timestamp is timestamp;
     }
 

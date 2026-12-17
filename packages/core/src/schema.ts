@@ -30,6 +30,20 @@ export type EfficiencyUnit = (typeof EFFICIENCY_UNITS)[number];
 export const DISTANCE_UNITS = ['km', 'mi'] as const;
 export type DistanceUnit = (typeof DISTANCE_UNITS)[number];
 
+export const MAINTENANCE_CATEGORIES = [
+  'oil_change',
+  'tyres',
+  'brakes',
+  'service',
+  'inspection',
+  'battery',
+  'insurance',
+  'tax',
+  'repair',
+  'other',
+] as const;
+export type MaintenanceCategory = (typeof MAINTENANCE_CATEGORIES)[number];
+
 const finite = z.number().finite();
 
 export const createFuelLogSchema = <TS extends z.ZodType>(timestamp: TS) =>
@@ -62,6 +76,29 @@ export const createFuelLogSchema = <TS extends z.ZodType>(timestamp: TS) =>
     // v2 fields — absent on legacy documents.
     fillType: z.enum(FILL_TYPES).optional(),
     missedPrevious: z.boolean().optional(),
+    source: z.enum(LOG_SOURCES).optional(),
+    schemaVersion: z.number().int().optional(),
+  });
+
+export const createMaintenanceLogSchema = <TS extends z.ZodType>(timestamp: TS) =>
+  z.object({
+    userId: z.string().min(1),
+    vehicleId: z.string().min(1),
+    timestamp,
+    category: z.enum(MAINTENANCE_CATEGORIES),
+    title: z.string().min(1).max(200),
+    cost: finite.nonnegative(),
+    currency: z.string().optional(),
+    homeCurrency: z.string().optional(),
+    originalCost: finite.nonnegative().optional(),
+    exchangeRate: finite.positive().optional(),
+    odometerKm: finite.nonnegative().optional(),
+    nextDueOdometerKm: finite.nonnegative().optional(),
+    nextDueDate: timestamp.optional(),
+    provider: z.string().max(200).optional(),
+    notes: z.string().max(2000).optional(),
+    receiptUrl: z.string().optional(),
+    receiptThumbUrl: z.string().optional(),
     source: z.enum(LOG_SOURCES).optional(),
     schemaVersion: z.number().int().optional(),
   });

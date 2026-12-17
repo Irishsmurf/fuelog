@@ -401,7 +401,7 @@ describe('notifyPriceDropSubscribers', () => {
         expect(payload.notification.title).toContain('Applegreen Naas');
         expect(payload.notification.body).toContain('EUR 1.710/L');
         expect(payload.notification.body).toContain('5%');
-        expect(payload.webpush.fcmOptions.link).toBe('/stations');
+        expect(payload.webpush.fcmOptions.link).toBe('https://fuelog.app/stations');
     });
 
     it('enforces atomic 7-day cooldown per (user, station) and allows alerts after 7 days', async () => {
@@ -558,5 +558,105 @@ describe('notifyPriceDropSubscribers', () => {
         expect(getAllCalls.length).toBe(2);
         expect(getAllCalls[0].length).toBe(100);
         expect(getAllCalls[1].length).toBe(6); // 5 remaining + u_boundary
+    });
+
+    it('does not acquire cooldown when a subscriber has zero valid fcmTokens', async () => {
+        const { db, store } = createFakeDb({
+            'stations/s1': { name: 'Circle K' },
+            'userProfiles/u_no_tok': { homeCurrency: 'EUR', priceDropAlertsEnabled: true },
+            'userProfiles/u_empty_tok': { homeCurrency: 'EUR', priceDropAlertsEnabled: true },
+            'fuelLogs/b1': makeBaselineLog('u_no_tok', 2.0, 5),
+            'fuelLogs/b2': makeBaselineLog('u_empty_tok', 2.0, 10),
+            'fuelLogs/b3': makeBaselineLog('u_no_tok', 2.0, 15),
+            'fcmTokens/tok_invalid_empty': { userId: 'u_empty_tok', token: '', platform: 'web' },
+        });
+        const send = vi.fn().mockResolvedValue('msg-id');
+
+        const first = await notifyPriceDropSubscribers(db, { send } as unknown as Messaging, {
+            logId: 'l_new',
+            stationId: 's1',
+            loggerUserId: 'u_logger',
+            newPricePerLitre: 1.8,
+            currency: 'EUR',
+            timestampMs: BASE_NOW,
+            nowMs: BASE_NOW,
+        });
+
+        expect(first).toEqual({ sent: 0, evaluated: 2 });
+        expect(send).not.toHaveBeenCalled();
+        expect(store.has('priceDropAlerts/u_no_tok_s1')).toBe(false);
+        expect(store.has('priceDropAlerts/u_empty_tok_s1')).toBe(false);
+
+        // Once the subscriber registers a valid token within 7 days, they can still be alerted
+        store.set('fcmTokens/tok_valid', { userId: 'u_no_tok', token: 'tok-valid', platform: 'web' });
+        const second = await notifyPriceDropSubscribers(db, { send } as unknown as Messaging, {
+            logId: 'l_new2',
+            stationId: 's1',
+            loggerUserId: 'u_logger',
+            newPricePerLitre: 1.8,
+            currency: 'EUR',
+            timestampMs: BASE_NOW + DAY_MS,
+            nowMs: BASE_NOW + DAY_MS,
+        });
+        expect(second).toEqual({ sent: 1, evaluated: 2 });
+        expect(send).toHaveBeenCalledTimes(1);
+    });
+
+    it('rolls back cooldown doc when all pushes fail due to transient errors (deleting new doc or restoring prior doc)', async () => {
+        const priorAlert = {
+            userId: 'u_sub',
+            stationId: 's1',
+            lastNotifiedAt: Timestamp.fromMillis(BASE_NOW - 10 * DAY_MS),
+            pricePerLitre: 1.75,
+            medianPrice: 1.9,
+            dropPct: 7.89,
+            currency: 'EUR',
+        };
+        const { db, store } = createFakeDb({
+            'stations/s1': { name: 'Topaz' },
+            'userProfiles/u_sub': { homeCurrency: 'EUR', priceDropAlertsEnabled: true },
+            'userProfiles/u_new': { homeCurrency: 'EUR', priceDropAlertsEnabled: true },
+            'fuelLogs/b1': makeBaselineLog('u_sub', 2.0, 5),
+            'fuelLogs/b2': makeBaselineLog('u_new', 2.0, 10),
+            'fuelLogs/b3': makeBaselineLog('u_sub', 2.0, 15),
+            'fcmTokens/tok_sub': { userId: 'u_sub', token: 'tok-sub', platform: 'web' },
+            'fcmTokens/tok_new': { userId: 'u_new', token: 'tok-new', platform: 'web' },
+            'priceDropAlerts/u_sub_s1': priorAlert,
+        });
+
+        const send = vi
+            .fn()
+            .mockRejectedValueOnce(Object.assign(new Error('Unavailable'), { code: 'messaging/server-unavailable' }))
+            .mockRejectedValueOnce(Object.assign(new Error('Invalid arg'), { code: 'messaging/invalid-argument' }));
+
+        const first = await notifyPriceDropSubscribers(db, { send } as unknown as Messaging, {
+            logId: 'l_new',
+            stationId: 's1',
+            loggerUserId: 'u_logger',
+            newPricePerLitre: 1.8,
+            currency: 'EUR',
+            timestampMs: BASE_NOW,
+            nowMs: BASE_NOW,
+        });
+
+        expect(first).toEqual({ sent: 0, evaluated: 2 });
+        // u_new had no prior doc -> rolled back via delete()
+        expect(store.has('priceDropAlerts/u_new_s1')).toBe(false);
+        // u_sub had an expired prior doc -> restored via set()
+        expect(store.get('priceDropAlerts/u_sub_s1')).toEqual(priorAlert);
+
+        // Once messaging recovers, both subscribers are eligible immediately
+        const healthySend = vi.fn().mockResolvedValue('msg-ok');
+        const retry = await notifyPriceDropSubscribers(db, { send: healthySend } as unknown as Messaging, {
+            logId: 'l_retry',
+            stationId: 's1',
+            loggerUserId: 'u_logger',
+            newPricePerLitre: 1.8,
+            currency: 'EUR',
+            timestampMs: BASE_NOW + 60_000,
+            nowMs: BASE_NOW + 60_000,
+        });
+        expect(retry).toEqual({ sent: 2, evaluated: 2 });
+        expect(healthySend).toHaveBeenCalledTimes(2);
     });
 });

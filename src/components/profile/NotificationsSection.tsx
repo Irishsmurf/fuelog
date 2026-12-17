@@ -13,6 +13,7 @@ export default function NotificationsSection(): JSX.Element {
     isEnabled,
     isLoading,
     permissionDenied,
+    tokenError,
     enable,
     disable,
     ensurePushToken,
@@ -23,6 +24,7 @@ export default function NotificationsSection(): JSX.Element {
   const [priceDropSaveError, setPriceDropSaveError] = useState(false);
 
   const weeklyTitleId = useId();
+  const weeklyDescId = useId();
   const priceDropTitleId = useId();
   const priceDropDescId = useId();
   const priceDropStatusId = useId();
@@ -41,13 +43,22 @@ export default function NotificationsSection(): JSX.Element {
   const handleTogglePriceDrop = async () => {
     setPriceDropSaveError(false);
     setIsSavingPriceDrop(true);
+    let acquiredTokenForPriceDrop = false;
     try {
       if (priceDropEnabled) {
         await updateProfile({ priceDropAlertsEnabled: false });
         await cleanupUnusedToken(isEnabled);
       } else {
         const ok = await ensurePushToken();
-        if (!ok) return;
+        if (!ok) {
+          const browserDenied =
+            typeof Notification !== 'undefined' && Notification.permission === 'denied';
+          if (!permissionDenied && !browserDenied) {
+            setPriceDropSaveError(true);
+          }
+          return;
+        }
+        acquiredTokenForPriceDrop = true;
         await updateProfile({
           priceDropAlertsEnabled: true,
           priceDropThresholdPct: activeThreshold,
@@ -56,6 +67,13 @@ export default function NotificationsSection(): JSX.Element {
     } catch (err) {
       console.error('Failed to update price-drop alert settings:', err);
       setPriceDropSaveError(true);
+      if (acquiredTokenForPriceDrop) {
+        try {
+          await cleanupUnusedToken(isEnabled);
+        } catch (cleanupErr) {
+          console.error('Failed to clean up push token after save error:', cleanupErr);
+        }
+      }
     } finally {
       setIsSavingPriceDrop(false);
     }
@@ -86,10 +104,12 @@ export default function NotificationsSection(): JSX.Element {
       <section aria-labelledby={weeklyTitleId} className="flex items-center justify-between gap-4">
         <div>
           <p id={weeklyTitleId} className="font-semibold text-gray-900 dark:text-white">{t('profile.notifications.weeklyDigest', { defaultValue: 'Weekly fuel digest' })}</p>
-          <p className="text-sm text-gray-700 dark:text-gray-400 mt-0.5">{t('profile.notifications.weeklyDigestDesc', { defaultValue: 'Push notification every Monday with your weekly fuel summary.' })}</p>
+          <p id={weeklyDescId} className="text-sm text-gray-700 dark:text-gray-400 mt-0.5">{t('profile.notifications.weeklyDigestDesc', { defaultValue: 'Push notification every Monday with your weekly fuel summary.' })}</p>
         </div>
         <button
           type="button"
+          aria-pressed={isEnabled}
+          aria-describedby={`${weeklyTitleId} ${weeklyDescId}`}
           onClick={isEnabled ? disable : enable}
           disabled={isBusy}
           className={`shrink-0 flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
@@ -183,7 +203,7 @@ export default function NotificationsSection(): JSX.Element {
           </div>
         </div>
 
-        {priceDropSaveError && (
+        {(priceDropSaveError || Boolean(tokenError)) && !permissionDenied && (
           <p role="alert" className="mt-3 text-sm font-medium text-red-700 dark:text-red-300">
             {t('profile.notifications.priceDropSaveError', { defaultValue: 'Could not save price-drop alert settings. Please try again.' })}
           </p>

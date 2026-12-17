@@ -51,7 +51,12 @@ const mockEnableFCM = vi.fn();
 const mockDisableFCM = vi.fn();
 const mockEnsurePushToken = vi.fn();
 const mockCleanupUnusedToken = vi.fn();
-let mockFCMState = { isEnabled: false, isLoading: false, permissionDenied: false };
+let mockFCMState: {
+  isEnabled: boolean;
+  isLoading: boolean;
+  permissionDenied: boolean;
+  tokenError?: boolean;
+} = { isEnabled: false, isLoading: false, permissionDenied: false, tokenError: false };
 vi.mock('../hooks/useFCMToken', () => ({
   useFCMToken: () => ({
     ...mockFCMState,
@@ -88,7 +93,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mockProfile = { homeCurrency: 'EUR' };
   mockThemePreference = 'system';
-  mockFCMState = { isEnabled: false, isLoading: false, permissionDenied: false };
+  mockFCMState = { isEnabled: false, isLoading: false, permissionDenied: false, tokenError: false };
   mockEnableFCM.mockResolvedValue(undefined);
   mockDisableFCM.mockResolvedValue(undefined);
   mockEnsurePushToken.mockResolvedValue(true);
@@ -414,6 +419,7 @@ describe('ProfilePage notifications & price-drop alerts', () => {
 
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('Could not save price-drop alert settings. Please try again.');
+    expect(mockCleanupUnusedToken).toHaveBeenCalledWith(false);
 
     mockUpdateProfile.mockResolvedValueOnce(undefined);
     const group = within(priceDropRegion).getByRole('group', { name: 'Alert threshold' });
@@ -429,20 +435,72 @@ describe('ProfilePage notifications & price-drop alerts', () => {
     consoleSpy.mockRestore();
   });
 
-  it('preserves weekly digest toggle behavior alongside price-drop alerts', async () => {
+  it('preserves weekly digest toggle behavior and aria attributes alongside price-drop alerts', async () => {
     mockProfile = { homeCurrency: 'EUR', priceDropAlertsEnabled: true };
-    mockFCMState = { isEnabled: false, isLoading: false, permissionDenied: false };
+    mockFCMState = { isEnabled: false, isLoading: false, permissionDenied: false, tokenError: false };
     renderPage();
 
     const weeklyRegion = await screen.findByRole('region', { name: 'Weekly fuel digest' });
-    fireEvent.click(within(weeklyRegion).getByRole('button', { name: 'Enable' }));
+    const enableBtn = within(weeklyRegion).getByRole('button', { name: 'Enable' });
+    expect(enableBtn).toHaveAttribute('aria-pressed', 'false');
+    const describedBy = enableBtn.getAttribute('aria-describedby');
+    expect(describedBy).toBeTruthy();
+    const descIds = describedBy!.split(/\s+/);
+    expect(descIds.length).toBe(2);
+    expect(document.getElementById(descIds[0])).toHaveTextContent('Weekly fuel digest');
+    expect(document.getElementById(descIds[1])).toHaveTextContent('Push notification every Monday with your weekly fuel summary.');
+
+    fireEvent.click(enableBtn);
     expect(mockEnableFCM).toHaveBeenCalledTimes(1);
 
-    mockFCMState = { isEnabled: true, isLoading: false, permissionDenied: false };
+    mockFCMState = { isEnabled: true, isLoading: false, permissionDenied: false, tokenError: false };
     renderPage();
     const weeklyRegions = screen.getAllByRole('region', { name: 'Weekly fuel digest' });
-    fireEvent.click(within(weeklyRegions[1]).getByRole('button', { name: 'Disable' }));
+    const disableBtn = within(weeklyRegions[1]).getByRole('button', { name: 'Disable' });
+    expect(disableBtn).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(disableBtn);
     expect(mockDisableFCM).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows save error alert on non-permission ensurePushToken failure and when tokenError is true', async () => {
+    mockEnsurePushToken.mockResolvedValue(false);
+    mockFCMState = { isEnabled: false, isLoading: false, permissionDenied: false, tokenError: false };
+    renderPage();
+
+    const priceDropRegion = await screen.findByRole('region', { name: 'Station price-drop alerts' });
+    fireEvent.click(within(priceDropRegion).getByRole('button', { name: 'Enable' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Could not save price-drop alert settings. Please try again.',
+    );
+    expect(mockUpdateProfile).not.toHaveBeenCalled();
+
+    // Also renders when hook exposes tokenError: true while permissionDenied is false
+    mockFCMState = { isEnabled: false, isLoading: false, permissionDenied: false, tokenError: true };
+    renderPage();
+    expect(screen.getAllByRole('alert')[1]).toHaveTextContent(
+      'Could not save price-drop alert settings. Please try again.',
+    );
+  });
+
+  it('cleans up newly acquired token when updateProfile rejects after ensurePushToken succeeds', async () => {
+    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      mockEnsurePushToken.mockResolvedValue(true);
+      mockUpdateProfile.mockRejectedValueOnce(new Error('save failed'));
+      mockFCMState = { isEnabled: false, isLoading: false, permissionDenied: false, tokenError: false };
+      renderPage();
+
+      const priceDropRegion = await screen.findByRole('region', { name: 'Station price-drop alerts' });
+      fireEvent.click(within(priceDropRegion).getByRole('button', { name: 'Enable' }));
+
+      await waitFor(() => expect(mockCleanupUnusedToken).toHaveBeenCalledWith(false));
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        'Could not save price-drop alert settings. Please try again.',
+      );
+    } finally {
+      consoleSpy.mockRestore();
+    }
   });
 
   it('disables price-drop controls while FCM token state is loading', async () => {

@@ -107,26 +107,36 @@ async function homeCurrencyOf(db: Firestore, userId: string | undefined): Promis
     return (snap.data()?.homeCurrency as string | undefined) ?? 'EUR';
 }
 
+export interface LogWriteResult {
+    status: 'skipped' | 'duplicate' | 'applied';
+    added: PriceContribution | null;
+}
+
 /**
- * Applies one log write to station stats. Exported for tests; `eventId`
- * makes it idempotent across redelivery.
+ * Applies one log write to station stats and returns both the idempotent status
+ * and the newly added contribution (if applied) so downstream triggers can
+ * reuse it without re-reading the user profile.
  */
-export async function handleLogWrite(
+export async function handleLogWriteWithDetails(
     db: Firestore,
     eventId: string,
     before: LogFields | undefined,
     after: LogFields | undefined,
-): Promise<'skipped' | 'duplicate' | 'applied'> {
-    if (!before?.stationId && !after?.stationId) return 'skipped';
+): Promise<LogWriteResult> {
+    if (!before?.stationId && !after?.stationId) {
+        return { status: 'skipped', added: null };
+    }
 
     const userId = after?.userId ?? before?.userId;
     const home = await homeCurrencyOf(db, userId);
     const removed = contributionOf(before, home);
     const added = contributionOf(after, home);
-    if (sameContribution(removed, added)) return 'skipped';
+    if (sameContribution(removed, added)) {
+        return { status: 'skipped', added: null };
+    }
 
     const marker = db.collection('triggerEvents').doc(`stationStats_${eventId}`);
-    return db.runTransaction(async (tx) => {
+    const status = await db.runTransaction(async (tx) => {
         if ((await tx.get(marker)).exists) return 'duplicate' as const;
 
         const ids = [...new Set([removed?.stationId, added?.stationId].filter((x): x is string => !!x))];
@@ -148,6 +158,22 @@ export async function handleLogWrite(
         tx.set(marker, { createdAt: Timestamp.now(), expireAt: Timestamp.fromMillis(Date.now() + 7 * 86_400_000) });
         return 'applied' as const;
     });
+
+    return { status, added: status === 'applied' ? added : null };
+}
+
+/**
+ * Applies one log write to station stats. Exported for tests; `eventId`
+ * makes it idempotent across redelivery.
+ */
+export async function handleLogWrite(
+    db: Firestore,
+    eventId: string,
+    before: LogFields | undefined,
+    after: LogFields | undefined,
+): Promise<'skipped' | 'duplicate' | 'applied'> {
+    const { status } = await handleLogWriteWithDetails(db, eventId, before, after);
+    return status;
 }
 
 export type StatsLog = LogFields;
@@ -199,22 +225,18 @@ export const updateStationStats = onDocumentWritten('fuelLogs/{logId}', async (e
     const db = getFirestore();
     const before = event.data?.before.data() as LogFields | undefined;
     const after = event.data?.after.data() as LogFields | undefined;
-    const status = await handleLogWrite(db, event.id, before, after);
-    if (status === 'applied' && after?.stationId && after?.userId) {
+    const { status, added } = await handleLogWriteWithDetails(db, event.id, before, after);
+    if (status === 'applied' && added && after?.userId) {
         try {
-            const home = await homeCurrencyOf(db, after.userId);
-            const added = contributionOf(after, home);
-            if (added) {
-                await notifyPriceDropSubscribers(db, getMessaging(), {
-                    logId: event.params.logId,
-                    stationId: added.stationId,
-                    loggerUserId: after.userId,
-                    newPricePerLitre: added.pricePerLitre,
-                    currency: added.currency,
-                    timestampMs: added.at || Date.now(),
-                    source: after.source,
-                });
-            }
+            await notifyPriceDropSubscribers(db, getMessaging(), {
+                logId: event.params.logId,
+                stationId: added.stationId,
+                loggerUserId: after.userId,
+                newPricePerLitre: added.pricePerLitre,
+                currency: added.currency,
+                timestampMs: added.at || Date.now(),
+                source: after.source,
+            });
         } catch (err) {
             logger.error('Failed to dispatch price drop alerts', err);
         }

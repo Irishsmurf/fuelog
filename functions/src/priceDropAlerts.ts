@@ -277,15 +277,27 @@ export async function notifyPriceDropSubscribers(
             continue;
         }
 
+        const tokensSnap = await db.collection('fcmTokens').where('userId', '==', uid).get();
+        if (tokensSnap.empty) continue;
+
+        const validTokenDocs = tokensSnap.docs.filter((tokenDoc) => {
+            const token = tokenDoc.data()?.token;
+            return typeof token === 'string' && token.length > 0;
+        });
+        if (validTokenDocs.length === 0) continue;
+
         const alertRef = db.collection('priceDropAlerts').doc(`${uid}_${input.stationId}`);
-        const cooldownAcquired = await db.runTransaction(async (tx) => {
+        const cooldownResult = await db.runTransaction(async (tx) => {
             const alertSnap = await tx.get(alertRef);
             if (alertSnap.exists) {
                 const lastNotifiedAtMs = toMillis(alertSnap.data()?.lastNotifiedAt);
                 if (lastNotifiedAtMs !== null && nowMs - lastNotifiedAtMs < SEVEN_DAYS_MS) {
-                    return false;
+                    return { acquired: false as const, previousAlertData: null };
                 }
             }
+            const previousAlertData = alertSnap.exists
+                ? ((alertSnap.data() as Record<string, unknown> | undefined) ?? null)
+                : null;
             tx.set(alertRef, {
                 userId: uid,
                 stationId: input.stationId,
@@ -295,19 +307,10 @@ export async function notifyPriceDropSubscribers(
                 dropPct: evaluation.dropPct,
                 currency: input.currency,
             });
-            return true;
+            return { acquired: true as const, previousAlertData };
         });
 
-        if (!cooldownAcquired) continue;
-
-        const tokensSnap = await db.collection('fcmTokens').where('userId', '==', uid).get();
-        if (tokensSnap.empty) continue;
-
-        const validTokenDocs = tokensSnap.docs.filter((tokenDoc) => {
-            const token = tokenDoc.data()?.token;
-            return typeof token === 'string' && token.length > 0;
-        });
-        if (validTokenDocs.length === 0) continue;
+        if (!cooldownResult.acquired) continue;
 
         const formattedDrop = Number(evaluation.dropPct.toFixed(1));
         const title = `⛽ Price drop at ${stationName}`;
@@ -324,17 +327,19 @@ export async function notifyPriceDropSubscribers(
                             icon: '/icons/icon-192x192.png',
                             badge: '/icons/icon-72x72.png',
                         },
-                        fcmOptions: { link: '/stations' },
+                        fcmOptions: { link: 'https://fuelog.app/stations' },
                     },
                 });
             }),
         );
 
         const deadDeletes: Promise<unknown>[] = [];
+        let subscriberSent = 0;
         let otherFailures = 0;
 
         sendResults.forEach((result, idx) => {
             if (result.status === 'fulfilled') {
+                subscriberSent += 1;
                 sent += 1;
                 return;
             }
@@ -348,6 +353,20 @@ export async function notifyPriceDropSubscribers(
 
         if (deadDeletes.length > 0) {
             await Promise.allSettled(deadDeletes);
+        }
+        if (subscriberSent === 0 && deadDeletes.length === 0) {
+            try {
+                if (cooldownResult.previousAlertData) {
+                    await alertRef.set(cooldownResult.previousAlertData);
+                } else {
+                    await alertRef.delete();
+                }
+            } catch (rollbackErr) {
+                logger.warn(
+                    `Failed to roll back price drop cooldown for userId ${uid} at station ${input.stationId}.`,
+                    rollbackErr,
+                );
+            }
         }
         if (otherFailures > 0) {
             logger.warn(

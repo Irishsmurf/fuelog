@@ -1,6 +1,50 @@
-import { describe, it, expect } from 'vitest';
-import type { Firestore } from 'firebase-admin/firestore';
-import { applyContribution, contributionOf, handleLogWrite, type PriceStats } from '../stationStats';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { getFirestore, type Firestore } from 'firebase-admin/firestore';
+
+const {
+    mockNotifyPriceDropSubscribers,
+    mockLoggerError,
+    mockMessaging,
+} = vi.hoisted(() => ({
+    mockNotifyPriceDropSubscribers: vi.fn(),
+    mockLoggerError: vi.fn(),
+    mockMessaging: { send: vi.fn() },
+}));
+
+vi.mock('firebase-functions/v2/firestore', () => ({
+    onDocumentWritten: vi.fn((_path: string, handler: (event: unknown) => Promise<void>) => handler),
+}));
+
+vi.mock('firebase-admin/firestore', async (importOriginal) => {
+    const actual = await importOriginal<typeof import('firebase-admin/firestore')>();
+    return {
+        ...actual,
+        getFirestore: vi.fn(),
+    };
+});
+
+vi.mock('firebase-admin/messaging', () => ({
+    getMessaging: vi.fn(() => mockMessaging),
+}));
+
+vi.mock('firebase-functions/logger', () => ({
+    error: mockLoggerError,
+    warn: vi.fn(),
+    info: vi.fn(),
+}));
+
+vi.mock('../priceDropAlerts', () => ({
+    notifyPriceDropSubscribers: mockNotifyPriceDropSubscribers,
+}));
+
+import {
+    applyContribution,
+    contributionOf,
+    handleLogWrite,
+    handleLogWriteWithDetails,
+    updateStationStats,
+    type PriceStats,
+} from '../stationStats';
 
 const ts = (ms: number) => ({ toMillis: () => ms });
 const log = (over: Record<string, unknown> = {}) => ({
@@ -63,9 +107,24 @@ describe('applyContribution', () => {
 /** Minimal in-memory Firestore for the transaction path. */
 function fakeDb(initial: Record<string, Record<string, unknown>>) {
     const store = new Map(Object.entries(initial));
+    const docGetCounts = new Map<string, number>();
     const ref = (path: string) => ({ path });
     const db = {
-        collection: (c: string) => ({ doc: (id: string) => ({ ...ref(`${c}/${id}`), get: async () => snap(`${c}/${id}`), set: async (data: Record<string, unknown>) => { store.set(`${c}/${id}`, data); } }) }),
+        collection: (c: string) => ({
+            doc: (id: string) => {
+                const path = `${c}/${id}`;
+                return {
+                    ...ref(path),
+                    get: async () => {
+                        docGetCounts.set(path, (docGetCounts.get(path) ?? 0) + 1);
+                        return snap(path);
+                    },
+                    set: async (data: Record<string, unknown>) => {
+                        store.set(path, data);
+                    },
+                };
+            },
+        }),
         runTransaction: async <T>(fn: (tx: unknown) => Promise<T>) => fn({
             get: async (r: { path: string }) => snap(r.path),
             update: (r: { path: string }, data: Record<string, unknown>) => store.set(r.path, { ...store.get(r.path), ...data }),
@@ -75,7 +134,7 @@ function fakeDb(initial: Record<string, Record<string, unknown>>) {
     function snap(path: string) {
         return { exists: store.has(path), data: () => store.get(path) };
     }
-    return { db: db as unknown as Firestore, store };
+    return { db: db as unknown as Firestore, store, docGetCounts };
 }
 
 describe('handleLogWrite', () => {
@@ -169,5 +228,106 @@ describe('runPendingMigrations', () => {
         expect(await runPendingMigrations(db, migrations)).toEqual([]);
         expect(calls).toBe(1);
         expect(store.get('migrations/m1')).toMatchObject({ ok: true });
+    });
+});
+
+describe('handleLogWriteWithDetails & updateStationStats trigger', () => {
+    const triggerHandler = updateStationStats as unknown as (event: unknown) => Promise<void>;
+
+    const makeEvent = (
+        eventId: string,
+        logId: string,
+        before: Record<string, unknown> | undefined,
+        after: Record<string, unknown> | undefined,
+    ) => ({
+        id: eventId,
+        params: { logId },
+        data: {
+            before: { data: () => before },
+            after: { data: () => after },
+        },
+    });
+
+    beforeEach(() => {
+        vi.clearAllMocks();
+        mockNotifyPriceDropSubscribers.mockResolvedValue({ sent: 0, evaluated: 0 });
+    });
+
+    it('returns status and applied contribution from handleLogWriteWithDetails', async () => {
+        const { db } = fakeDb({
+            'userProfiles/u1': { homeCurrency: 'EUR' },
+            'stations/s1': { name: 'S1' },
+        });
+        expect(await handleLogWriteWithDetails(db, 'e1', undefined, log())).toEqual({
+            status: 'applied',
+            added: { stationId: 's1', currency: 'EUR', pricePerLitre: 1.5, at: 1000 },
+        });
+        expect(await handleLogWriteWithDetails(db, 'e1', undefined, log())).toEqual({
+            status: 'duplicate',
+            added: null,
+        });
+        expect(await handleLogWriteWithDetails(db, 'e2', log(), log({ odometerKm: 999 }))).toEqual({
+            status: 'skipped',
+            added: null,
+        });
+    });
+
+    it('invokes notifyPriceDropSubscribers on applied log without re-reading userProfiles', async () => {
+        const { db, docGetCounts } = fakeDb({
+            'userProfiles/u1': { homeCurrency: 'GBP' },
+            'stations/s1': { name: 'S1' },
+        });
+        vi.mocked(getFirestore).mockReturnValue(db);
+
+        await triggerHandler(makeEvent('evt-1', 'log-1', undefined, log({ source: 'manual' })));
+
+        expect(docGetCounts.get('userProfiles/u1')).toBe(1);
+        expect(mockNotifyPriceDropSubscribers).toHaveBeenCalledTimes(1);
+        expect(mockNotifyPriceDropSubscribers).toHaveBeenCalledWith(db, mockMessaging, {
+            logId: 'log-1',
+            stationId: 's1',
+            loggerUserId: 'u1',
+            newPricePerLitre: 1.5,
+            currency: 'GBP',
+            timestampMs: 1000,
+            source: 'manual',
+        });
+    });
+
+    it('does not invoke notifyPriceDropSubscribers for deleted logs (added is null), duplicates, or skipped writes', async () => {
+        const { db } = fakeDb({
+            'userProfiles/u1': { homeCurrency: 'EUR' },
+            'stations/s1': { name: 'S1' },
+        });
+        vi.mocked(getFirestore).mockReturnValue(db);
+
+        await triggerHandler(makeEvent('evt-create', 'log-1', undefined, log()));
+        mockNotifyPriceDropSubscribers.mockClear();
+
+        // Duplicate redelivery
+        await triggerHandler(makeEvent('evt-create', 'log-1', undefined, log()));
+        // Skipped non-price edit
+        await triggerHandler(makeEvent('evt-skip', 'log-1', log(), log({ odometerKm: 5000 })));
+        // Deletion (applied, added === null)
+        await triggerHandler(makeEvent('evt-delete', 'log-1', log(), undefined));
+
+        expect(mockNotifyPriceDropSubscribers).not.toHaveBeenCalled();
+    });
+
+    it('catches and logs errors from notifyPriceDropSubscribers without throwing', async () => {
+        const { db, store } = fakeDb({
+            'userProfiles/u1': { homeCurrency: 'EUR' },
+            'stations/s1': { name: 'S1' },
+        });
+        vi.mocked(getFirestore).mockReturnValue(db);
+        const boom = new Error('FCM outage');
+        mockNotifyPriceDropSubscribers.mockRejectedValueOnce(boom);
+
+        await expect(
+            triggerHandler(makeEvent('evt-err', 'log-err', undefined, log())),
+        ).resolves.toBeUndefined();
+
+        expect(mockLoggerError).toHaveBeenCalledWith('Failed to dispatch price drop alerts', boom);
+        expect((store.get('stations/s1')!.priceStats as PriceStats).EUR.count).toBe(1);
     });
 });

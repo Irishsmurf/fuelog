@@ -573,6 +573,29 @@
     "charts": {
       "monthlySpend": "Monatliche Ausgaben (Letzte 6 Monate)",
       "spend": "Ausgaben"
+    },
+    "insights": {
+      "sectionTitle": "Fahrer-Intelligenz",
+      "spendForecast": "Ausgabenprognose",
+      "mtdProgress": "{{mtd}} ausgegeben (Tag {{day}} von {{days}})",
+      "budgetRatio": "{{percent}}% deines {{budget}}-Budgets",
+      "status_no_budget": "Monatsende prognostiziert",
+      "status_on_track": "Im Plan",
+      "status_caution": "Knapp am Budget",
+      "status_over_pace": "Über Budget",
+      "nextFill": "Nächster Tankstopp",
+      "dueToday": "Heute fällig",
+      "dueInDays": "In {{days}} Tg.",
+      "overdueDays": "{{days}} Tg. überfällig",
+      "estFillCost": "Ca. {{amount}}",
+      "logFillNow": "Jetzt erfassen",
+      "efficiencyDrop": "Verbrauchswarnung",
+      "efficiencyDropSummary": "{{vehicle}} sank um {{percent}}% ({{recent}} statt {{baseline}} {{unit}})",
+      "reviewHistory": "Einträge ansehen",
+      "bestStation": "Günstigste Station",
+      "savePerMonth": "Spare ~{{savings}}/Mon.",
+      "stationVsAvg": "{{avg}}/L bei {{visits}} Tankfüllungen (Ø {{overall}}/L)",
+      "viewStationLogs": "Station ansehen"
     }
   },
   "installPrompt": {

@@ -6,6 +6,7 @@ import {
   addDoc, updateDoc, deleteDoc, doc,
   type QueryConstraint, type QueryDocumentSnapshot, type DocumentData,
 } from 'firebase/firestore';
+import { buildCanonicalBrandList, normalizeBrandName } from '@fuelog/core';
 import { db } from '../firebase/config';
 import { fuelLogSchema, withId } from '../firebase/converters';
 import type { FuelLogData, Log } from '../utils/types';
@@ -18,7 +19,7 @@ export interface LogFilters {
   startDate?: string;
   /** Inclusive local date, YYYY-MM-DD. */
   endDate?: string;
-  /** Exact brand match. Applied client-side (Firestore can't combine it with the other filters without many indexes). */
+  /** Normalized brand match (case- and punctuation-insensitive). Applied client-side (Firestore can't combine it with the other filters without many indexes). */
   brand?: string;
 }
 
@@ -30,6 +31,8 @@ export interface LogsPage {
   nextCursor: LogCursor | null;
   /** Distinct brands seen in the documents scanned for this page. */
   brands: string[];
+  /** Occurrence count per trimmed real brand seen in the documents scanned for this page. */
+  brandCounts?: Record<string, number>;
 }
 
 export const DEFAULT_PAGE_SIZE = 25;
@@ -57,7 +60,8 @@ export function logQueryConstraints(userId: string, filters: LogFilters): QueryC
   return c;
 }
 
-const isRealBrand = (b?: string) => !!b && b.trim() !== '' && b.trim().toLowerCase() !== 'unknown';
+const isRealBrand = (b?: unknown): b is string =>
+  typeof b === 'string' && b.trim() !== '' && b.trim().toLowerCase() !== 'unknown';
 
 /**
  * Fetches one page of logs. With client-side filters (brand, or stationId
@@ -72,9 +76,12 @@ export async function fetchLogsPage(
   pageSize: number = DEFAULT_PAGE_SIZE,
 ): Promise<LogsPage> {
   const base = logQueryConstraints(userId, filters);
-  const needsClientScan = !!filters.brand || (!!filters.stationId && !!filters.vehicleId);
+  const rawFilterBrand = filters.brand?.trim() ?? '';
+  const normalizedFilterBrand = rawFilterBrand ? normalizeBrandName(rawFilterBrand) : '';
+  const hasBrandFilter = rawFilterBrand !== '';
+  const needsClientScan = hasBrandFilter || (!!filters.stationId && !!filters.vehicleId);
   const logs: Log[] = [];
-  const brands = new Set<string>();
+  const brandCounts: Record<string, number> = {};
   let next: LogCursor | null = cursor;
   let scanned = 0;
 
@@ -85,16 +92,25 @@ export async function fetchLogsPage(
 
     for (let i = 0; i < docs.length; i++) {
       const log = withId(fuelLogSchema, 'fuelLog', docs[i]) as Log;
-      if (isRealBrand(log.brand)) brands.add(log.brand!.trim());
+      if (isRealBrand(log.brand)) {
+        const trimmed = log.brand.trim();
+        const prevCount = Object.prototype.hasOwnProperty.call(brandCounts, trimmed) ? brandCounts[trimmed] : 0;
+        brandCounts[trimmed] = prevCount + 1;
+      }
+      const brandMatches = !hasBrandFilter || (
+        normalizedFilterBrand && normalizedFilterBrand !== 'unknown'
+          ? normalizeBrandName(log.brand ?? '') === normalizedFilterBrand
+          : log.brand === filters.brand
+      );
       if (
-        (!filters.brand || log.brand === filters.brand)
+        brandMatches
         && (!filters.stationId || log.stationId === filters.stationId)
       ) {
         logs.push(log);
         if (logs.length >= pageSize) {
           // Page is full mid-batch: resume right after this document.
           const more = i < docs.length - 1 || docs.length === pageSize;
-          return { logs, nextCursor: more ? docs[i] : null, brands: [...brands] };
+          return { logs, nextCursor: more ? docs[i] : null, brands: Object.keys(brandCounts), brandCounts };
         }
       }
     }
@@ -102,9 +118,9 @@ export async function fetchLogsPage(
     scanned += docs.length;
     const exhausted = docs.length < pageSize;
     next = docs.length ? docs[docs.length - 1] : next;
-    if (exhausted) return { logs, nextCursor: null, brands: [...brands] };
+    if (exhausted) return { logs, nextCursor: null, brands: Object.keys(brandCounts), brandCounts };
     if (!needsClientScan || scanned >= MAX_SCAN_PER_PAGE) {
-      return { logs, nextCursor: next, brands: [...brands] };
+      return { logs, nextCursor: next, brands: Object.keys(brandCounts), brandCounts };
     }
   }
 }
@@ -133,12 +149,14 @@ export async function fetchRecentBrands(userId: string, recent = 200): Promise<s
   const snap = await getDocs(query(
     collection(db, 'fuelLogs'), where('userId', '==', userId), orderBy('timestamp', 'desc'), limit(recent),
   ));
-  const brands = new Set<string>();
+  const brandOccurrences: Array<{ brand: string }> = [];
   snap.docs.forEach(d => {
-    const brand = (d.data() as { brand?: string }).brand;
-    if (isRealBrand(brand)) brands.add(brand!.trim());
+    const brand = (d.data() as { brand?: unknown }).brand;
+    if (isRealBrand(brand)) brandOccurrences.push({ brand: brand.trim() });
   });
-  return [...brands].sort((a, b) => a.localeCompare(b));
+  return buildCanonicalBrandList(brandOccurrences)
+    .map(c => c.label)
+    .sort((a, b) => a.localeCompare(b));
 }
 
 /** How many logs reference a vehicle (server count; needs a connection). */

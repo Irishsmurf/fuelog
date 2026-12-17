@@ -573,6 +573,29 @@
     "charts": {
       "monthlySpend": "월별 지출 (최근 6개월)",
       "spend": "지출"
+    },
+    "insights": {
+      "sectionTitle": "운전자 인사이트",
+      "spendForecast": "지출 예측",
+      "mtdProgress": "{{mtd}} 사용됨 ({{day}} / {{days}}일차)",
+      "budgetRatio": "예산({{budget}})의 {{percent}}%",
+      "status_no_budget": "월말 예상",
+      "status_on_track": "예산 내",
+      "status_caution": "예산 임박",
+      "status_over_pace": "예산 초과",
+      "nextFill": "다음 주유 예상",
+      "dueToday": "오늘 예상",
+      "dueInDays": "{{days}}일 후",
+      "overdueDays": "{{days}}일 지남",
+      "estFillCost": "예상 ~{{amount}}",
+      "logFillNow": "주유 기록",
+      "efficiencyDrop": "연비 저하 알림",
+      "efficiencyDropSummary": "{{vehicle}} 연비 {{percent}}% 하락 ({{recent}} vs {{baseline}} {{unit}})",
+      "reviewHistory": "기록 확인",
+      "bestStation": "최저가 주유소",
+      "savePerMonth": "월 ~{{savings}} 절약",
+      "stationVsAvg": "{{visits}}회 평균 {{avg}}/L (전체 평균 {{overall}}/L)",
+      "viewStationLogs": "주유소 보기"
     }
   },
   "installPrompt": {

@@ -11,7 +11,7 @@ import { findNearestStation, geocodeAddress, isAccurateEnoughForStationMatch } f
 import OdometerHint from '../components/quicklog/OdometerHint';
 import { useQuickLogSubmit } from '../hooks/useQuickLogSubmit';
 import QuickLogPage from './QuickLogPage';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Link } from 'react-router-dom';
 
 // Stub the MapLibre-based picker so these tests don't mount a real map; the
 // picker has its own unit tests. Exposes a button that reports a fixed pin.
@@ -110,9 +110,15 @@ vi.mock('../utils/locationService', () => ({
 
 const mockVehicle = { id: 'vehicle-1', name: 'Car', make: 'Toyota', isDefault: true, isArchived: false };
 
-function renderPage() {
+function renderPage(initialEntry?: string) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(<QueryClientProvider client={client}><MemoryRouter><QuickLogPage /></MemoryRouter></QueryClientProvider>);
+  return render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={initialEntry ? [initialEntry] : undefined}>
+        <QuickLogPage />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
 }
 
 describe('QuickLogPage', () => {
@@ -1021,6 +1027,85 @@ describe('QuickLogPage', () => {
       });
       expect(setMessage).toHaveBeenCalledWith({ type: 'error', text: 'quickLog.messages.validNumbers' });
       expect(addLog).not.toHaveBeenCalled();
+    }
+  });
+
+  it('preselects the vehicle from ?vehicleId= over the default vehicle', async () => {
+    vi.mocked(fetchVehicles).mockResolvedValue([
+      { ...mockVehicle, id: 'v-default', name: 'Default Car', isDefault: true },
+      { ...mockVehicle, id: 'v-second', name: 'Second Car', isDefault: false },
+    ] as never);
+
+    renderPage('/?vehicleId=v-second');
+
+    expect(await screen.findByRole('radio', { name: 'Second Car' })).toBeChecked();
+    expect(screen.getByRole('radio', { name: 'Default Car' })).not.toBeChecked();
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Default Car' }));
+    expect(screen.getByRole('radio', { name: 'Default Car' })).toBeChecked();
+  });
+
+  it('collapses duplicate brand casing and punctuation variants to one canonical suggestion sorted alphabetically', async () => {
+    vi.mocked(fetchRecentBrands).mockResolvedValue([
+      'Shell',
+      'Shell',
+      'Circle-K',
+      'Circle K',
+      'Circle K',
+      'Applegreen',
+    ]);
+
+    renderPage();
+
+    await waitFor(() => expect(fetchRecentBrands).toHaveBeenCalled());
+    await waitFor(() => {
+      const options = Array.from(document.querySelectorAll('#brand-suggestions option')).map(
+        (o) => o.getAttribute('value'),
+      );
+      expect(options).toEqual(['Applegreen', 'Circle K', 'Shell']);
+    });
+  });
+
+  it('syncs vehicle selection when ?vehicleId= changes via router navigation after user selection', async () => {
+    vi.mocked(fetchVehicles).mockResolvedValue([
+      { ...mockVehicle, id: 'v-default', name: 'Default Car', isDefault: true },
+      { ...mockVehicle, id: 'v-second', name: 'Second Car', isDefault: false },
+      { ...mockVehicle, id: 'v-third', name: 'Third Car', isDefault: false },
+    ] as never);
+
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={['/?vehicleId=v-second']}>
+          <Link to="/?vehicleId=v-third">Switch to third</Link>
+          <QuickLogPage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByRole('radio', { name: 'Second Car' })).toBeChecked();
+    fireEvent.click(screen.getByRole('radio', { name: 'Default Car' }));
+    expect(screen.getByRole('radio', { name: 'Default Car' })).toBeChecked();
+
+    fireEvent.click(screen.getByRole('link', { name: 'Switch to third' }));
+    await waitFor(() => expect(screen.getByRole('radio', { name: 'Third Car' })).toBeChecked());
+  });
+
+  it('renders cleanly standalone without a Router wrapper and reads ?vehicleId= from window.location.search', async () => {
+    vi.mocked(fetchVehicles).mockResolvedValue([
+      { ...mockVehicle, id: 'v-default', name: 'Default Car', isDefault: true },
+      { ...mockVehicle, id: 'v-second', name: 'Second Car', isDefault: false },
+    ] as never);
+
+    const originalUrl = window.location.pathname + window.location.search;
+    window.history.replaceState({}, '', '/?vehicleId=v-second');
+    try {
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      render(<QueryClientProvider client={client}><QuickLogPage /></QueryClientProvider>);
+
+      expect(await screen.findByRole('radio', { name: 'Second Car' })).toBeChecked();
+    } finally {
+      window.history.replaceState({}, '', originalUrl);
     }
   });
 });

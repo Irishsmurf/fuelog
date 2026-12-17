@@ -573,6 +573,29 @@
     "charts": {
       "monthlySpend": "Monthly Spend (Last 6 Months)",
       "spend": "Spend"
+    },
+    "insights": {
+      "sectionTitle": "Driver Intelligence",
+      "spendForecast": "Spend Forecast",
+      "mtdProgress": "{{mtd}} spent (Day {{day}} of {{days}})",
+      "budgetRatio": "{{percent}}% of {{budget}} budget",
+      "status_no_budget": "Projected month end",
+      "status_on_track": "On track",
+      "status_caution": "Near budget",
+      "status_over_pace": "Over pace",
+      "nextFill": "Next Fill-Up",
+      "dueToday": "Due today",
+      "dueInDays": "Due in {{days}} d",
+      "overdueDays": "{{days}} d overdue",
+      "estFillCost": "Est. fill ~{{amount}}",
+      "logFillNow": "Log fill",
+      "efficiencyDrop": "Efficiency Alert",
+      "efficiencyDropSummary": "{{vehicle}} dropped {{percent}}% ({{recent}} vs {{baseline}} {{unit}})",
+      "reviewHistory": "Review logs",
+      "bestStation": "Best-Value Station",
+      "savePerMonth": "Save ~{{savings}}/mo",
+      "stationVsAvg": "{{avg}}/L across {{visits}} fills (vs {{overall}}/L avg)",
+      "viewStationLogs": "View station"
     }
   },
   "map": {

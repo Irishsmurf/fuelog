@@ -573,6 +573,29 @@
     "charts": {
       "monthlySpend": "Gasto Mensual (Últimos 6 Meses)",
       "spend": "Gasto"
+    },
+    "insights": {
+      "sectionTitle": "Inteligencia de conducción",
+      "spendForecast": "Previsión de gasto",
+      "mtdProgress": "{{mtd}} gastado (Día {{day}} de {{days}})",
+      "budgetRatio": "{{percent}}% de tu presupuesto ({{budget}})",
+      "status_no_budget": "Proyección fin de mes",
+      "status_on_track": "En presupuesto",
+      "status_caution": "Cerca del límite",
+      "status_over_pace": "Por encima",
+      "nextFill": "Próximo repostaje",
+      "dueToday": "Para hoy",
+      "dueInDays": "En {{days}} d",
+      "overdueDays": "Hace {{days}} d",
+      "estFillCost": "Aprox. {{amount}}",
+      "logFillNow": "Registrar",
+      "efficiencyDrop": "Alerta de consumo",
+      "efficiencyDropSummary": "{{vehicle}} bajó un {{percent}}% ({{recent}} frente a {{baseline}} {{unit}})",
+      "reviewHistory": "Ver registros",
+      "bestStation": "Mejor estación",
+      "savePerMonth": "Ahorra ~{{savings}}/mes",
+      "stationVsAvg": "{{avg}}/L en {{visits}} repostajes (media {{overall}}/L)",
+      "viewStationLogs": "Ver estación"
     }
   },
   "installPrompt": {

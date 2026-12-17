@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import HistoryPage from '../HistoryPage';
-import { fetchLogsPage, fetchAllLogs, updateLog } from '../../data/logs';
+import { fetchLogsPage, fetchAllLogs, updateLog, type LogsPage } from '../../data/logs';
 import {
   fetchUserStations,
   fetchVehicles,
@@ -637,6 +637,64 @@ describe('HistoryPage (data layer)', () => {
       expect(headerLine).toContain('Distance (mi)');
       expect(rowLine.split('\t')[4]).toBe('10000');
       expect(rowLine.split('\t')[5]).toBe('100.0');
+    });
+  });
+
+  describe('canonical brand filter dropdown', () => {
+    it('renders sorted canonical options without duplicate variants from brandCounts', async () => {
+      vi.mocked(fetchLogsPage).mockResolvedValue({
+        logs: [log('l1', 'Circle-K'), log('l2', 'Circle K'), log('l3', 'Shell')],
+        nextCursor: null,
+        brands: ['Circle-K', 'Circle K', 'Shell'],
+        brandCounts: { 'Circle-K': 1, 'Circle K': 3, Shell: 2 },
+      });
+
+      renderPage();
+
+      const brandSelect = () => screen.getByLabelText('history.filters.brand') as HTMLSelectElement;
+      const options = () => Array.from(brandSelect().options).map((o) => o.value).filter(Boolean);
+      await waitFor(() => expect(options()).toEqual(['Circle K', 'Shell']));
+      expect(brandSelect().querySelector('option[value="Circle-K"]')).toBeNull();
+    });
+
+    it('keeps #filterBrand visually synced to canonical Circle K after deeper scan while maintaining the Circle-K filter', async () => {
+      vi.mocked(fetchLogsPage).mockImplementation(async (_uid, filters): Promise<LogsPage> => {
+        if (filters.brand === 'Circle-K') {
+          return {
+            logs: [log('l1', 'Circle-K'), log('l4', 'Circle K')],
+            nextCursor: null,
+            brands: ['Circle-K', 'Circle K'],
+            brandCounts: { 'Circle-K': 1, 'Circle K': 3 },
+          };
+        }
+        return {
+          logs: [log('l1', 'Circle-K'), log('l2', 'Shell'), log('l3', 'Shell')],
+          nextCursor: null,
+          brands: ['Circle-K', 'Shell'],
+          brandCounts: { 'Circle-K': 1, Shell: 2 },
+        };
+      });
+
+      renderPage();
+
+      const brandSelect = () => screen.getByLabelText('history.filters.brand') as HTMLSelectElement;
+      const options = () => Array.from(brandSelect().options).map((o) => o.value).filter(Boolean);
+      await waitFor(() => expect(options()).toEqual(['Circle-K', 'Shell']));
+
+      fireEvent.change(brandSelect(), { target: { value: 'Circle-K' } });
+
+      await waitFor(() => expect(options()).toEqual(['Circle K', 'Shell']));
+      await waitFor(() => expect(brandSelect().value).toBe('Circle K'));
+      expect(brandSelect().selectedOptions).toHaveLength(1);
+      expect(brandSelect().selectedOptions[0]?.textContent).toBe('Circle K');
+
+      const calls = vi.mocked(fetchLogsPage).mock.calls;
+      expect(calls).toHaveLength(2);
+      expect(calls[1][1]).toMatchObject({ brand: 'Circle-K' });
+
+      const table = screen.getByRole('table');
+      expect(within(table).getByText('Circle K')).toBeInTheDocument();
+      expect(within(table).queryByText('Shell')).not.toBeInTheDocument();
     });
   });
 });

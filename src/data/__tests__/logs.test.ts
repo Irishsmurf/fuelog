@@ -84,10 +84,18 @@ describe('fetchLogsPage', () => {
     expect(page.nextCursor).toBeNull();
   });
 
-  it('collects distinct real brands for the filter dropdown', async () => {
-    makeLogs(4, i => ['Esso', 'Unknown', 'Shell ', ''][i]);
+  it('matches brand variants using normalizeBrandName (e.g. Circle K matches Circle-K)', async () => {
+    makeLogs(5, i => ['Circle K', 'Circle-K', 'circle k', 'Esso', 'Shell'][i]);
+    const page = await fetchLogsPage('u1', { brand: 'Circle K' }, null, 25);
+    expect(page.logs.map(l => l.id)).toEqual(['log0', 'log1', 'log2']);
+    expect(page.nextCursor).toBeNull();
+  });
+
+  it('collects distinct real brands and brandCounts for the filter dropdown', async () => {
+    makeLogs(5, i => ['Esso', 'Unknown', 'Shell ', '', 'Esso'][i]);
     const page = await fetchLogsPage('u1', {}, null, 25);
     expect(page.brands.sort()).toEqual(['Esso', 'Shell']);
+    expect(page.brandCounts).toEqual({ Esso: 2, Shell: 1 });
   });
 
   it('adds stationId Firestore constraint only when vehicleId is unset', () => {
@@ -147,5 +155,11 @@ describe('fetchRecentBrands', () => {
     const brands = await fetchRecentBrands('u1', 200);
     expect(brands).toEqual(['Applegreen', 'Esso', 'Shell']);
     expect(vi.mocked(limit)).toHaveBeenCalledWith(200);
+  });
+
+  it('prefers the most frequent canonical brand spelling and sorts alphabetically', async () => {
+    makeLogs(7, i => ['CIRCLE K', 'Shell', 'Circle K', 'Circle K', 'Applegreen', 'Circle K', 'Unknown'][i]);
+    const brands = await fetchRecentBrands('u1', 200);
+    expect(brands).toEqual(['Applegreen', 'Circle K', 'Shell']);
   });
 });

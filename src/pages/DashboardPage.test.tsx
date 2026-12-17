@@ -8,6 +8,7 @@ import TrendCharts from '../components/dashboard/TrendCharts';
 import VehicleComparisonChart from '../components/dashboard/VehicleComparisonChart';
 import { fetchLogsSince } from '../data/logs';
 import { fetchVehicles } from '../data/vehicles';
+import { fetchUserStations } from '../firebase/firestoreService';
 import type { DistanceUnit, EfficiencyUnit } from '@fuelog/core';
 import type { Log, Vehicle } from '../utils/types';
 
@@ -25,6 +26,7 @@ let mockProfile: {
   homeCurrency: string;
   efficiencyUnit?: EfficiencyUnit;
   distanceUnit?: DistanceUnit;
+  monthlyBudget?: number;
 } = { homeCurrency: 'EUR' };
 
 vi.mock('../context/AuthContext', () => ({
@@ -41,6 +43,10 @@ vi.mock('../firebase/aggregationService', () => ({
 }));
 
 vi.mock('../firebase/config', () => ({ db: {} }));
+
+vi.mock('../firebase/firestoreService', () => ({
+  fetchUserStations: vi.fn().mockResolvedValue([]),
+}));
 
 // The page reads through the data layer; mock its query functions.
 vi.mock('../data/logs', async (importOriginal) => {
@@ -95,6 +101,7 @@ describe('DashboardPage', () => {
     mockGetLifetimeStats.mockResolvedValue({ totalCost: 0, totalLitres: 0, totalDistanceKm: 0, logCount: 0 });
     vi.mocked(fetchVehicles).mockResolvedValue([]);
     vi.mocked(fetchLogsSince).mockResolvedValue([]);
+    vi.mocked(fetchUserStations).mockResolvedValue([]);
   });
 
   it('renders the empty state when the user has no logs', async () => {
@@ -276,5 +283,69 @@ describe('DashboardPage', () => {
     const points = JSON.parse(chart.getAttribute('data-points') ?? '[]') as Array<{ efficiency: number | null }>;
     expect(points[0].efficiency).toBeNull();
     expect(points[1].efficiency).toBe(40);
+  });
+
+  it('renders the Driver Intelligence section when logs are present and passes profile budget', async () => {
+    mockProfile = { homeCurrency: 'EUR', monthlyBudget: 200 };
+    vi.mocked(fetchLogsSince).mockResolvedValue([log('log1', 50, 400, 25), log('log2', 30, 200, 15)]);
+
+    renderPage();
+
+    await waitFor(() => expect(screen.getByText('dashboard.insights.sectionTitle')).toBeInTheDocument());
+    expect(screen.getByText('dashboard.insights.spendForecast')).toBeInTheDocument();
+    expect(screen.getByRole('progressbar')).toBeInTheDocument();
+    expect(screen.getByText('dashboard.insights.budgetRatio')).toBeInTheDocument();
+  });
+
+  it('keeps rendering Dashboard and Driver Intelligence even if fetching user stations fails', async () => {
+    vi.mocked(fetchUserStations).mockRejectedValue(new Error('stations unavailable'));
+    vi.mocked(fetchLogsSince).mockResolvedValue([log('log1', 50, 400, 25)]);
+
+    renderPage();
+
+    await waitFor(() => expect(screen.getByText('dashboard.insights.sectionTitle')).toBeInTheDocument());
+    expect(screen.getByText('€50.00')).toBeInTheDocument();
+    expect(screen.queryByText(/Failed to load/)).not.toBeInTheDocument();
+  });
+
+  it('excludes archived vehicles from Efficiency Alerts, dropdown, and pending flash', async () => {
+    const daysAgo = (n: number) => Timestamp.fromDate(new Date(Date.now() - n * 24 * 60 * 60 * 1000));
+    const vehicles = [
+      { id: 'v-active-1', name: 'Active Car', make: 'Toyota', userId: 'user-1', isArchived: false },
+      { id: 'v-active-2', name: 'Active Van', make: 'Ford', userId: 'user-1', isArchived: false },
+      { id: 'v-archived', name: 'Archived Car', make: 'VW', userId: 'user-1', isArchived: true },
+    ] as unknown as Vehicle[];
+    const archivedDropLogs = [
+      { ...log('a1', 60, 600, 40), vehicleId: 'v-archived', timestamp: daysAgo(40) },
+      { ...log('a2', 60, 600, 40), vehicleId: 'v-archived', timestamp: daysAgo(30) },
+      { ...log('a3', 60, 600, 40), vehicleId: 'v-archived', timestamp: daysAgo(20) },
+      { ...log('a4', 60, 600, 40), vehicleId: 'v-archived', timestamp: daysAgo(10) },
+      { ...log('a5', 60, 400, 40), vehicleId: 'v-archived', timestamp: daysAgo(2) },
+      { ...log('c1', 50, 400, 25), vehicleId: 'v-active-1', timestamp: daysAgo(1) },
+    ] as unknown as Log[];
+
+    let resolveVehicles!: (v: Vehicle[]) => void;
+    vi.mocked(fetchVehicles).mockImplementation(
+      () => new Promise<Vehicle[]>((resolve) => { resolveVehicles = resolve; }),
+    );
+    vi.mocked(fetchLogsSince).mockResolvedValue(archivedDropLogs);
+
+    renderPage();
+
+    // While vehicles are still pending, InsightsSection must not flash archived anomalies.
+    await waitFor(() => expect(fetchLogsSince).toHaveBeenCalled());
+    await waitFor(() => expect(fetchVehicles).toHaveBeenCalledWith('user-1', { includeArchived: true }));
+    expect(screen.queryByText('dashboard.insights.sectionTitle')).not.toBeInTheDocument();
+    expect(screen.queryByText('dashboard.insights.efficiencyDrop')).not.toBeInTheDocument();
+
+    resolveVehicles(vehicles);
+
+    await waitFor(() => expect(screen.getByText('dashboard.insights.sectionTitle')).toBeInTheDocument());
+    expect(screen.queryByText('dashboard.insights.efficiencyDrop')).not.toBeInTheDocument();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+
+    const select = screen.getByLabelText('Vehicle') as HTMLSelectElement;
+    const optionTexts = Array.from(select.options).map((o) => o.textContent);
+    expect(optionTexts).toEqual(['All Vehicles', 'Active Car (Toyota)', 'Active Van (Ford)']);
   });
 });

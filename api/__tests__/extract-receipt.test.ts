@@ -146,6 +146,17 @@ describe('api/extract-receipt handler', () => {
     });
   });
 
+  it.each(['null', '[]'])('returns 500 when Gemini returns non-object JSON (%s)', async (outputText) => {
+    mockInteractionsCreate.mockResolvedValueOnce({ output_text: outputText });
+    const req = createMockReq({
+      bodyData: JSON.stringify({ base64Data: 'abc123', mimeType: 'image/jpeg' }),
+    });
+    const res = createMockRes();
+    await handler(req, res);
+    expect(res._statusCode).toBe(500);
+    expect(JSON.parse(res._body)).toEqual({ error: 'Failed to extract data from receipt' });
+  });
+
   it('rejects unsupported image types with 415', async () => {
     const req = createMockReq({ bodyData: JSON.stringify({ base64Data: 'abc', mimeType: 'application/pdf' }) });
     const res = createMockRes();

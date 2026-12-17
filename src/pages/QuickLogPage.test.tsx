@@ -1139,6 +1139,29 @@ describe('QuickLogPage', () => {
     expect(screen.queryByRole('button', { name: /quickLog\.fields\.repeatLast/ })).not.toBeInTheDocument();
   });
 
+  it('keeps the form usable with no error alert when fetchLastBrand rejects', async () => {
+    vi.mocked(fetchLastBrand).mockRejectedValueOnce(new Error('network error'));
+
+    renderPage();
+
+    const brandInput = await screen.findByLabelText(/quickLog\.fields\.fillingStation/);
+    await waitFor(() => expect(fetchLastBrand).toHaveBeenCalledTimes(1));
+
+    expect(brandInput).toBeEnabled();
+    expect(screen.queryByRole('button', { name: /quickLog\.fields\.repeatLast/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.queryByText(/network error/i)).not.toBeInTheDocument();
+
+    fireEvent.change(brandInput, { target: { value: 'Maxol' } });
+    fireEvent.change(screen.getByLabelText('quickLog.fields.totalCost'), { target: { value: '50' } });
+    fireEvent.change(screen.getByLabelText('quickLog.fields.distance'), { target: { value: '400' } });
+    fireEvent.change(screen.getByLabelText('quickLog.fields.fuel'), { target: { value: '30' } });
+    fireEvent.click(screen.getByRole('button', { name: /quickLog.submit.save/ }));
+
+    await waitFor(() => expect(addLog).toHaveBeenCalledTimes(1));
+    expect(await screen.findByText('quickLog.messages.savedNoLocation')).toBeInTheDocument();
+  });
+
   it('shows an amber cross-check warning when receipt total and litres * unitPrice differ by >5%', async () => {
     vi.mocked(extractDataFromReceipt).mockResolvedValue({
       cost: 60,
@@ -1213,7 +1236,38 @@ describe('QuickLogPage', () => {
 
     const currencySelect = screen.getByLabelText('quickLog.fields.currency') as HTMLSelectElement;
     expect(currencySelect.value).toBe('USD');
-    await waitFor(() => expect(fetchExchangeRate).toHaveBeenCalledWith(expect.any(Date), 'USD', 'EUR'));
+    await waitFor(() => {
+      expect(fetchExchangeRate).toHaveBeenCalledWith(expect.any(Date), 'USD', 'EUR');
+      const calls = vi.mocked(fetchExchangeRate).mock.calls;
+      const rateDate = calls[calls.length - 1][0];
+      const ymd = `${rateDate.getFullYear()}-${String(rateDate.getMonth() + 1).padStart(2, '0')}-${String(rateDate.getDate()).padStart(2, '0')}`;
+      expect(ymd).toBe('2026-06-20');
+    });
     await waitFor(() => expect((screen.getByLabelText(/quickLog.fields.exchangeRate/) as HTMLInputElement).value).toBe('0.92'));
+  });
+
+  it('hides blank currency and non-positive unitPrice in extracted receipt preview', async () => {
+    vi.mocked(extractDataFromReceipt).mockResolvedValue({
+      cost: 45,
+      fuelAmountLiters: 30,
+      brand: 'Shell',
+      purchaseDate: null,
+      purchaseTime: null,
+      address: null,
+      currency: '   ',
+      unitPrice: 0,
+    });
+
+    renderPage();
+    await waitFor(() => expect(screen.getByLabelText('quickLog.fields.totalCost')).toBeInTheDocument());
+
+    const file = new File(['mock'], 'receipt.jpg', { type: 'image/jpeg' });
+    fireEvent.change(document.querySelector('input[type="file"]') as HTMLInputElement, { target: { files: [file] } });
+    fireEvent.click(await screen.findByRole('button', { name: 'receipt.autoFillWithAI' }));
+
+    await screen.findByRole('button', { name: 'receipt.useValues' });
+    expect(screen.queryByText(/receipt\.currency/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/receipt\.unitPrice/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 });

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { getDocs, startAfter, where, limit } from 'firebase/firestore';
+import { getDocs, startAfter, where, orderBy, limit } from 'firebase/firestore';
 import { fetchLogsPage, fetchAllLogs, fetchLastBrand, fetchRecentBrands, logQueryConstraints, MAX_EXPORT_LOGS } from '../logs';
 
 vi.mock('../../firebase/config', () => ({ db: {} }));
@@ -14,7 +14,7 @@ vi.mock('firebase/firestore', async (importOriginal) => {
     ...actual,
     collection: vi.fn(() => ({})),
     where: vi.fn((field: string, op: string, value: unknown) => ({ type: 'where', field, op, value })),
-    orderBy: vi.fn(() => ({ type: 'orderBy' })),
+    orderBy: vi.fn((field: string, dir?: string) => ({ type: 'orderBy', field, dir })),
     limit: vi.fn((n: number) => ({ type: 'limit', n })),
     startAfter: vi.fn((cursor: { id: string }) => ({ type: 'startAfter', cursor })),
     query: vi.fn((_c: unknown, ...cs: { type: string; field?: string; value?: unknown; n?: number; cursor?: { id: string } }[]) => ({ cs })),
@@ -38,7 +38,7 @@ vi.mock('firebase/firestore', async (importOriginal) => {
 });
 
 const ts = { toDate: () => new Date(), toMillis: () => 0 };
-const makeLogs = (n: number, brandOf: (i: number) => string, extraOf?: (i: number) => Record<string, unknown>) => {
+const makeLogs = (n: number, brandOf: (i: number) => unknown, extraOf?: (i: number) => Record<string, unknown>) => {
   store.docs = Array.from({ length: n }, (_, i) => ({
     id: `log${i}`,
     data: () => ({
@@ -171,6 +171,17 @@ describe('fetchLastBrand', () => {
     makeLogs(4, i => ['Unknown', '   ', '  Circle K  ', 'Shell'][i]);
     const brand = await fetchLastBrand('u1');
     expect(brand).toBe('Circle K');
+    expect(vi.mocked(where)).toHaveBeenCalledWith('userId', '==', 'u1');
+    expect(vi.mocked(orderBy)).toHaveBeenCalledWith('timestamp', 'desc');
+    expect(vi.mocked(limit)).toHaveBeenCalledWith(25);
+  });
+
+  it('skips non-string brand values (null, numbers) and verifies query constraints', async () => {
+    makeLogs(4, i => [null, 123, 'unknown', '  Maxol  '][i]);
+    const brand = await fetchLastBrand('u1');
+    expect(brand).toBe('Maxol');
+    expect(vi.mocked(where)).toHaveBeenCalledWith('userId', '==', 'u1');
+    expect(vi.mocked(orderBy)).toHaveBeenCalledWith('timestamp', 'desc');
     expect(vi.mocked(limit)).toHaveBeenCalledWith(25);
   });
 

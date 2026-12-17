@@ -157,14 +157,14 @@ export default function AppPreferencesSection(): JSX.Element {
       <div className="mt-8 pt-8 border-t border-gray-200 dark:border-gray-700/60">
         <div className="space-y-4">
           <div className="flex items-center space-x-2 text-amber-700 dark:text-brand-primary">
-            <Monitor size={18} />
+            <Monitor size={18} aria-hidden="true" />
             <h4 className="text-xs font-medium uppercase tracking-wider">{t('profile.appearance.label')}</h4>
           </div>
           <p className="text-xs text-gray-700 dark:text-gray-400 font-medium leading-relaxed">
             {t('profile.appearance.desc')}
           </p>
           <div
-            className="inline-flex overflow-hidden border border-gray-300 dark:border-gray-700 rounded-lg bg-gray-50/70 dark:bg-gray-900/60"
+            className="inline-flex border border-gray-300 dark:border-gray-700 rounded-lg bg-gray-50/70 dark:bg-gray-900/60"
             role="group"
             aria-label={t('profile.appearance.label')}
           >
@@ -176,9 +176,9 @@ export default function AppPreferencesSection(): JSX.Element {
                   type="button"
                   aria-pressed={isActive}
                   onClick={() => setThemePreference?.(value)}
-                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium transition-colors border-r last:border-r-0 border-gray-300 dark:border-gray-700 ${
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium transition-colors border-r last:border-r-0 border-gray-300 dark:border-gray-700 first:rounded-l-[7px] last:rounded-r-[7px] focus-visible:relative focus-visible:z-10 ${
                     isActive
-                      ? 'bg-amber-100 text-amber-700 dark:bg-brand-primary/20 dark:text-brand-primary'
+                      ? 'bg-amber-100 text-amber-700 dark:bg-brand-primary/20 dark:text-amber-200'
                       : 'text-gray-700 dark:text-gray-400 hover:bg-gray-900/5 dark:hover:bg-gray-100/5'
                   }`}
                 >

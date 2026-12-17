@@ -1,5 +1,5 @@
 // src/context/ThemeContext.tsx
-import React, { createContext, useState, useEffect, useContext, ReactNode } from 'react';
+import React, { createContext, useState, useEffect, useContext, useCallback, useMemo, ReactNode } from 'react';
 
 export type Theme = 'light' | 'dark';
 export type ThemePreference = 'system' | 'light' | 'dark';
@@ -63,7 +63,7 @@ export const ThemeProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     root.classList.add(theme);
   }, [theme]);
 
-  const setThemePreference = (pref: ThemePreference) => {
+  const setThemePreference = useCallback((pref: ThemePreference) => {
     try {
       localStorage.setItem('themePreference', pref);
       if (pref === 'system') {
@@ -78,16 +78,25 @@ export const ThemeProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       setSystemTheme(readSystemTheme());
     }
     setThemePreferenceState(pref);
-  };
+  }, []);
 
-  const setThemeExplicitly = (newTheme: Theme) => setThemePreference(newTheme);
+  const setThemeExplicitly = useCallback(
+    (newTheme: Theme) => setThemePreference(newTheme),
+    [setThemePreference],
+  );
 
-  const toggleTheme = () => setThemeExplicitly(theme === 'light' ? 'dark' : 'light');
+  const toggleTheme = useCallback(
+    () => setThemeExplicitly(theme === 'light' ? 'dark' : 'light'),
+    [setThemeExplicitly, theme],
+  );
+
+  const value = useMemo(
+    () => ({ theme, themePreference, toggleTheme, setThemeExplicitly, setThemePreference }),
+    [theme, themePreference, toggleTheme, setThemeExplicitly, setThemePreference],
+  );
 
   return (
-    <ThemeContext.Provider
-      value={{ theme, themePreference, toggleTheme, setThemeExplicitly, setThemePreference }}
-    >
+    <ThemeContext.Provider value={value}>
       {children}
     </ThemeContext.Provider>
   );

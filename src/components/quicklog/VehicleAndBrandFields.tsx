@@ -63,7 +63,7 @@ export default function VehicleAndBrandFields(p: Props): JSX.Element {
               type="button"
               onClick={() => p.onBrandChange(p.lastBrand!)}
               disabled={p.isSaving}
-              className="inline-flex items-center gap-1.5 rounded-full border border-amber-300 dark:border-brand-primary/40 bg-amber-100/80 dark:bg-brand-primary/15 px-3 py-1 text-xs font-medium text-amber-800 dark:text-brand-primary hover:bg-amber-200/80 dark:hover:bg-brand-primary/25 transition-colors disabled:opacity-45 disabled:pointer-events-none"
+              className="inline-flex items-center gap-1.5 rounded-full border border-amber-300 dark:border-brand-primary/40 bg-amber-100/80 dark:bg-brand-primary/15 px-3 py-1 text-xs font-medium text-amber-800 dark:text-amber-200 hover:bg-amber-200/80 dark:hover:bg-brand-primary/25 transition-colors disabled:opacity-45 disabled:pointer-events-none"
             >
               <RotateCcw size={12} aria-hidden="true" />
               <span>{t('quickLog.fields.repeatLast', { brand: p.lastBrand })}</span>

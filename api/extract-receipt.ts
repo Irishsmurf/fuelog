@@ -136,6 +136,9 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     if (jsonMatch?.[1]) jsonText = jsonMatch[1];
 
     const parsed = JSON.parse(jsonText);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new Error('Invalid extraction payload');
+    }
     const currency =
       typeof parsed.currency === 'string' && /^[A-Z]{3}$/.test(parsed.currency.trim().toUpperCase())
         ? parsed.currency.trim().toUpperCase()

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { renderHook, act } from '@testing-library/react';
+import { render, renderHook, act } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { ThemeProvider, useTheme } from './ThemeContext';
 
@@ -45,12 +45,20 @@ const wrapper = ({ children }: { children: ReactNode }) => (
 );
 
 describe('ThemeContext', () => {
+  let originalMatchMediaDescriptor: PropertyDescriptor | undefined;
+
   beforeEach(() => {
+    originalMatchMediaDescriptor = Object.getOwnPropertyDescriptor(window, 'matchMedia');
     localStorage.clear();
     document.documentElement.classList.remove('light', 'dark');
   });
 
   afterEach(() => {
+    if (originalMatchMediaDescriptor) {
+      Object.defineProperty(window, 'matchMedia', originalMatchMediaDescriptor);
+    } else {
+      Reflect.deleteProperty(window, 'matchMedia');
+    }
     vi.restoreAllMocks();
   });
 
@@ -197,5 +205,28 @@ describe('ThemeContext', () => {
     });
     expect(result.current.themePreference).toBe('system');
     expect(result.current.theme).toBe('light');
+  });
+
+  it('memoizes the context value across unrelated parent re-renders', () => {
+    installMatchMediaMock(false);
+    const seenValues: Array<ReturnType<typeof useTheme>> = [];
+    const Consumer = () => {
+      seenValues.push(useTheme());
+      return null;
+    };
+
+    const { rerender } = render(
+      <ThemeProvider>
+        <Consumer />
+      </ThemeProvider>,
+    );
+    rerender(
+      <ThemeProvider>
+        <Consumer />
+      </ThemeProvider>,
+    );
+
+    expect(seenValues).toHaveLength(2);
+    expect(seenValues[1]).toBe(seenValues[0]);
   });
 });

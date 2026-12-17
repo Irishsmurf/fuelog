@@ -758,6 +758,8 @@
       "insurance": "Árachas",
       "tax": "Cáin Bhóthair",
       "repair": "Deisiúchán",
+      "upkeep": "Cothabháil & Nigh",
+      "accessories": "Oiriúintí",
       "other": "Eile"
     },
     "form": {
@@ -771,6 +773,10 @@
       "odometerHint": "Taifeadadh deireanach: {{value}} {{unit}}",
       "provider": "Garáiste / Soláthraí",
       "providerPlaceholder": "m.sh. Garáiste Uí Bhriain",
+      "location": "Suíomh",
+      "locationPlaceholder": "m.sh. Baile Átha Cliath, Camaigh",
+      "providerUrl": "Nasc Soláthraí / Léarscáile",
+      "providerUrlPlaceholder": "https://maps.google.com/...",
       "notes": "Nótaí",
       "notesPlaceholder": "Páirteanna athraithe, uimhir shonraisc, barántas...",
       "nextDueSection": "An Chéad Mheabhrúchán Eile (roghnach)",
@@ -787,6 +793,7 @@
       "saving": "Ag Sábháil...",
       "cancel": "Cealaigh",
       "validationError": "Roghnaigh feithicil, cuir teideal isteach, agus bain úsáid as luachanna neamh-dhiúltacha do chostas agus d'odaiméadar.",
+      "invalidUrl": "Iontráil URL bailí http(s) don nasc soláthraí le do thoil.",
       "saveError": "Theip ar shábháil an taifid seirbhíse. Bain triail eile as.",
       "close": "Dún"
     },
@@ -796,7 +803,8 @@
       "deleteConfirm": "An taifead cothabhála seo a scriosadh? Ní féidir an gníomh seo a chealú.",
       "viewReceipt": "Féach ar admháil",
       "dueAt": "Dlite arís: {{target}}",
-      "odometerAt": "{{value}} {{unit}}"
+      "odometerAt": "{{value}} {{unit}}",
+      "openLink": "Féach ar an suíomh"
     },
     "messages": {
       "savedSuccess": "Taifead seirbhíse sábháilte!",

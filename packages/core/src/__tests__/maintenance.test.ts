@@ -7,6 +7,7 @@ import {
   createMaintenanceLogSchema,
   evaluateMaintenanceReminders,
   computeTotalCostOfOwnership,
+  isValidHttpUrl,
   type MaintenanceRecordInput,
 } from '../index.js';
 
@@ -58,6 +59,8 @@ describe('createMaintenanceLogSchema', () => {
       nextDueOdometerKm: 62000,
       nextDueDate: nowTs,
       provider: 'Main Street Garage',
+      location: 'Kimmage, Dublin',
+      providerUrl: 'https://www.google.com/maps/place/MSL+Service+Centre+(North+Dublin)/data=!4m2!3m1!19sChIJa2tfC80NZ0gR6lpk5EPzo4Y',
       notes: 'Used 5W-30 synthetic',
       receiptUrl: 'https://example.com/receipt.jpg',
       receiptThumbUrl: 'https://example.com/thumb.jpg',
@@ -84,7 +87,23 @@ describe('createMaintenanceLogSchema', () => {
     expect(maintenanceLogSchema.safeParse({ ...validDoc, userId: '' }).success).toBe(false);
     expect(maintenanceLogSchema.safeParse({ ...validDoc, vehicleId: '' }).success).toBe(false);
     expect(maintenanceLogSchema.safeParse({ ...validDoc, provider: 'p'.repeat(201) }).success).toBe(false);
+    expect(maintenanceLogSchema.safeParse({ ...validDoc, location: 'l'.repeat(201) }).success).toBe(false);
+    expect(maintenanceLogSchema.safeParse({ ...validDoc, providerUrl: 'javascript:alert(1)' }).success).toBe(false);
+    expect(maintenanceLogSchema.safeParse({ ...validDoc, providerUrl: 'https://example.com/with space' }).success).toBe(false);
+    expect(maintenanceLogSchema.safeParse({ ...validDoc, providerUrl: `https://example.com/${'a'.repeat(1000)}` }).success).toBe(false);
     expect(maintenanceLogSchema.safeParse({ ...validDoc, notes: 'n'.repeat(2001) }).success).toBe(false);
+  });
+
+  it('validates http(s) URLs with isValidHttpUrl', () => {
+    expect(MAINTENANCE_CATEGORIES).toContain('upkeep');
+    expect(MAINTENANCE_CATEGORIES).toContain('accessories');
+    expect(isValidHttpUrl('https://www.google.com/maps/place/Halfords+-+Liffey+Valley+(Dublin)/data=!4m2!3m1!19sChIJgzP0ht9yZ0gRM0baiBn5XUk')).toBe(true);
+    expect(isValidHttpUrl("http://example.com/Garage's+Location")).toBe(true);
+    expect(isValidHttpUrl('javascript:alert(1)')).toBe(false);
+    expect(isValidHttpUrl('ftp://example.com/file')).toBe(false);
+    expect(isValidHttpUrl('https://example.com/has space')).toBe(false);
+    expect(isValidHttpUrl('not a url')).toBe(false);
+    expect(isValidHttpUrl('')).toBe(false);
   });
 });
 
@@ -481,21 +500,28 @@ describe('computeTotalCostOfOwnership', () => {
         { cost: 100, category: 'oil_change', vehicleId: 'veh-1' },
         { cost: 50, category: 'oil_change', vehicleId: 'veh-2' },
         { cost: 200, category: 'tyres', vehicleId: 'veh-2' },
+        { cost: 15, category: 'upkeep', vehicleId: 'veh-1' },
+        { cost: 36.94, category: 'accessories', vehicleId: 'veh-1' },
       ],
     );
 
     expect(summary.fuelTotal).toBe(150);
-    expect(summary.maintenanceTotal).toBe(350);
-    expect(summary.combinedTotal).toBe(500);
+    expect(summary.maintenanceTotal).toBeCloseTo(401.94);
+    expect(summary.combinedTotal).toBeCloseTo(551.94);
     expect(summary.totalDistanceKm).toBe(1000);
-    expect(summary.costPerKm).toBeCloseTo(0.5);
-    expect(summary.costPerMile).toBeCloseTo(0.5 * KM_PER_MILE);
-    expect(summary.fuelSharePct).toBe(30);
-    expect(summary.maintenanceSharePct).toBe(70);
-    expect(summary.fuelSharePct + summary.maintenanceSharePct).toBe(100);
-    expect(summary.byCategory).toEqual({ oil_change: 150, tyres: 200 });
+    expect(summary.costPerKm).toBeCloseTo(0.55194);
+    expect(summary.costPerMile).toBeCloseTo(0.55194 * KM_PER_MILE);
+    expect(summary.fuelSharePct).toBeCloseTo(27.2, 1);
+    expect(summary.maintenanceSharePct).toBeCloseTo(72.8, 1);
+    expect(summary.fuelSharePct + summary.maintenanceSharePct).toBeCloseTo(100, 1);
+    expect(summary.byCategory).toEqual({
+      oil_change: 150,
+      tyres: 200,
+      upkeep: 15,
+      accessories: 36.94,
+    });
     expect(summary.fuelLogCount).toBe(2);
-    expect(summary.maintenanceLogCount).toBe(3);
+    expect(summary.maintenanceLogCount).toBe(5);
   });
 
   it('filters by vehicleId when provided and preserves share sum of 100 on rounding', () => {

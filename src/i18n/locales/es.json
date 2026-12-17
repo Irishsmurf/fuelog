@@ -758,6 +758,8 @@
       "insurance": "Seguro",
       "tax": "Impuesto de Circulación",
       "repair": "Reparación",
+      "upkeep": "Limpieza y Cuidado",
+      "accessories": "Accesorios",
       "other": "Otros"
     },
     "form": {
@@ -771,6 +773,10 @@
       "odometerHint": "Último registro: {{value}} {{unit}}",
       "provider": "Taller / Proveedor",
       "providerPlaceholder": "p. ej., Talleres García",
+      "location": "Ubicación",
+      "locationPlaceholder": "p. ej., Madrid, Centro",
+      "providerUrl": "Enlace del Proveedor / Mapa",
+      "providerUrlPlaceholder": "https://maps.google.com/...",
       "notes": "Notas",
       "notesPlaceholder": "Piezas sustituidas, ref. de factura, garantía...",
       "nextDueSection": "Próximo Recordatorio (opcional)",
@@ -787,6 +793,7 @@
       "saving": "Guardando...",
       "cancel": "Cancelar",
       "validationError": "Selecciona un vehículo, introduce un título y usa valores no negativos para el coste y el odómetro.",
+      "invalidUrl": "Introduce una URL http(s) válida para el enlace del proveedor.",
       "saveError": "No se pudo guardar el registro de mantenimiento. Inténtalo de nuevo.",
       "close": "Cerrar"
     },
@@ -796,7 +803,8 @@
       "deleteConfirm": "¿Eliminar este registro de mantenimiento? Esta acción no se puede deshacer.",
       "viewReceipt": "Ver recibo",
       "dueAt": "Próximo vencimiento: {{target}}",
-      "odometerAt": "{{value}} {{unit}}"
+      "odometerAt": "{{value}} {{unit}}",
+      "openLink": "Ver ubicación"
     },
     "messages": {
       "savedSuccess": "¡Registro de servicio guardado!",

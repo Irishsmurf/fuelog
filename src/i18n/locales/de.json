@@ -758,6 +758,8 @@
       "insurance": "Versicherung",
       "tax": "Kfz-Steuer",
       "repair": "Reparatur",
+      "upkeep": "Pflege & Wäsche",
+      "accessories": "Zubehör",
       "other": "Sonstiges"
     },
     "form": {
@@ -771,6 +773,10 @@
       "odometerHint": "Zuletzt erfasst: {{value}} {{unit}}",
       "provider": "Werkstatt / Anbieter",
       "providerPlaceholder": "z. B. Autowerkstatt Müller",
+      "location": "Standort",
+      "locationPlaceholder": "z. B. Berlin, Mitte",
+      "providerUrl": "Anbieter- / Kartenlink",
+      "providerUrlPlaceholder": "https://maps.google.com/...",
       "notes": "Notizen",
       "notesPlaceholder": "Ersetzte Teile, Rechnungsnr., Garantie...",
       "nextDueSection": "Nächste Fälligkeit (optional)",
@@ -787,6 +793,7 @@
       "saving": "Wird gespeichert...",
       "cancel": "Abbrechen",
       "validationError": "Bitte wähle ein Fahrzeug aus, gib einen Titel ein und verwende für Kosten und Kilometerstand keine negativen Werte.",
+      "invalidUrl": "Bitte gib eine gültige http(s)-URL für den Anbieterlink ein.",
       "saveError": "Wartungseintrag konnte nicht gespeichert werden. Bitte versuche es erneut.",
       "close": "Schließen"
     },
@@ -796,7 +803,8 @@
       "deleteConfirm": "Diesen Wartungseintrag löschen? Diese Aktion kann nicht rückgängig gemacht werden.",
       "viewReceipt": "Quittung ansehen",
       "dueAt": "Nächste Fälligkeit: {{target}}",
-      "odometerAt": "{{value}} {{unit}}"
+      "odometerAt": "{{value}} {{unit}}",
+      "openLink": "Standort ansehen"
     },
     "messages": {
       "savedSuccess": "Wartungseintrag gespeichert!",

@@ -576,8 +576,14 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
         if (vehicleErr) return sendResponse(res, 400, { error: vehicleErr });
 
         const homeCurrency = await fetchUserHomeCurrency(db, userId);
+        const normalizedFields = {
+          ...fields,
+          provider: fields.provider || undefined,
+          location: fields.location || undefined,
+          notes: fields.notes || undefined,
+        };
         const data = {
-          ...definedOnly(fields),
+          ...definedOnly(normalizedFields),
           userId,
           homeCurrency,
           timestamp: parsedTs ?? Timestamp.now(),
@@ -600,12 +606,24 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
           return sendResponse(res, 404, { error: 'Maintenance log not found' });
         }
 
-        const { timestamp, nextDueDate, purpose, ...fields } = parsed.data;
+        const {
+          timestamp,
+          nextDueDate,
+          odometerKm,
+          nextDueOdometerKm,
+          provider,
+          location,
+          providerUrl,
+          notes,
+          purpose,
+          ...fields
+        } = parsed.data;
         const parsedTs = parseOptionalTimestamp(timestamp);
         if (parsedTs === null) {
           return sendResponse(res, 400, { error: 'Invalid timestamp' });
         }
-        const parsedNextDueDate = parseOptionalTimestamp(nextDueDate);
+        const parsedNextDueDate =
+          nextDueDate === null ? undefined : parseOptionalTimestamp(nextDueDate);
         if (parsedNextDueDate === null) {
           return sendResponse(res, 400, { error: 'Invalid nextDueDate' });
         }
@@ -614,8 +632,23 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
           timestamp: parsedTs,
           nextDueDate: parsedNextDueDate,
         });
-        if (purpose !== undefined) {
-          updates.purpose = purpose === null ? FieldValue.delete() : purpose;
+        const nullableEntries: ReadonlyArray<readonly [string, unknown]> = [
+          ['odometerKm', odometerKm],
+          ['nextDueOdometerKm', nextDueOdometerKm],
+          ['nextDueDate', nextDueDate === null ? null : undefined],
+          ['provider', provider],
+          ['location', location],
+          ['providerUrl', providerUrl],
+          ['notes', notes],
+          ['purpose', purpose],
+        ];
+        for (const [key, val] of nullableEntries) {
+          if (val === undefined) continue;
+          if (val === null || val === '') {
+            updates[key] = FieldValue.delete();
+          } else if (key !== 'nextDueDate') {
+            updates[key] = val;
+          }
         }
         if (Object.keys(updates).length === 0) {
           return sendResponse(res, 400, { error: 'No updatable fields provided' });

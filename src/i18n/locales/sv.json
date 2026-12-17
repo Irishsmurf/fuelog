@@ -758,6 +758,8 @@
       "insurance": "Försäkring",
       "tax": "Fordonsskatt",
       "repair": "Reparation",
+      "upkeep": "Tvätt & Skötsel",
+      "accessories": "Tillbehör",
       "other": "Övrigt"
     },
     "form": {
@@ -771,6 +773,10 @@
       "odometerHint": "Senast registrerad: {{value}} {{unit}}",
       "provider": "Verkstad / Leverantör",
       "providerPlaceholder": "t.ex. Lindgrens Bilservice",
+      "location": "Plats",
+      "locationPlaceholder": "t.ex. Stockholm, Södermalm",
+      "providerUrl": "Länk till leverantör / karta",
+      "providerUrlPlaceholder": "https://maps.google.com/...",
       "notes": "Anteckningar",
       "notesPlaceholder": "Bytta delar, fakturanr, garanti...",
       "nextDueSection": "Nästa påminnelse (valfritt)",
@@ -787,6 +793,7 @@
       "saving": "Sparar...",
       "cancel": "Avbryt",
       "validationError": "Välj ett fordon, ange en titel och ange värden på 0 eller högre för kostnad och vägmätare.",
+      "invalidUrl": "Ange en giltig http(s)-URL för leverantörslänken.",
       "saveError": "Det gick inte att spara serviceposten. Försök igen.",
       "close": "Stäng"
     },
@@ -796,7 +803,8 @@
       "deleteConfirm": "Radera denna underhållspost? Denna åtgärd kan inte ångras.",
       "viewReceipt": "Visa kvitto",
       "dueAt": "Nästa gång: {{target}}",
-      "odometerAt": "{{value}} {{unit}}"
+      "odometerAt": "{{value}} {{unit}}",
+      "openLink": "Visa plats"
     },
     "messages": {
       "savedSuccess": "Servicepost sparad!",

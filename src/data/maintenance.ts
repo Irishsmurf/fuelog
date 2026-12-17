@@ -37,6 +37,8 @@ export type ClearableMaintenanceField =
   | 'nextDueOdometerKm'
   | 'nextDueDate'
   | 'provider'
+  | 'location'
+  | 'providerUrl'
   | 'notes'
   | 'receiptUrl'
   | 'receiptThumbUrl'

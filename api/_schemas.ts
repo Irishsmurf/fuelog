@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { MAINTENANCE_CATEGORIES, TRIP_PURPOSES } from '../packages/core/src/index.js';
+import { MAINTENANCE_CATEGORIES, TRIP_PURPOSES, isValidHttpUrl } from '../packages/core/src/index.js';
 
 /**
  * Request-body schemas for the REST API. Unknown keys are stripped, so only
@@ -26,6 +26,13 @@ export function parseIsoDateMs(iso: string): number | null {
 export const isoDateString = z
   .string()
   .refine((s) => parseIsoDateMs(s) !== null, { message: 'Invalid date' });
+
+export const httpUrlString = z
+  .string()
+  .trim()
+  .min(1)
+  .max(1000)
+  .refine(isValidHttpUrl, { message: 'Expected a valid http(s) URL' });
 
 export const MAX_LIST_LIMIT = 500;
 export const DEFAULT_LIST_LIMIT = 100;
@@ -88,11 +95,20 @@ export const maintenanceCreateSchema = z.object({
   nextDueOdometerKm: nonNegative.optional(),
   nextDueDate: isoDateString.optional(),
   provider: z.string().trim().max(200).optional(),
+  location: z.string().trim().max(200).optional(),
+  providerUrl: httpUrlString.optional(),
   notes: z.string().trim().max(2000).optional(),
   purpose: tripPurpose.optional(),
 });
 
 export const maintenanceUpdateSchema = maintenanceCreateSchema.partial().extend({
+  odometerKm: nonNegative.nullable().optional(),
+  nextDueOdometerKm: nonNegative.nullable().optional(),
+  nextDueDate: isoDateString.nullable().optional(),
+  provider: z.string().trim().max(200).nullable().optional(),
+  location: z.string().trim().max(200).nullable().optional(),
+  providerUrl: httpUrlString.nullable().optional(),
+  notes: z.string().trim().max(2000).nullable().optional(),
   purpose: tripPurpose.nullable().optional(),
 });
 

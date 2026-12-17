@@ -18,6 +18,8 @@ export interface MaintenanceRecordInput {
   nextDueOdometerKm?: number;
   nextDueDateMs?: number;
   provider?: string;
+  location?: string;
+  providerUrl?: string;
   notes?: string;
 }
 

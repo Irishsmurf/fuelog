@@ -422,6 +422,8 @@ Retrieve a list of your maintenance logs, ordered by newest first.
           "nextDueOdometerKm": 62000,
           "nextDueDate": "2027-06-15T00:00:00.000Z",
           "provider": "Main Street Garage",
+          "location": "Dublin",
+          "providerUrl": "https://maps.google.com/?q=Main+Street+Garage",
           "notes": "5W-30 synthetic",
           "purpose": "business",
           "timestamp": "2026-06-15T10:00:00.000Z"
@@ -454,7 +456,7 @@ Create a new vehicle maintenance log entry. The referenced `vehicleId` must belo
 *   **Required Scope:** `write:vehicles`
 *   **Request Body:**
     *   `vehicleId` (string, required): ID of an owned vehicle (1–128 characters).
-    *   `category` (string, required): One of `oil_change`, `tyres`, `brakes`, `service`, `inspection`, `battery`, `insurance`, `tax`, `repair`, `other`.
+    *   `category` (string, required): One of `oil_change`, `tyres`, `brakes`, `service`, `inspection`, `battery`, `insurance`, `tax`, `repair`, `upkeep`, `accessories`, `other`.
     *   `title` (string, required): Short title (1–200 characters).
     *   `cost` (number, required, ≥ 0): Total cost **in your home currency**.
     *   `timestamp` (string, optional): ISO 8601 date of the maintenance event. Defaults to current time.
@@ -465,6 +467,8 @@ Create a new vehicle maintenance log entry. The referenced `vehicleId` must belo
     *   `nextDueOdometerKm` (number, optional, ≥ 0): Target odometer reading for next service reminder.
     *   `nextDueDate` (string, optional): ISO 8601 date for next service reminder.
     *   `provider` (string, optional, ≤ 200 characters): Garage or provider name.
+    *   `location` (string, optional, ≤ 200 characters): Town, suburb, or area of the provider.
+    *   `providerUrl` (string, optional, ≤ 1000 characters): Valid `http://` or `https://` website or Google Maps link.
     *   `notes` (string, optional, ≤ 2000 characters): Additional notes.
     *   `purpose` (string, optional): Trip purpose tag (`personal`, `business`, or `commute`).
 *   **Response:** `201 Created`
@@ -491,7 +495,7 @@ Update an existing maintenance log entry.
       }'
     ```
 *   **Required Scope:** `write:vehicles`
-*   **Request Body:** Any subset of the Create Maintenance Log fields. Set `"purpose": null` to clear an existing `purpose` tag. Empty bodies or unknown-only payloads return `400`. Reassigning `vehicleId` verifies ownership of the target vehicle.
+*   **Request Body:** Any subset of the Create Maintenance Log fields. Pass `null` to clear optional fields (`odometerKm`, `nextDueOdometerKm`, `nextDueDate`, `provider`, `location`, `providerUrl`, `notes`, `purpose`). Empty bodies or unknown-only payloads return `400`. Reassigning `vehicleId` verifies ownership of the target vehicle.
 *   **Response:** `200 OK`
     ```json
     {

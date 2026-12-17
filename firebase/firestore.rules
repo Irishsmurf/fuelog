@@ -60,7 +60,7 @@ service cloud.firestore {
       return d.userId is string
         && d.vehicleId is string && d.vehicleId.size() > 0 && d.vehicleId.size() <= 128
         && d.title is string && d.title.size() > 0 && d.title.size() <= 200
-        && d.category in ['oil_change', 'tyres', 'brakes', 'service', 'inspection', 'battery', 'insurance', 'tax', 'repair', 'other']
+        && d.category in ['oil_change', 'tyres', 'brakes', 'service', 'inspection', 'battery', 'insurance', 'tax', 'repair', 'upkeep', 'accessories', 'other']
         && d.cost is number && d.cost >= 0
         && (!d.keys().hasAny(['odometerKm']) || (d.odometerKm is number && d.odometerKm >= 0))
         && (!d.keys().hasAny(['nextDueOdometerKm']) || (d.nextDueOdometerKm is number && d.nextDueOdometerKm >= 0))
@@ -69,6 +69,8 @@ service cloud.firestore {
         && (!d.keys().hasAny(['exchangeRate']) || (d.exchangeRate is number && d.exchangeRate > 0))
         && optString(d, 'currency') && optString(d, 'homeCurrency')
         && (!d.keys().hasAny(['provider']) || (d.provider is string && d.provider.size() <= 200))
+        && (!d.keys().hasAny(['location']) || (d.location is string && d.location.size() <= 200))
+        && (!d.keys().hasAny(['providerUrl']) || (d.providerUrl is string && d.providerUrl.size() <= 1000 && d.providerUrl.matches('^https?://[^\\s]+$')))
         && (!d.keys().hasAny(['notes']) || (d.notes is string && d.notes.size() <= 2000))
         && optString(d, 'receiptUrl') && optString(d, 'receiptThumbUrl')
         && (!d.keys().hasAny(['source']) || d.source in ['app', 'import', 'api', 'mcp'])

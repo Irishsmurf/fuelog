@@ -118,6 +118,7 @@ import {
   fetchMaintenanceRecords,
   isValidDocId,
   parseOptionalTimestamp,
+  toMaintenanceRecordInput,
 } from '../maintenanceData.js';
 import { getAdminDb } from '../firebase-admin.js';
 
@@ -682,5 +683,86 @@ describe('MCP maintenance tools', () => {
     });
     expect(odoPreloaded).toEqual({ v1: 42000 });
     expect(state.maintenanceGetCount).toBe(1);
+  });
+
+  it('supports upkeep/accessories, location, and providerUrl across MCP tools and mapper', async () => {
+    const tools = captureMaintenanceTools(['write:vehicles']);
+
+    const badUrl = await tools.log_maintenance.fn({
+      vehicleId: 'v1',
+      category: 'upkeep',
+      title: 'Car Wash',
+      cost: 15,
+      providerUrl: 'javascript:alert(1)',
+    });
+    expect(badUrl.isError).toBe(true);
+
+    const created = await tools.log_maintenance.fn({
+      vehicleId: 'v1',
+      category: 'upkeep',
+      title: 'Car Wash',
+      cost: 15,
+      provider: 'Long Mile Motors',
+      location: ' Kilmainham ',
+      providerUrl: ' https://www.google.com/maps/place/Long+Mile+Motors ',
+      notes: '   ',
+    });
+    expect(created.isError).toBeUndefined();
+    expect(state.addedMaintenance[0]).toMatchObject({
+      category: 'upkeep',
+      location: 'Kilmainham',
+      providerUrl: 'https://www.google.com/maps/place/Long+Mile+Motors',
+    });
+    expect(state.addedMaintenance[0]).not.toHaveProperty('notes');
+
+    state.maintenanceLogs = {
+      m1: {
+        userId: 'u1',
+        vehicleId: 'v1',
+        category: 'accessories',
+        title: 'Wiper Blades',
+        cost: 20,
+      },
+    };
+    const badEditUrl = await tools.edit_maintenance_log.fn({
+      logId: 'm1',
+      providerUrl: 'not-a-url',
+    });
+    expect(badEditUrl.isError).toBe(true);
+
+    const cleared = await tools.edit_maintenance_log.fn({
+      logId: 'm1',
+      category: 'accessories',
+      location: null,
+      providerUrl: null,
+    });
+    expect(cleared.isError).toBeUndefined();
+    expect(FieldValue.delete().isEqual(state.updatedMaintenance[0].data.location as FieldValue)).toBe(true);
+    expect(FieldValue.delete().isEqual(state.updatedMaintenance[0].data.providerUrl as FieldValue)).toBe(true);
+
+    const mapped = toMaintenanceRecordInput('m-map', {
+      vehicleId: 'v1',
+      category: 'upkeep',
+      title: 'Wash',
+      cost: 10,
+      location: ' Dublin ',
+      providerUrl: 'https://example.com/wash',
+      timestamp: ts('2026-12-01T10:00:00Z'),
+    });
+    expect(mapped).toMatchObject({
+      location: 'Dublin',
+      providerUrl: 'https://example.com/wash',
+    });
+
+    const mappedBadUrl = toMaintenanceRecordInput('m-map-bad', {
+      vehicleId: 'v1',
+      category: 'accessories',
+      title: 'Wipers',
+      cost: 15,
+      providerUrl: 'javascript:alert(1)',
+      timestamp: ts('2026-12-01T10:00:00Z'),
+    });
+    expect(mappedBadUrl).not.toBeNull();
+    expect(mappedBadUrl).not.toHaveProperty('providerUrl');
   });
 });

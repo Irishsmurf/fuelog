@@ -43,9 +43,26 @@ export const MAINTENANCE_CATEGORIES = [
   'insurance',
   'tax',
   'repair',
+  'upkeep',
+  'accessories',
   'other',
 ] as const;
 export type MaintenanceCategory = (typeof MAINTENANCE_CATEGORIES)[number];
+
+const HTTP_URL_RE = /^https?:\/\/([^/\s?#]+)(?:[/?#]\S*)?$/;
+
+/** Returns `true` when `value` is a syntactically valid `http:` or `https:` URL with no whitespace. */
+export function isValidHttpUrl(value: string): boolean {
+  if (typeof value !== 'string' || !value || /\s/.test(value)) return false;
+  const match = HTTP_URL_RE.exec(value);
+  if (!match) return false;
+  const authority = match[1];
+  const hostPort = authority.includes('@') ? (authority.split('@').pop() ?? '') : authority;
+  const host = hostPort.startsWith('[')
+    ? hostPort.slice(1, hostPort.indexOf(']') > 0 ? hostPort.indexOf(']') : 0)
+    : hostPort.split(':')[0];
+  return host.length > 0 && !host.startsWith('.') && !host.endsWith('.');
+}
 
 const finite = z.number().finite();
 
@@ -100,6 +117,12 @@ export const createMaintenanceLogSchema = <TS extends z.ZodType>(timestamp: TS) 
     nextDueOdometerKm: finite.nonnegative().optional(),
     nextDueDate: timestamp.optional(),
     provider: z.string().max(200).optional(),
+    location: z.string().max(200).optional(),
+    providerUrl: z
+      .string()
+      .max(1000)
+      .refine(isValidHttpUrl, { message: 'Expected a valid http(s) URL' })
+      .optional(),
     notes: z.string().max(2000).optional(),
     receiptUrl: z.string().optional(),
     receiptThumbUrl: z.string().optional(),

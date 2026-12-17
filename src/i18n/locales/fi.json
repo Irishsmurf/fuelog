@@ -758,6 +758,8 @@
       "insurance": "Vakuutus",
       "tax": "Ajoneuvovero",
       "repair": "Korjaus",
+      "upkeep": "Pesu ja ylläpito",
+      "accessories": "Tarvikkeet",
       "other": "Muu"
     },
     "form": {
@@ -771,6 +773,10 @@
       "odometerHint": "Viimeksi kirjattu: {{value}} {{unit}}",
       "provider": "Korjaamo / Palveluntarjoaja",
       "providerPlaceholder": "esim. Autohuolto Virtanen",
+      "location": "Sijainti",
+      "locationPlaceholder": "esim. Helsinki, Kamppi",
+      "providerUrl": "Palvelun / Kartan linkki",
+      "providerUrlPlaceholder": "https://maps.google.com/...",
       "notes": "Muistiinpanot",
       "notesPlaceholder": "Vaihdetut osat, laskun viite, takuu...",
       "nextDueSection": "Seuraava muistutus (valinnainen)",
@@ -787,6 +793,7 @@
       "saving": "Tallennetaan...",
       "cancel": "Peruuta",
       "validationError": "Valitse ajoneuvo, anna otsikko ja syötä kustannukselle sekä matkamittarille luvut, jotka ovat vähintään 0.",
+      "invalidUrl": "Anna kelvollinen http(s)-osoite palveluntarjoajan linkiksi.",
       "saveError": "Huoltomerkinnän tallennus epäonnistui. Yritä uudelleen.",
       "close": "Sulje"
     },
@@ -796,7 +803,8 @@
       "deleteConfirm": "Poistetaanko tämä huoltomerkintä? Toimintoa ei voi peruuttaa.",
       "viewReceipt": "Näytä kuitti",
       "dueAt": "Seuraava huolto: {{target}}",
-      "odometerAt": "{{value}} {{unit}}"
+      "odometerAt": "{{value}} {{unit}}",
+      "openLink": "Näytä sijainti"
     },
     "messages": {
       "savedSuccess": "Huoltomerkintä tallennettu!",

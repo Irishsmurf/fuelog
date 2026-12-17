@@ -758,6 +758,8 @@
       "insurance": "Insurance",
       "tax": "Road Tax",
       "repair": "Repair",
+      "upkeep": "Upkeep & Wash",
+      "accessories": "Accessories",
       "other": "Other"
     },
     "form": {
@@ -771,6 +773,10 @@
       "odometerHint": "Last recorded: {{value}} {{unit}}",
       "provider": "Workshop / Provider",
       "providerPlaceholder": "e.g. Joe's Auto Care",
+      "location": "Location",
+      "locationPlaceholder": "e.g. Dublin, Kimmage",
+      "providerUrl": "Provider / Maps Link",
+      "providerUrlPlaceholder": "https://maps.google.com/...",
       "notes": "Notes",
       "notesPlaceholder": "Parts replaced, invoice ref, warranty...",
       "nextDueSection": "Next Due Reminder (optional)",
@@ -787,6 +793,7 @@
       "saving": "Saving...",
       "cancel": "Cancel",
       "validationError": "Please select a vehicle, enter a title, and use non-negative cost and odometer values.",
+      "invalidUrl": "Please enter a valid http(s) URL for the provider link.",
       "saveError": "Failed to save service record. Please try again.",
       "close": "Close"
     },
@@ -796,7 +803,8 @@
       "deleteConfirm": "Delete this maintenance record? This action cannot be undone.",
       "viewReceipt": "View receipt",
       "dueAt": "Next due: {{target}}",
-      "odometerAt": "{{value}} {{unit}}"
+      "odometerAt": "{{value}} {{unit}}",
+      "openLink": "View location"
     },
     "messages": {
       "savedSuccess": "Service record saved!",

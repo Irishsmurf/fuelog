@@ -3,7 +3,14 @@ import { useTranslation } from 'react-i18next';
 import { Link, useInRouterContext } from 'react-router-dom';
 import { Timestamp } from 'firebase/firestore';
 import { ChevronDown } from 'lucide-react';
-import { KM_PER_MILE, MAINTENANCE_CATEGORIES, TRIP_PURPOSES, type DistanceUnit, type TripPurpose } from '@fuelog/core';
+import {
+  KM_PER_MILE,
+  MAINTENANCE_CATEGORIES,
+  TRIP_PURPOSES,
+  isValidHttpUrl,
+  type DistanceUnit,
+  type TripPurpose,
+} from '@fuelog/core';
 import { pickDefaultVehicle } from '../../data/vehicles';
 import type { MaintenanceLogUpdate, NewMaintenanceLog } from '../../data/maintenance';
 import { deleteReceipt, uploadReceipt } from '../../firebase/storageService';
@@ -261,6 +268,12 @@ export default function ServiceLogForm({
   const [provider, setProvider] = useState<string>(() =>
     typeof editingLog?.provider === 'string' ? editingLog.provider : '',
   );
+  const [location, setLocation] = useState<string>(() =>
+    typeof editingLog?.location === 'string' ? editingLog.location : '',
+  );
+  const [providerUrl, setProviderUrl] = useState<string>(() =>
+    typeof editingLog?.providerUrl === 'string' ? editingLog.providerUrl : '',
+  );
   const [notes, setNotes] = useState<string>(() =>
     typeof editingLog?.notes === 'string' ? editingLog.notes : '',
   );
@@ -355,7 +368,17 @@ export default function ServiceLogForm({
     const parsedNextDate = nextDateTrimmed !== '' ? parseYmdLocal(nextDateTrimmed) : undefined;
 
     const trimmedProvider = provider.trim();
+    const trimmedLocation = location.trim();
+    const trimmedProviderUrl = providerUrl.trim();
     const trimmedNotes = notes.trim();
+
+    if (
+      trimmedProviderUrl !== '' &&
+      (trimmedProviderUrl.length > 1000 || !isValidHttpUrl(trimmedProviderUrl))
+    ) {
+      setError(t('maintenance.form.invalidUrl'));
+      return;
+    }
 
     const isAllowedVehicle =
       activeVehicles.some((v) => v.id === vehicleId) ||
@@ -374,6 +397,7 @@ export default function ServiceLogForm({
       (nextOdoTrimmed !== '' && (!Number.isFinite(parsedNextOdo) || (parsedNextOdo ?? -1) < 0)) ||
       (nextDateTrimmed !== '' && !parsedNextDate) ||
       trimmedProvider.length > 200 ||
+      trimmedLocation.length > 200 ||
       trimmedNotes.length > 2000
     ) {
       setError(t('maintenance.form.validationError'));
@@ -426,6 +450,16 @@ export default function ServiceLogForm({
         } else if (editingLog.provider !== undefined) {
           updates.provider = null;
         }
+        if (trimmedLocation) {
+          updates.location = trimmedLocation;
+        } else if (editingLog.location !== undefined) {
+          updates.location = null;
+        }
+        if (trimmedProviderUrl) {
+          updates.providerUrl = trimmedProviderUrl;
+        } else if (editingLog.providerUrl !== undefined) {
+          updates.providerUrl = null;
+        }
         if (trimmedNotes) {
           updates.notes = trimmedNotes;
         } else if (editingLog.notes !== undefined) {
@@ -473,6 +507,8 @@ export default function ServiceLogForm({
           ...(parsedNextOdo !== undefined ? { nextDueOdometerKm: toKm(parsedNextOdo) } : {}),
           ...(parsedNextDate ? { nextDueDate: Timestamp.fromDate(parsedNextDate) } : {}),
           ...(trimmedProvider ? { provider: trimmedProvider } : {}),
+          ...(trimmedLocation ? { location: trimmedLocation } : {}),
+          ...(trimmedProviderUrl ? { providerUrl: trimmedProviderUrl } : {}),
           ...(trimmedNotes ? { notes: trimmedNotes } : {}),
           ...(purpose ? { purpose } : {}),
           ...(uploadedReceiptUrl ? { receiptUrl: uploadedReceiptUrl } : {}),
@@ -486,6 +522,8 @@ export default function ServiceLogForm({
           setIsDateTouched(false);
           setOdometer('');
           setProvider('');
+          setLocation('');
+          setProviderUrl('');
           setNotes('');
           setNextDueOdometer('');
           setNextDueDate('');
@@ -736,6 +774,40 @@ export default function ServiceLogForm({
           placeholder={t('maintenance.form.providerPlaceholder')}
           className="nocturne-input"
         />
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label htmlFor="maintenance-location" className="nocturne-label">
+            {t('maintenance.form.location')}
+          </label>
+          <input
+            type="text"
+            id="maintenance-location"
+            value={location}
+            onChange={(e) => setLocation(e.target.value)}
+            maxLength={200}
+            disabled={isSaving}
+            placeholder={t('maintenance.form.locationPlaceholder')}
+            className="nocturne-input"
+          />
+        </div>
+
+        <div>
+          <label htmlFor="maintenance-providerUrl" className="nocturne-label">
+            {t('maintenance.form.providerUrl')}
+          </label>
+          <input
+            type="url"
+            id="maintenance-providerUrl"
+            value={providerUrl}
+            onChange={(e) => setProviderUrl(e.target.value)}
+            maxLength={1000}
+            disabled={isSaving}
+            placeholder={t('maintenance.form.providerUrlPlaceholder')}
+            className="nocturne-input"
+          />
+        </div>
       </div>
 
       <TripPurposePills

@@ -758,6 +758,8 @@
       "insurance": "자동차 보험",
       "tax": "자동차세",
       "repair": "수리",
+      "upkeep": "세차 및 관리",
+      "accessories": "액세서리",
       "other": "기타"
     },
     "form": {
@@ -771,6 +773,10 @@
       "odometerHint": "최근 기록: {{value}} {{unit}}",
       "provider": "정비소 / 업체",
       "providerPlaceholder": "예: 김씨네 자동차 정비",
+      "location": "위치",
+      "locationPlaceholder": "예: 서울 강남구",
+      "providerUrl": "업체 / 지도 링크",
+      "providerUrlPlaceholder": "https://maps.google.com/...",
       "notes": "메모",
       "notesPlaceholder": "교체 부품, 영수증 번호, 보증 정보...",
       "nextDueSection": "다음 정비 알림 (선택 사항)",
@@ -787,6 +793,7 @@
       "saving": "저장 중...",
       "cancel": "취소",
       "validationError": "차량을 선택하고 제목을 입력하며 비용과 주행거리에 0 이상의 값을 입력하세요.",
+      "invalidUrl": "업체 링크에 유효한 http(s) URL을 입력하세요.",
       "saveError": "정비 기록을 저장하지 못했습니다. 다시 시도하세요.",
       "close": "닫기"
     },
@@ -796,7 +803,8 @@
       "deleteConfirm": "이 정비 기록을 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.",
       "viewReceipt": "영수증 보기",
       "dueAt": "다음 예정: {{target}}",
-      "odometerAt": "{{value}} {{unit}}"
+      "odometerAt": "{{value}} {{unit}}",
+      "openLink": "위치 보기"
     },
     "messages": {
       "savedSuccess": "정비 기록이 저장되었습니다!",

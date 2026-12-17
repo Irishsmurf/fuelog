@@ -344,7 +344,8 @@
       "makeDefault": "Sett som standard",
       "archive": "Arkiver",
       "restore": "Gjenopprett",
-      "delete": "Slett"
+      "delete": "Slett",
+      "service": "Service"
     },
     "vehicleForm": {
       "nickname": "Kallenavn / Navn",
@@ -596,6 +597,17 @@
       "savePerMonth": "Spar ~{{savings}}/mnd",
       "stationVsAvg": "{{avg}}/L over {{visits}} fyllinger (snitt {{overall}}/L)",
       "viewStationLogs": "Se stasjon"
+    },
+    "tco": {
+      "sectionTitle": "Totalkostnad (TCO)",
+      "fuelShare": "Drivstoff",
+      "maintenanceShare": "Vedlikehold",
+      "combinedTotal": "Samlet forbruk",
+      "costPerDistance": "{{amount}} / {{unit}}",
+      "openMaintenance": "Administrer service",
+      "urgentBannerOverdue": "{{count}} forfalt(e) servicepåminnelse(r) i garasjen din",
+      "urgentBannerDueSoon": "{{count}} servicepåminnelse(r) forfaller snart",
+      "viewReminders": "Se påminnelser"
     }
   },
   "installPrompt": {
@@ -651,5 +663,92 @@
     "closeDetail": "Lukk stasjonsdetaljer",
     "emptyMap": "Ingen drivstofflogger med posisjonsdata funnet.",
     "loadError": "Kunne ikke laste stedsdata. Prøv igjen."
+  },
+  "maintenance": {
+    "title": "Kjøretøyvedlikehold",
+    "subtitle": "Hold oversikt over service, kommende intervaller og totalkostnader.",
+    "loading": "Laster vedlikeholdsoppføringer...",
+    "loadError": "Kunne ikke laste vedlikeholdsoppføringer. Prøv igjen.",
+    "offlineError": "Du er offline. Kontroller tilkoblingen og prøv igjen.",
+    "logService": "Logg service",
+    "editService": "Rediger service",
+    "emptyState": {
+      "heading": "Ingen serviceoppføringer ennå",
+      "subtext": "Logg et oljeskift, dekkskift eller en kontroll for å følge intervaller og totalkostnad.",
+      "noVehicles": "Legg til et kjøretøy i Profil før du logger vedlikehold."
+    },
+    "filters": {
+      "vehicle": "Kjøretøy",
+      "allVehicles": "Alle kjøretøy",
+      "category": "Kategori",
+      "allCategories": "Alle kategorier"
+    },
+    "reminders": {
+      "title": "Servicepåminnelser",
+      "overdue": "Forfalt",
+      "dueSoon": "Forfaller snart",
+      "upcoming": "Kommende",
+      "kmRemaining": "{{value}} {{unit}} igjen",
+      "kmOverdue": "{{value}} {{unit}} på overtid",
+      "daysRemaining": "Om {{days}} d",
+      "daysOverdue": "{{days}} d på overtid",
+      "dueToday": "Forfaller i dag"
+    },
+    "tco": {
+      "fuel": "Drivstoff",
+      "maintenance": "Vedlikehold",
+      "combined": "Samlet",
+      "costPerUnit": "Kostnad / {{unit}}"
+    },
+    "categories": {
+      "oil_change": "Oljeskift",
+      "tyres": "Dekk",
+      "brakes": "Bremser",
+      "service": "Generell service",
+      "inspection": "EU-kontroll / Inspeksjon",
+      "battery": "Batteri",
+      "insurance": "Forsikring",
+      "tax": "Veiavgift",
+      "repair": "Reparasjon",
+      "other": "Annet"
+    },
+    "form": {
+      "vehicle": "Kjøretøy",
+      "category": "Kategori",
+      "title": "Servicetittel",
+      "titlePlaceholder": "f.eks. Årlig olje- og filterskift",
+      "cost": "Kostnad",
+      "date": "Dato",
+      "odometer": "Kilometerstand",
+      "odometerHint": "Sist registrert: {{value}} {{unit}}",
+      "provider": "Verksted / Leverandør",
+      "providerPlaceholder": "f.eks. Olsen Bilverksted",
+      "notes": "Notater",
+      "notesPlaceholder": "Byttede deler, fakturareferanse, garanti...",
+      "nextDueSection": "Neste påminnelse (valgfritt)",
+      "nextDueOdometer": "Neste kilometerstand",
+      "nextDueDate": "Neste forfallsdato",
+      "presetKm10k": "+10 000 km",
+      "presetMi6k": "+6 000 mi",
+      "presetKm15k": "+15 000 km",
+      "presetMi10k": "+10 000 mi",
+      "preset6Mo": "+6 mnd",
+      "preset1Yr": "+1 år",
+      "receipt": "Kvitteringsbilde",
+      "save": "Lagre service",
+      "saving": "Lagrer...",
+      "cancel": "Avbryt",
+      "validationError": "Velg et kjøretøy, skriv inn en tittel, og bruk tall som er 0 eller høyere for kostnad og kilometerstand.",
+      "saveError": "Kunne ikke lagre serviceoppføringen. Prøv igjen.",
+      "close": "Lukk"
+    },
+    "card": {
+      "edit": "Rediger",
+      "delete": "Slett",
+      "deleteConfirm": "Slett denne vedlikeholdsoppføringen? Denne handlingen kan ikke angres.",
+      "viewReceipt": "Se kvittering",
+      "dueAt": "Neste forfall: {{target}}",
+      "odometerAt": "{{value}} {{unit}}"
+    }
   }
 }

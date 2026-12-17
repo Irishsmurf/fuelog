@@ -5,19 +5,22 @@ import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { useVehicles } from '../data/vehicleHooks';
 import { useLogsSince } from '../data/logHooks';
+import { useMaintenanceLogs } from '../data/maintenanceHooks';
 import { useLifetimeStats, useVehicleComparison } from '../data/statsHooks';
 import { useUserStations } from '../data/placesHooks';
 import { buildTrendChartData, windowStart } from '../data/stats';
 import { useUnits } from '../hooks/useUnits';
 import MonthSummary from '../components/dashboard/MonthSummary';
 import InsightsSection from '../components/dashboard/InsightsSection';
+import TcoAndMaintenanceCard from '../components/dashboard/TcoAndMaintenanceCard';
 import LifetimeStatsCards from '../components/dashboard/LifetimeStatsCards';
 import TrendCharts from '../components/dashboard/TrendCharts';
 import VehicleComparisonChart from '../components/dashboard/VehicleComparisonChart';
-import type { Log, Station, Vehicle } from '../utils/types';
+import type { Log, MaintenanceLog, Station, Vehicle } from '../utils/types';
 
 const MONTHS_BACK = 6;
 const NO_LOGS: Log[] = [];
+const NO_MAINTENANCE_LOGS: MaintenanceLog[] = [];
 const NO_VEHICLES: Vehicle[] = [];
 const NO_STATIONS: Station[] = [];
 
@@ -41,6 +44,7 @@ function DashboardPage(): JSX.Element {
     // Include archived vehicles so InsightsSection filters out their logs from anomaly detection.
     const vehiclesQuery = useVehicles(uid, { includeArchived: true });
     const logsQuery = useLogsSince(uid, since, selectedVehicleId || undefined);
+    const maintenanceQuery = useMaintenanceLogs(uid, selectedVehicleId || undefined);
     const lifetimeQuery = useLifetimeStats(uid, selectedVehicleId || undefined);
     const allVehicles = vehiclesQuery.data ?? NO_VEHICLES;
     const activeVehicles = useMemo(
@@ -50,6 +54,8 @@ function DashboardPage(): JSX.Element {
     const comparisonQuery = useVehicleComparison(uid, activeVehicles);
 
     const logs = logsQuery.data ?? NO_LOGS;
+    const maintenanceLogs = maintenanceQuery.data ?? NO_MAINTENANCE_LOGS;
+    const safeVehicles = !vehiclesQuery.isPending ? allVehicles : NO_VEHICLES;
     const stationsQuery = useUserStations(uid, logs);
     const stations = stationsQuery.data ?? NO_STATIONS;
     const trendChartData = useMemo(() => buildTrendChartData(logs, efficiencyUnit), [logs, efficiencyUnit]);
@@ -100,10 +106,23 @@ function DashboardPage(): JSX.Element {
             </div>
 
             {logs.length === 0 ? (
-                <div className="bg-gray-50 dark:bg-gray-900/40 border border-gray-100 dark:border-gray-700 rounded-xl p-8 text-center space-y-2">
-                    <p className="text-gray-700 dark:text-gray-300 font-medium">{t('dashboard.emptyState.heading', { defaultValue: 'No fuel logs yet' })}</p>
-                    <p className="text-gray-500 dark:text-gray-400 text-sm">{t('dashboard.emptyState.subtext', { defaultValue: 'Log your first fill-up to see your spending summary here.' })}</p>
-                </div>
+                <>
+                    <div className="bg-gray-50 dark:bg-gray-900/40 border border-gray-100 dark:border-gray-700 rounded-xl p-8 text-center space-y-2">
+                        <p className="text-gray-700 dark:text-gray-300 font-medium">{t('dashboard.emptyState.heading', { defaultValue: 'No fuel logs yet' })}</p>
+                        <p className="text-gray-500 dark:text-gray-400 text-sm">{t('dashboard.emptyState.subtext', { defaultValue: 'Log your first fill-up to see your spending summary here.' })}</p>
+                    </div>
+                    {maintenanceLogs.length > 0 && (
+                        <TcoAndMaintenanceCard
+                            fuelLogs={logs}
+                            maintenanceLogs={maintenanceLogs}
+                            vehicles={safeVehicles}
+                            selectedVehicleId={selectedVehicleId}
+                            lifetimeFuelSummary={lifetimeQuery.data}
+                            currencySymbol={currencySymbol}
+                            distanceUnit={distanceUnit}
+                        />
+                    )}
+                </>
             ) : (
                 <>
                     <MonthSummary logs={logs} monthsBack={MONTHS_BACK} currencySymbol={currencySymbol} theme={theme} />
@@ -119,6 +138,15 @@ function DashboardPage(): JSX.Element {
                             efficiencyLabel={efficiencyLabel}
                         />
                     )}
+                    <TcoAndMaintenanceCard
+                        fuelLogs={logs}
+                        maintenanceLogs={maintenanceLogs}
+                        vehicles={safeVehicles}
+                        selectedVehicleId={selectedVehicleId}
+                        lifetimeFuelSummary={lifetimeQuery.data}
+                        currencySymbol={currencySymbol}
+                        distanceUnit={distanceUnit}
+                    />
                     {lifetimeQuery.data && <LifetimeStatsCards stats={lifetimeQuery.data} currencySymbol={currencySymbol} distanceUnit={distanceUnit} />}
                     {trendChartData.length > 1 && <TrendCharts data={trendChartData} currencySymbol={currencySymbol} theme={theme} efficiencyLabel={efficiencyLabel} />}
                     {comparison.length >= 2 && <VehicleComparisonChart data={comparison} currencySymbol={currencySymbol} theme={theme} efficiencyUnit={efficiencyUnit} efficiencyLabel={efficiencyLabel} />}

@@ -4,7 +4,7 @@ import * as Sentry from '@sentry/react';
 import type { Timestamp, DocumentData } from 'firebase/firestore';
 import { z } from 'zod';
 import {
-  createFuelLogSchema, createApiTokenSchema, vehicleSchema, stationSchema, userProfileSchema,
+  createFuelLogSchema, createApiTokenSchema, createMaintenanceLogSchema, vehicleSchema, stationSchema, userProfileSchema,
 } from '@fuelog/core';
 
 /**
@@ -18,10 +18,12 @@ export const timestampSchema = z.custom<Timestamp>(
 );
 
 export const fuelLogSchema = createFuelLogSchema(timestampSchema);
+export const maintenanceLogSchema = createMaintenanceLogSchema(timestampSchema);
 export const apiTokenSchema = createApiTokenSchema(timestampSchema);
 export { vehicleSchema, stationSchema, userProfileSchema };
 
 export type FuelLogDoc = z.output<typeof fuelLogSchema>;
+export type MaintenanceLogDoc = z.output<typeof maintenanceLogSchema>;
 
 const reported = new Set<string>();
 

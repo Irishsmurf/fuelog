@@ -1,7 +1,31 @@
-import type { JSX } from 'react';
+import type { JSX, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Archive, Car, CheckCircle2, Trash2 } from 'lucide-react';
+import { Link, useInRouterContext } from 'react-router-dom';
+import { Archive, Car, CheckCircle2, Trash2, Wrench } from 'lucide-react';
 import type { Vehicle } from '../../utils/types';
+
+function ServiceLink({
+  to,
+  className,
+  ariaLabel,
+  children,
+}: {
+  to: string;
+  className: string;
+  ariaLabel?: string;
+  children: ReactNode;
+}): JSX.Element {
+  const inRouter = useInRouterContext();
+  return inRouter ? (
+    <Link to={to} className={className} aria-label={ariaLabel}>
+      {children}
+    </Link>
+  ) : (
+    <a href={to} className={className} aria-label={ariaLabel}>
+      {children}
+    </a>
+  );
+}
 
 interface Props {
   vehicle: Vehicle;
@@ -45,19 +69,31 @@ export default function VehicleCard({ vehicle: v, onSetDefault, onToggleArchive,
       </div>
 
       {/* Action Overlay/Bar */}
-      <div className="flex border-t border-gray-50 dark:border-gray-700 divide-x divide-gray-50 dark:divide-gray-700">
+      <div className="grid grid-cols-2 sm:flex border-t border-gray-50 dark:border-gray-700 divide-x divide-y sm:divide-y-0 divide-gray-50 dark:divide-gray-700">
         {!v.isArchived && !v.isDefault && (
           <button
             onClick={() => onSetDefault(v)}
-            className="flex-1 py-3 text-[10px] font-bold uppercase tracking-wider text-gray-500 hover:text-brand-primary hover:bg-brand-primary/5 transition-all flex items-center justify-center space-x-1.5"
+            className="sm:flex-1 py-3 px-2 text-[10px] font-bold uppercase tracking-wider text-gray-500 hover:text-brand-primary hover:bg-brand-primary/5 transition-all flex items-center justify-center space-x-1.5"
           >
             <CheckCircle2 size={12} />
             <span>{t('profile.vehicleCard.makeDefault')}</span>
           </button>
         )}
+        <ServiceLink
+          to={`/maintenance?vehicleId=${encodeURIComponent(v.id)}`}
+          ariaLabel={
+            typeof v.name === 'string' && v.name
+              ? `${t('profile.vehicleCard.service')} — ${v.name}`
+              : t('profile.vehicleCard.service')
+          }
+          className="sm:flex-1 py-3 px-2 text-[10px] font-bold uppercase tracking-wider text-gray-500 hover:text-brand-primary hover:bg-brand-primary/5 transition-all flex items-center justify-center space-x-1.5"
+        >
+          <Wrench size={12} aria-hidden="true" />
+          <span>{t('profile.vehicleCard.service')}</span>
+        </ServiceLink>
         <button
           onClick={() => onToggleArchive(v)}
-          className="flex-1 py-3 text-[10px] font-bold uppercase tracking-wider text-gray-500 hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-900/10 transition-all flex items-center justify-center space-x-1.5"
+          className="sm:flex-1 py-3 px-2 text-[10px] font-bold uppercase tracking-wider text-gray-500 hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-900/10 transition-all flex items-center justify-center space-x-1.5"
           title={v.isArchived ? t('profile.vehicleCard.restore') : t('profile.vehicleCard.archive')}
         >
           <Archive size={12} />
@@ -65,7 +101,7 @@ export default function VehicleCard({ vehicle: v, onSetDefault, onToggleArchive,
         </button>
         <button
           onClick={() => onDelete(v.id)}
-          className="flex-1 py-3 text-[10px] font-bold uppercase tracking-wider text-gray-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/10 transition-all flex items-center justify-center space-x-1.5"
+          className="sm:flex-1 py-3 px-2 text-[10px] font-bold uppercase tracking-wider text-gray-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/10 transition-all flex items-center justify-center space-x-1.5"
         >
           <Trash2 size={12} />
           <span>{t('profile.vehicleCard.delete')}</span>

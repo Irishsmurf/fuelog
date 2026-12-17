@@ -12,8 +12,8 @@ interface ApiToken {
 }
 
 import type { z } from 'zod';
-import type { VehicleFuelType } from '@fuelog/core';
-import type { fuelLogSchema, vehicleSchema, stationSchema } from '../firebase/converters';
+import type { VehicleFuelType, MaintenanceCategory } from '@fuelog/core';
+import type { fuelLogSchema, maintenanceLogSchema, vehicleSchema, stationSchema } from '../firebase/converters';
 
 // Persisted document types are derived from the shared @fuelog/core schemas
 // (see src/firebase/converters.ts), so types and runtime validation can't drift.
@@ -28,6 +28,13 @@ interface Log extends FuelLogData {
 type Vehicle = z.output<typeof vehicleSchema> & { id: string };
 
 type Station = z.output<typeof stationSchema> & { id: string };
+
+/** A vehicle maintenance/service log as stored in Firestore. */
+type MaintenanceLogData = z.output<typeof maintenanceLogSchema>;
+
+interface MaintenanceLog extends MaintenanceLogData {
+    id: string;
+}
 
 // Defines the structure of data points prepared specifically for the Recharts library
 interface ChartDataPoint {
@@ -58,4 +65,18 @@ interface EditFormData {
 type ViewMode = 'table' | 'cards';
 
 
-export type { FuelLogData, Log, ChartDataPoint, ViewMode, EditFormData, EditingLogState, Vehicle, VehicleFuelType, ApiToken, Station };
+export type {
+    FuelLogData,
+    Log,
+    ChartDataPoint,
+    ViewMode,
+    EditFormData,
+    EditingLogState,
+    Vehicle,
+    VehicleFuelType,
+    ApiToken,
+    Station,
+    MaintenanceCategory,
+    MaintenanceLogData,
+    MaintenanceLog,
+};

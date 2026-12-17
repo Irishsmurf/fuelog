@@ -344,7 +344,8 @@
       "makeDefault": "Définir par Défaut",
       "archive": "Archiver",
       "restore": "Restaurer",
-      "delete": "Supprimer"
+      "delete": "Supprimer",
+      "service": "Entretien"
     },
     "vehicleForm": {
       "nickname": "Surnom / Nom",
@@ -596,6 +597,17 @@
       "savePerMonth": "Économisez ~{{savings}}/mois",
       "stationVsAvg": "{{avg}}/L sur {{visits}} pleins (moy. {{overall}}/L)",
       "viewStationLogs": "Voir la station"
+    },
+    "tco": {
+      "sectionTitle": "Coût total de possession",
+      "fuelShare": "Carburant",
+      "maintenanceShare": "Entretien",
+      "combinedTotal": "Dépenses combinées",
+      "costPerDistance": "{{amount}} / {{unit}}",
+      "openMaintenance": "Gérer l'entretien",
+      "urgentBannerOverdue": "{{count}} rappel(s) d'entretien en retard pour votre garage",
+      "urgentBannerDueSoon": "{{count}} rappel(s) d'entretien à venir bientôt",
+      "viewReminders": "Voir les rappels"
     }
   },
   "installPrompt": {
@@ -651,5 +663,92 @@
     "closeDetail": "Fermer les détails de la station",
     "emptyMap": "Aucune entrée de carburant avec des données de localisation trouvée.",
     "loadError": "Échec du chargement des données de lieux. Veuillez réessayer."
+  },
+  "maintenance": {
+    "title": "Entretien du Véhicule",
+    "subtitle": "Suivez vos entretiens, les échéances à venir et le coût total de possession.",
+    "loading": "Chargement des dossiers d'entretien...",
+    "loadError": "Échec du chargement des entretiens. Veuillez réessayer.",
+    "offlineError": "Vous êtes hors ligne. Vérifiez votre connexion et réessayez.",
+    "logService": "Ajouter un entretien",
+    "editService": "Modifier l'entretien",
+    "emptyState": {
+      "heading": "Aucun entretien enregistré",
+      "subtext": "Enregistrez une vidange, une permutation de pneus ou un contrôle pour suivre vos échéances et votre coût total.",
+      "noVehicles": "Ajoutez un véhicule dans votre Profil avant d'enregistrer un entretien."
+    },
+    "filters": {
+      "vehicle": "Véhicule",
+      "allVehicles": "Tous les Véhicules",
+      "category": "Catégorie",
+      "allCategories": "Toutes les Catégories"
+    },
+    "reminders": {
+      "title": "Rappels d'entretien",
+      "overdue": "En retard",
+      "dueSoon": "Bientôt dû",
+      "upcoming": "À venir",
+      "kmRemaining": "Reste {{value}} {{unit}}",
+      "kmOverdue": "{{value}} {{unit}} de retard",
+      "daysRemaining": "Dans {{days}} j",
+      "daysOverdue": "Retard {{days}} j",
+      "dueToday": "Dû aujourd'hui"
+    },
+    "tco": {
+      "fuel": "Carburant",
+      "maintenance": "Entretien",
+      "combined": "Combiné",
+      "costPerUnit": "Coût / {{unit}}"
+    },
+    "categories": {
+      "oil_change": "Vidange",
+      "tyres": "Pneus",
+      "brakes": "Freins",
+      "service": "Révision générale",
+      "inspection": "Contrôle technique",
+      "battery": "Batterie",
+      "insurance": "Assurance",
+      "tax": "Taxe routière",
+      "repair": "Réparation",
+      "other": "Autre"
+    },
+    "form": {
+      "vehicle": "Véhicule",
+      "category": "Catégorie",
+      "title": "Intitulé de l'entretien",
+      "titlePlaceholder": "ex. Vidange et filtre annuels",
+      "cost": "Coût",
+      "date": "Date",
+      "odometer": "Compteur",
+      "odometerHint": "Dernier relevé : {{value}} {{unit}}",
+      "provider": "Garage / Prestataire",
+      "providerPlaceholder": "ex. Garage Dupont",
+      "notes": "Notes",
+      "notesPlaceholder": "Pièces remplacées, réf. facture, garantie...",
+      "nextDueSection": "Prochain rappel (facultatif)",
+      "nextDueOdometer": "Prochain kilométrage",
+      "nextDueDate": "Prochaine date d'échéance",
+      "presetKm10k": "+10 000 km",
+      "presetMi6k": "+6 000 mi",
+      "presetKm15k": "+15 000 km",
+      "presetMi10k": "+10 000 mi",
+      "preset6Mo": "+6 mois",
+      "preset1Yr": "+1 an",
+      "receipt": "Photo du Reçu",
+      "save": "Enregistrer l'entretien",
+      "saving": "Enregistrement...",
+      "cancel": "Annuler",
+      "validationError": "Veuillez sélectionner un véhicule, saisir un intitulé et indiquer des valeurs positives ou nulles pour le coût et le compteur.",
+      "saveError": "Échec de l'enregistrement de l'entretien. Veuillez réessayer.",
+      "close": "Fermer"
+    },
+    "card": {
+      "edit": "Modifier",
+      "delete": "Supprimer",
+      "deleteConfirm": "Supprimer cet entretien ? Cette action est irréversible.",
+      "viewReceipt": "Voir le reçu",
+      "dueAt": "Prochaine échéance : {{target}}",
+      "odometerAt": "{{value}} {{unit}}"
+    }
   }
 }

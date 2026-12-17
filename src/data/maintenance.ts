@@ -1,7 +1,6 @@
 // Maintenance-log reads and writes. Pure Firestore access (no React) so it
 // can be unit-tested and shared by hooks (see maintenanceHooks.ts).
 import {
-  addDoc,
   collection,
   deleteDoc,
   deleteField,
@@ -9,6 +8,7 @@ import {
   getDocs,
   orderBy,
   query,
+  setDoc,
   updateDoc,
   where,
   type QueryConstraint,
@@ -79,34 +79,51 @@ export async function fetchMaintenanceLogs(
 
 /**
  * Adds a new maintenance log, stripping `undefined` values and stamping
- * `source: 'app'` and `schemaVersion`. Returns the created document ID.
+ * `source: 'app'` and `schemaVersion`. Offline it resolves at once with
+ * `{ id, savedOffline: true }` since Firestore has already queued the write
+ * locally and will sync it on reconnect. Rejects only when an online write fails.
  */
-export async function addMaintenanceLog(record: NewMaintenanceLog): Promise<string> {
+export async function addMaintenanceLog(
+  record: NewMaintenanceLog,
+): Promise<{ id: string; savedOffline: boolean }> {
   const payload = stripUndefined({
     ...record,
     source: 'app' as const,
     schemaVersion: CURRENT_SCHEMA_VERSION,
   });
-  const ref = await addDoc(collection(db, 'maintenanceLogs'), payload);
-  return ref.id;
+  const docRef = doc(collection(db, 'maintenanceLogs'));
+  const pendingWrite = setDoc(docRef, payload);
+  if (!navigator.onLine) {
+    pendingWrite.catch((err) => console.error('Queued maintenance log failed to sync:', err));
+    return { id: docRef.id, savedOffline: true };
+  }
+  await pendingWrite;
+  return { id: docRef.id, savedOffline: false };
 }
 
 /**
  * Updates a maintenance log. `undefined` values are stripped and explicit `null`
  * values on optional fields are converted to `deleteField()` so Firestore rules
  * allow clearing optional fields like `odometerKm`, `nextDueOdometerKm`,
- * `nextDueDate`, `provider`, or `notes`.
+ * `nextDueDate`, `provider`, or `notes`. Offline it resolves at once with
+ * `{ savedOffline: true }` once queued locally.
  */
 export async function updateMaintenanceLog(
   id: string,
   updates: MaintenanceLogUpdate,
-): Promise<void> {
+): Promise<{ savedOffline: boolean }> {
   const payload: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(updates)) {
     if (value === undefined) continue;
     payload[key] = value === null ? deleteField() : value;
   }
-  await updateDoc(doc(db, 'maintenanceLogs', id), payload);
+  const pendingWrite = updateDoc(doc(db, 'maintenanceLogs', id), payload);
+  if (!navigator.onLine) {
+    pendingWrite.catch((err) => console.error('Queued maintenance update failed to sync:', err));
+    return { savedOffline: true };
+  }
+  await pendingWrite;
+  return { savedOffline: false };
 }
 
 /**

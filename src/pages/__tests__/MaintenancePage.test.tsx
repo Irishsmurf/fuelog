@@ -13,6 +13,7 @@ import {
 } from '../../data/maintenance';
 import { fetchLogsSince } from '../../data/logs';
 import { fetchVehicles } from '../../data/vehicles';
+import { deleteReceipt, uploadReceipt } from '../../firebase/storageService';
 import type { Log, MaintenanceLog, Vehicle } from '../../utils/types';
 
 const mockT = vi.hoisted(() =>
@@ -133,9 +134,11 @@ describe('MaintenancePage', () => {
     vi.mocked(fetchVehicles).mockResolvedValue([vehicle('v1'), vehicle('v2', { name: 'Van v2' })]);
     vi.mocked(fetchLogsSince).mockResolvedValue([]);
     vi.mocked(fetchMaintenanceLogs).mockResolvedValue([]);
-    vi.mocked(addMaintenanceLog).mockResolvedValue('m-created');
-    vi.mocked(updateMaintenanceLog).mockResolvedValue(undefined);
+    vi.mocked(addMaintenanceLog).mockResolvedValue({ id: 'm-created', savedOffline: false });
+    vi.mocked(updateMaintenanceLog).mockResolvedValue({ savedOffline: false });
     vi.mocked(deleteMaintenanceLog).mockResolvedValue(undefined);
+    vi.mocked(uploadReceipt).mockResolvedValue('https://example.com/uploaded.jpg');
+    vi.mocked(deleteReceipt).mockResolvedValue(undefined);
   });
 
   it('renders reminders across overdue, due_soon, and upcoming statuses using combined odometer', async () => {
@@ -266,19 +269,31 @@ describe('MaintenancePage', () => {
     expect(screen.queryByText('Winter Tyres')).not.toBeInTheDocument();
     expect(screen.getByText('Brake Pads')).toBeInTheDocument();
 
-    // Filter by vehicle triggers query with vehicleId
+    // Filter by vehicle client-side without refetching
+    fireEvent.change(categorySelect, { target: { value: '' } });
+    expect(screen.getByText('Winter Tyres')).toBeInTheDocument();
     fireEvent.change(vehicleSelect, { target: { value: 'v1' } });
-    await waitFor(() => expect(fetchMaintenanceLogs).toHaveBeenCalledWith('user-1', 'v1'));
+    expect(screen.queryByText('Winter Tyres')).not.toBeInTheDocument();
+    expect(screen.getByText('Brake Pads')).toBeInTheDocument();
+    expect(fetchMaintenanceLogs).toHaveBeenCalledTimes(1);
+    expect(fetchMaintenanceLogs).toHaveBeenCalledWith('user-1', undefined);
   });
 
-  it('pre-filters by ?vehicleId= query parameter inside Router', async () => {
+  it('pre-filters by ?vehicleId= query parameter inside Router client-side', async () => {
+    vi.mocked(fetchMaintenanceLogs).mockResolvedValue([
+      maintLog('m1', { vehicleId: 'v1', title: 'Car 1 Oil' }),
+      maintLog('m2', { vehicleId: 'v2', title: 'Van 2 Tyres' }),
+    ]);
+
     renderPage('/maintenance?vehicleId=v2');
 
-    await waitFor(() => expect(fetchMaintenanceLogs).toHaveBeenCalledWith('user-1', 'v2'));
+    await waitFor(() => expect(fetchMaintenanceLogs).toHaveBeenCalledWith('user-1', undefined));
     const vehicleSelect = (await screen.findByLabelText(
       'maintenance.filters.vehicle',
     )) as HTMLSelectElement;
     expect(vehicleSelect.value).toBe('v2');
+    expect(screen.getByText('Van 2 Tyres')).toBeInTheDocument();
+    expect(screen.queryByText('Car 1 Oil')).not.toBeInTheDocument();
   });
 
   it('renders standalone without Router and reads window.location.search', async () => {
@@ -286,7 +301,7 @@ describe('MaintenancePage', () => {
     window.history.replaceState({}, '', '/maintenance?vehicleId=v2');
     try {
       renderPage();
-      await waitFor(() => expect(fetchMaintenanceLogs).toHaveBeenCalledWith('user-1', 'v2'));
+      await waitFor(() => expect(fetchMaintenanceLogs).toHaveBeenCalledWith('user-1', undefined));
       const vehicleSelect = (await screen.findByLabelText(
         'maintenance.filters.vehicle',
       )) as HTMLSelectElement;
@@ -294,6 +309,22 @@ describe('MaintenancePage', () => {
     } finally {
       window.history.replaceState({}, '', `/${originalSearch}`);
     }
+  });
+
+  it('treats unknown ?vehicleId= as All Vehicles once vehicles finish loading', async () => {
+    vi.mocked(fetchMaintenanceLogs).mockResolvedValue([
+      maintLog('m1', { vehicleId: 'v1', title: 'Car 1 Oil' }),
+      maintLog('m2', { vehicleId: 'v2', title: 'Van 2 Tyres' }),
+    ]);
+
+    renderPage('/maintenance?vehicleId=non-existent-vehicle');
+
+    const vehicleSelect = (await screen.findByLabelText(
+      'maintenance.filters.vehicle',
+    )) as HTMLSelectElement;
+    expect(vehicleSelect.value).toBe('');
+    expect(screen.getByText('Car 1 Oil')).toBeInTheDocument();
+    expect(screen.getByText('Van 2 Tyres')).toBeInTheDocument();
   });
 
   it('creates a service record via MaintenanceSheet with smart presets and mi->km conversion', async () => {
@@ -379,7 +410,9 @@ describe('MaintenancePage', () => {
     });
 
     // Open receipt modal
-    fireEvent.click(screen.getByRole('button', { name: 'maintenance.card.viewReceipt' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'maintenance.card.viewReceipt — Full Brake Job' }),
+    );
     expect(screen.getByRole('dialog', { name: 'logCard.receipt' })).toBeInTheDocument();
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByRole('dialog', { name: 'logCard.receipt' })).not.toBeInTheDocument();
@@ -426,5 +459,223 @@ describe('MaintenancePage', () => {
     await waitFor(() =>
       expect(screen.getByRole('alert')).toHaveTextContent('maintenance.loadError'),
     );
+  });
+
+  it('renders malformed partial maintenance docs safely without NaN/NaN/NaN or runtime throws', async () => {
+    const badDateTimestamp = { toDate: () => new Date('invalid') };
+    const badMillisTimestamp = { toMillis: () => Number.NaN };
+    vi.mocked(fetchMaintenanceLogs).mockResolvedValue([
+      {
+        id: 'm-malformed-1',
+        userId: 'user-1',
+        cost: '120',
+        timestamp: badDateTimestamp,
+        nextDueDate: badMillisTimestamp,
+        category: 'bogus_category',
+        title: undefined,
+        vehicleId: undefined,
+        provider: 42,
+        notes: { bad: true },
+      } as unknown as MaintenanceLog,
+    ]);
+
+    renderPage('/maintenance');
+
+    const card = await screen.findByRole('article');
+    expect(within(card).getByText('N/A')).toBeInTheDocument();
+    expect(within(card).getByText('maintenance.categories.other')).toBeInTheDocument();
+    expect(screen.queryByText(/NaN/)).not.toBeInTheDocument();
+  });
+
+  it('preserves exact odometerKm and nextDueOdometerKm during mi edit round-trip when unrelated fields change', async () => {
+    auth.profile = { homeCurrency: 'USD', distanceUnit: 'mi' };
+    vi.mocked(fetchMaintenanceLogs).mockResolvedValue([
+      maintLog('m-mi', {
+        title: 'Tyre Rotation',
+        cost: 50,
+        notes: 'Initial notes',
+        odometerKm: 50000,
+        nextDueOdometerKm: 60000,
+      }),
+    ]);
+
+    renderPage('/maintenance');
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'maintenance.card.edit Tyre Rotation' }),
+    );
+    const dialog = screen.getByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText('maintenance.form.notes'), {
+      target: { value: 'Updated notes only' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'maintenance.form.save' }));
+
+    await waitFor(() => expect(updateMaintenanceLog).toHaveBeenCalledTimes(1));
+    const updates = vi.mocked(updateMaintenanceLog).mock.calls[0][1];
+    expect(updates.notes).toBe('Updated notes only');
+    expect(updates.odometerKm).toBe(50000);
+    expect(updates.nextDueOdometerKm).toBe(60000);
+  });
+
+  it('allows editing records belonging to archived or deleted vehicles using fallback option and keeps fleet odometer hints when filtered', async () => {
+    vi.mocked(fetchVehicles).mockResolvedValue([
+      vehicle('v1', { name: 'Active Sedan' }),
+      vehicle('v2', { name: 'Van v2' }),
+      vehicle('v-arch', { name: 'Sold Coupe', isArchived: true, isDefault: false }),
+    ]);
+    vi.mocked(fetchLogsSince).mockResolvedValue([
+      fuelLog('f1', { vehicleId: 'v1', odometerKm: 44000 }),
+    ]);
+    vi.mocked(fetchMaintenanceLogs).mockResolvedValue([
+      maintLog('m-deleted-v', {
+        vehicleId: 'v-deleted-99',
+        title: 'Old Vehicle Service',
+        cost: 90,
+      }),
+      maintLog('m-arch-v', {
+        vehicleId: 'v-arch',
+        title: 'Archived Coupe Service',
+        cost: 150,
+      }),
+    ]);
+
+    renderPage('/maintenance');
+
+    // 1. Deleted vehicle fallback option
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'maintenance.card.edit Old Vehicle Service' }),
+    );
+    let dialog = screen.getByRole('dialog');
+    let vehicleSelect = within(dialog).getByLabelText(
+      'maintenance.form.vehicle',
+    ) as HTMLSelectElement;
+    expect(vehicleSelect.value).toBe('v-deleted-99');
+
+    fireEvent.change(within(dialog).getByLabelText('maintenance.form.title'), {
+      target: { value: 'Updated Old Vehicle Service' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'maintenance.form.save' }));
+
+    await waitFor(() => expect(updateMaintenanceLog).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(updateMaintenanceLog).mock.calls[0][1]).toMatchObject({
+      vehicleId: 'v-deleted-99',
+      title: 'Updated Old Vehicle Service',
+    });
+
+    // 2. Archived vehicle fallback option
+    fireEvent.click(
+      screen.getByRole('button', { name: 'maintenance.card.edit Archived Coupe Service' }),
+    );
+    dialog = screen.getByRole('dialog');
+    vehicleSelect = within(dialog).getByLabelText(
+      'maintenance.form.vehicle',
+    ) as HTMLSelectElement;
+    expect(vehicleSelect.value).toBe('v-arch');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'maintenance.form.save' }));
+    await waitFor(() => expect(updateMaintenanceLog).toHaveBeenCalledTimes(2));
+    expect(vi.mocked(updateMaintenanceLog).mock.calls[1][1]).toMatchObject({
+      vehicleId: 'v-arch',
+    });
+
+    // 3. Filtering page to v2 still preserves v1 odometer hint in MaintenanceSheet
+    fireEvent.change(screen.getByLabelText('maintenance.filters.vehicle'), {
+      target: { value: 'v2' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'maintenance.logService' }));
+    dialog = screen.getByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText('maintenance.form.vehicle'), {
+      target: { value: 'v1' },
+    });
+    expect(
+      within(dialog).getByText('maintenance.form.odometerHint(value=44000,unit=km)'),
+    ).toBeInTheDocument();
+  });
+
+  it('surfaces a dismissible error banner if handleDelete fails', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.mocked(fetchMaintenanceLogs).mockResolvedValue([
+      maintLog('m-del-fail', { title: 'Failing Delete' }),
+    ]);
+    vi.mocked(deleteMaintenanceLog).mockRejectedValueOnce(new Error('delete failed'));
+
+    renderPage('/maintenance');
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'maintenance.card.delete Failing Delete' }),
+    );
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('maintenance.loadError');
+
+    fireEvent.click(within(alert).getByRole('button', { name: 'maintenance.form.close' }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    errSpy.mockRestore();
+  });
+
+  it('surfaces a non-blocking warning alert when fuelLogsQuery fails while keeping maintenance records visible', async () => {
+    vi.mocked(fetchLogsSince).mockRejectedValue(new Error('fuel logs unavailable'));
+    vi.mocked(fetchMaintenanceLogs).mockResolvedValue([
+      maintLog('m1', { title: 'Still Visible Service' }),
+    ]);
+
+    renderPage('/maintenance');
+
+    await waitFor(() =>
+      expect(screen.getByText('Still Visible Service')).toBeInTheDocument(),
+    );
+    expect(await screen.findByRole('alert')).toHaveTextContent('history.loadError');
+  });
+
+  it('cleans up newly uploaded receipt if save fails, and cleans up replaced receipt on edit success', async () => {
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.mocked(fetchMaintenanceLogs).mockResolvedValue([
+      maintLog('m-rec', {
+        title: 'Receipt Job',
+        receiptUrl: 'https://example.com/old-receipt.jpg',
+      }),
+    ]);
+
+    renderPage('/maintenance');
+
+    // 1. Create failure cleans up newly uploaded receipt
+    fireEvent.click(await screen.findByRole('button', { name: 'maintenance.logService' }));
+    let dialog = screen.getByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText('maintenance.form.title'), {
+      target: { value: 'Failed Create' },
+    });
+    fireEvent.change(within(dialog).getByLabelText('maintenance.form.cost'), {
+      target: { value: '80' },
+    });
+    const fileInput1 = dialog.querySelector('input[type="file"]') as HTMLInputElement;
+    fireEvent.change(fileInput1, {
+      target: { files: [new File(['img1'], 'new1.jpg', { type: 'image/jpeg' })] },
+    });
+    vi.mocked(uploadReceipt).mockResolvedValueOnce('https://example.com/orphan.jpg');
+    vi.mocked(addMaintenanceLog).mockRejectedValueOnce(new Error('write error'));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'maintenance.form.save' }));
+
+    await waitFor(() =>
+      expect(deleteReceipt).toHaveBeenCalledWith('https://example.com/orphan.jpg'),
+    );
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('maintenance.form.saveError');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'maintenance.form.cancel' }));
+
+    // 2. Edit success with replacement receipt deletes the old receipt
+    vi.mocked(deleteReceipt).mockClear();
+    fireEvent.click(screen.getByRole('button', { name: 'maintenance.card.edit Receipt Job' }));
+    dialog = screen.getByRole('dialog');
+    const fileInput2 = dialog.querySelector('input[type="file"]') as HTMLInputElement;
+    fireEvent.change(fileInput2, {
+      target: { files: [new File(['img2'], 'new2.jpg', { type: 'image/jpeg' })] },
+    });
+    vi.mocked(uploadReceipt).mockResolvedValueOnce('https://example.com/replacement.jpg');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'maintenance.form.save' }));
+
+    await waitFor(() => expect(updateMaintenanceLog).toHaveBeenCalledTimes(1));
+    await waitFor(() =>
+      expect(deleteReceipt).toHaveBeenCalledWith('https://example.com/old-receipt.jpg'),
+    );
+    errSpy.mockRestore();
   });
 });

@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Timestamp } from 'firebase/firestore';
 import DashboardPage from './DashboardPage';
+import TcoAndMaintenanceCard from '../components/dashboard/TcoAndMaintenanceCard';
 import TrendCharts from '../components/dashboard/TrendCharts';
 import VehicleComparisonChart from '../components/dashboard/VehicleComparisonChart';
 import { fetchLogsSince } from '../data/logs';
@@ -407,5 +408,175 @@ describe('DashboardPage', () => {
 
     await waitFor(() => expect(screen.getByText('€80.00')).toBeInTheDocument());
     expect(screen.queryByText(/Failed to load/)).not.toBeInTheDocument();
+  });
+
+  it('uses lifetime getLifetimeStats for Dashboard TCO even alongside 6-month fuel logs', async () => {
+    mockGetLifetimeStats.mockResolvedValue({
+      totalCost: 400,
+      totalLitres: 200,
+      totalDistanceKm: 4000,
+      logCount: 10,
+    });
+    vi.mocked(fetchLogsSince).mockResolvedValue([log('log1', 50, 400, 25)]);
+    vi.mocked(fetchMaintenanceLogs).mockResolvedValue([
+      {
+        id: 'm1',
+        userId: 'user-1',
+        vehicleId: 'v1',
+        timestamp: Timestamp.fromDate(new Date()),
+        category: 'service',
+        title: 'Annual Service',
+        cost: 100,
+      } as unknown as MaintenanceLog,
+    ]);
+
+    renderPage();
+
+    // Lifetime fuel €400 + maintenance €100 = €500 (not 6-month €50 + €100 = €150)
+    await waitFor(() => expect(screen.getByText('€500.00')).toBeInTheDocument());
+    expect(screen.getByText('(80.0%)')).toBeInTheDocument();
+    expect(screen.getByText('(20.0%)')).toBeInTheDocument();
+  });
+
+  it('still renders TcoAndMaintenanceCard below empty fuel notice when 6-month fuel logs are empty but maintenance logs exist', async () => {
+    mockGetLifetimeStats.mockResolvedValue({
+      totalCost: 300,
+      totalLitres: 150,
+      totalDistanceKm: 3000,
+      logCount: 6,
+    });
+    vi.mocked(fetchLogsSince).mockResolvedValue([]);
+    vi.mocked(fetchMaintenanceLogs).mockResolvedValue([
+      {
+        id: 'm1',
+        userId: 'user-1',
+        vehicleId: 'v1',
+        timestamp: Timestamp.fromDate(new Date()),
+        category: 'tyres',
+        title: 'Tyre Change',
+        cost: 100,
+        nextDueDate: Timestamp.fromDate(new Date(Date.now() - 86_400_000)),
+      } as unknown as MaintenanceLog,
+    ]);
+
+    renderPage();
+
+    await waitFor(() => expect(screen.getByText('No fuel logs yet')).toBeInTheDocument());
+    expect(screen.getByText('dashboard.tco.sectionTitle')).toBeInTheDocument();
+    expect(screen.getByText('€400.00')).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('dashboard.tco.urgentBannerOverdue');
+  });
+
+  it('scopes Dashboard TCO, queries, and reminders cleanly when selectedVehicleId changes', async () => {
+    const vehicles = [
+      { id: 'v1', name: 'Car 1', make: 'Toyota', userId: 'user-1', isArchived: false },
+      { id: 'v2', name: 'Car 2', make: 'Ford', userId: 'user-1', isArchived: false },
+    ] as unknown as Vehicle[];
+    const yesterday = Timestamp.fromDate(new Date(Date.now() - 86_400_000));
+    const soon = Timestamp.fromDate(new Date(Date.now() + 5 * 86_400_000));
+
+    vi.mocked(fetchVehicles).mockResolvedValue(vehicles);
+    vi.mocked(fetchLogsSince).mockImplementation(async (_uid, _since, vehicleId) => {
+      if (vehicleId === 'v1') return [{ ...log('l1', 60, 400, 25), vehicleId: 'v1' }];
+      return [
+        { ...log('l1', 60, 400, 25), vehicleId: 'v1' },
+        { ...log('l2', 90, 600, 40), vehicleId: 'v2' },
+      ];
+    });
+    mockGetLifetimeStats.mockImplementation(async (_uid, vehicleId) => {
+      if (vehicleId === 'v1') return { totalCost: 200, totalLitres: 100, totalDistanceKm: 2000, logCount: 4 };
+      return { totalCost: 500, totalLitres: 250, totalDistanceKm: 5000, logCount: 10 };
+    });
+    vi.mocked(fetchMaintenanceLogs).mockImplementation(async (_uid, vehicleId) => {
+      const m1 = {
+        id: 'm1',
+        userId: 'user-1',
+        vehicleId: 'v1',
+        timestamp: Timestamp.fromDate(new Date(Date.now() - 10 * 86_400_000)),
+        category: 'service',
+        title: 'Car 1 Service',
+        cost: 50,
+        nextDueDate: soon,
+      } as unknown as MaintenanceLog;
+      const m2 = {
+        id: 'm2',
+        userId: 'user-1',
+        vehicleId: 'v2',
+        timestamp: Timestamp.fromDate(new Date(Date.now() - 10 * 86_400_000)),
+        category: 'brakes',
+        title: 'Car 2 Brakes',
+        cost: 250,
+        nextDueDate: yesterday,
+      } as unknown as MaintenanceLog;
+      return vehicleId === 'v1' ? [m1] : [m1, m2];
+    });
+
+    renderPage();
+
+    await waitFor(() => expect(screen.getByText('€800.00')).toBeInTheDocument());
+    expect(screen.getByRole('status')).toHaveTextContent('dashboard.tco.urgentBannerOverdue');
+
+    fireEvent.change(screen.getByLabelText('Vehicle'), { target: { value: 'v1' } });
+
+    await waitFor(() => expect(screen.getByText('€250.00')).toBeInTheDocument());
+    expect(screen.getByRole('status')).toHaveTextContent('dashboard.tco.urgentBannerDueSoon');
+    expect(screen.getByRole('status')).not.toHaveTextContent('dashboard.tco.urgentBannerOverdue');
+    expect(screen.getByRole('link', { name: 'dashboard.tco.viewReminders' })).toHaveAttribute(
+      'href',
+      '/maintenance?vehicleId=v1',
+    );
+  });
+
+  it('TcoAndMaintenanceCard scopes full arrays by selectedVehicleId so fleet reminders and totals never leak', () => {
+    const vehicles = [
+      { id: 'v1', name: 'Car 1', make: 'Toyota', userId: 'user-1', isArchived: false },
+      { id: 'v2', name: 'Car 2', make: 'Ford', userId: 'user-1', isArchived: false },
+    ] as unknown as Vehicle[];
+    const yesterday = Timestamp.fromDate(new Date(Date.now() - 86_400_000));
+    const allFuel = [
+      { ...log('f1', 100, 500, 30), vehicleId: 'v1' },
+      { ...log('f2', 400, 2000, 120), vehicleId: 'v2' },
+    ];
+    const allMaint = [
+      {
+        id: 'm1',
+        userId: 'user-1',
+        vehicleId: 'v1',
+        timestamp: Timestamp.fromDate(new Date(Date.now() - 10 * 86_400_000)),
+        category: 'service',
+        title: 'Car 1 Check',
+        cost: 100,
+      },
+      {
+        id: 'm2',
+        userId: 'user-1',
+        vehicleId: 'v2',
+        timestamp: Timestamp.fromDate(new Date(Date.now() - 10 * 86_400_000)),
+        category: 'brakes',
+        title: 'Car 2 Overdue',
+        cost: 300,
+        nextDueDate: yesterday,
+      },
+    ] as unknown as MaintenanceLog[];
+
+    render(
+      <TcoAndMaintenanceCard
+        fuelLogs={allFuel}
+        maintenanceLogs={allMaint}
+        vehicles={vehicles}
+        selectedVehicleId="v1"
+        currencySymbol="€"
+        distanceUnit="km"
+      />,
+    );
+
+    // Only v1 totals: €100 fuel + €100 maint = €200.00; v2's overdue reminder is excluded
+    expect(screen.getByText('€200.00')).toBeInTheDocument();
+    expect(screen.getAllByText('(50.0%)')).toHaveLength(2);
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /dashboard\.tco\.openMaintenance/ })).toHaveAttribute(
+      'href',
+      '/maintenance?vehicleId=v1',
+    );
   });
 });

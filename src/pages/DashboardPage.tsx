@@ -117,6 +117,7 @@ function DashboardPage(): JSX.Element {
                             maintenanceLogs={maintenanceLogs}
                             vehicles={safeVehicles}
                             selectedVehicleId={selectedVehicleId}
+                            lifetimeFuelSummary={lifetimeQuery.data}
                             currencySymbol={currencySymbol}
                             distanceUnit={distanceUnit}
                         />
@@ -142,6 +143,7 @@ function DashboardPage(): JSX.Element {
                         maintenanceLogs={maintenanceLogs}
                         vehicles={safeVehicles}
                         selectedVehicleId={selectedVehicleId}
+                        lifetimeFuelSummary={lifetimeQuery.data}
                         currencySymbol={currencySymbol}
                         distanceUnit={distanceUnit}
                     />

@@ -1,14 +1,14 @@
 import { createElement, type ReactNode } from 'react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
-  addDoc,
   deleteDoc,
   deleteField,
   doc,
   getDocs,
   orderBy,
+  setDoc,
   Timestamp,
   updateDoc,
   where,
@@ -41,13 +41,17 @@ vi.mock('firebase/firestore', async (importOriginal) => {
   return {
     ...actual,
     collection: vi.fn(() => ({ path: 'maintenanceLogs' })),
-    doc: vi.fn((_db: unknown, col: string, id: string) => ({ path: `${col}/${id}` })),
+    doc: vi.fn((first: unknown, col?: string, id?: string) =>
+      col && id
+        ? { path: `${col}/${id}` }
+        : { id: 'new-maint-1', path: 'maintenanceLogs/new-maint-1', parent: first },
+    ),
     where: vi.fn((field: string, op: string, value: unknown) => ({ field, op, value })),
     orderBy: vi.fn((field: string, dir: string) => ({ field, dir })),
     query: vi.fn((_c: unknown, ...cs: unknown[]) => ({ cs })),
     deleteField: vi.fn(() => ({ __sentinel: 'deleteField' })),
     getDocs: vi.fn(),
-    addDoc: vi.fn(),
+    setDoc: vi.fn(),
     updateDoc: vi.fn(),
     deleteDoc: vi.fn(),
   };
@@ -55,9 +59,17 @@ vi.mock('firebase/firestore', async (importOriginal) => {
 
 const ts = Timestamp.fromDate(new Date('2026-06-01T10:00:00Z'));
 
+const setOnline = (value: boolean) =>
+  Object.defineProperty(window.navigator, 'onLine', { value, configurable: true });
+
 describe('maintenance data layer', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    setOnline(true);
+  });
+
+  afterEach(() => {
+    delete (window.navigator as unknown as Record<string, unknown>).onLine;
   });
 
   describe('fetchMaintenanceLogs', () => {
@@ -105,8 +117,13 @@ describe('maintenance data layer', () => {
   });
 
   describe('addMaintenanceLog', () => {
-    it('strips undefined values, stamps source and schemaVersion, and returns ref.id', async () => {
-      vi.mocked(addDoc).mockResolvedValue({ id: 'new-maint-1' } as never);
+    it('strips undefined values, stamps source and schemaVersion, and returns { id, savedOffline: false } online', async () => {
+      let ack!: () => void;
+      vi.mocked(setDoc).mockReturnValue(
+        new Promise<void>((r) => {
+          ack = r;
+        }),
+      );
 
       const input = {
         userId: 'u1',
@@ -120,10 +137,18 @@ describe('maintenance data layer', () => {
         odometerKm: 52000,
       } as unknown as NewMaintenanceLog;
 
-      const id = await addMaintenanceLog(input);
+      let settled = false;
+      const promise = addMaintenanceLog(input).then((res) => {
+        settled = true;
+        return res;
+      });
+      await Promise.resolve();
+      expect(settled).toBe(false);
+      ack();
 
-      expect(id).toBe('new-maint-1');
-      const written = vi.mocked(addDoc).mock.calls[0][1] as Record<string, unknown>;
+      const result = await promise;
+      expect(result).toEqual({ id: 'new-maint-1', savedOffline: false });
+      const written = vi.mocked(setDoc).mock.calls[0][1] as Record<string, unknown>;
       expect(written).toEqual({
         userId: 'u1',
         vehicleId: 'v1',
@@ -138,13 +163,72 @@ describe('maintenance data layer', () => {
       expect('provider' in written).toBe(false);
       expect('notes' in written).toBe(false);
     });
+
+    it('resolves immediately offline with { id, savedOffline: true } while setDoc is pending', async () => {
+      setOnline(false);
+      vi.mocked(setDoc).mockReturnValue(new Promise(() => {}) as never);
+
+      const input = {
+        userId: 'u1',
+        vehicleId: 'v1',
+        timestamp: ts,
+        category: 'service',
+        title: 'Offline Service',
+        cost: 100,
+      } as NewMaintenanceLog;
+
+      await expect(addMaintenanceLog(input)).resolves.toEqual({
+        id: 'new-maint-1',
+        savedOffline: true,
+      });
+    });
+
+    it('logs background sync error without leaving an unhandled rejection when offline write later fails', async () => {
+      setOnline(false);
+      const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+      vi.mocked(setDoc).mockReturnValue(Promise.reject(new Error('rules')) as never);
+
+      await expect(
+        addMaintenanceLog({
+          userId: 'u1',
+          vehicleId: 'v1',
+          timestamp: ts,
+          category: 'service',
+          title: 'Offline Service',
+          cost: 100,
+        }),
+      ).resolves.toEqual({ id: 'new-maint-1', savedOffline: true });
+
+      await new Promise((r) => setTimeout(r, 0));
+      expect(errSpy).toHaveBeenCalledWith(
+        'Queued maintenance log failed to sync:',
+        expect.any(Error),
+      );
+      errSpy.mockRestore();
+    });
+
+    it('rejects when an online write fails', async () => {
+      setOnline(true);
+      vi.mocked(setDoc).mockRejectedValue(new Error('permission-denied'));
+
+      await expect(
+        addMaintenanceLog({
+          userId: 'u1',
+          vehicleId: 'v1',
+          timestamp: ts,
+          category: 'service',
+          title: 'Online Service',
+          cost: 100,
+        }),
+      ).rejects.toThrow('permission-denied');
+    });
   });
 
   describe('updateMaintenanceLog', () => {
-    it('strips undefined and converts explicit null fields to deleteField()', async () => {
+    it('strips undefined, converts explicit null fields to deleteField(), and returns { savedOffline: false } online', async () => {
       vi.mocked(updateDoc).mockResolvedValue(undefined);
 
-      await updateMaintenanceLog('m1', {
+      const res = await updateMaintenanceLog('m1', {
         title: 'Updated Oil Change',
         cost: 95,
         provider: undefined,
@@ -154,6 +238,7 @@ describe('maintenance data layer', () => {
         nextDueDate: null,
       });
 
+      expect(res).toEqual({ savedOffline: false });
       expect(doc).toHaveBeenCalledWith({}, 'maintenanceLogs', 'm1');
       const sentinel = vi.mocked(deleteField).mock.results[0].value;
       expect(updateDoc).toHaveBeenCalledWith(
@@ -169,6 +254,32 @@ describe('maintenance data layer', () => {
       );
       const payload = vi.mocked(updateDoc).mock.calls[0][1] as unknown as Record<string, unknown>;
       expect('provider' in payload).toBe(false);
+    });
+
+    it('resolves immediately offline with { savedOffline: true } and logs background sync errors', async () => {
+      setOnline(false);
+      const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+      vi.mocked(updateDoc).mockReturnValue(Promise.reject(new Error('offline-sync-fail')) as never);
+
+      await expect(updateMaintenanceLog('m1', { cost: 110 })).resolves.toEqual({
+        savedOffline: true,
+      });
+
+      await new Promise((r) => setTimeout(r, 0));
+      expect(errSpy).toHaveBeenCalledWith(
+        'Queued maintenance update failed to sync:',
+        expect.any(Error),
+      );
+      errSpy.mockRestore();
+    });
+
+    it('rejects when an online update fails', async () => {
+      setOnline(true);
+      vi.mocked(updateDoc).mockRejectedValue(new Error('permission-denied'));
+
+      await expect(updateMaintenanceLog('m1', { cost: 110 })).rejects.toThrow(
+        'permission-denied',
+      );
     });
   });
 
@@ -228,7 +339,7 @@ describe('maintenance data layer', () => {
     });
 
     it('invalidates maintenanceKeys.all(uid) on add, update, and delete', async () => {
-      vi.mocked(addDoc).mockResolvedValue({ id: 'm-new' } as never);
+      vi.mocked(setDoc).mockResolvedValue(undefined);
       vi.mocked(updateDoc).mockResolvedValue(undefined);
       vi.mocked(deleteDoc).mockResolvedValue(undefined);
       const { invalidate, wrapper } = setup();

@@ -5,7 +5,7 @@ import { X } from 'lucide-react';
 import { KM_PER_MILE, MAINTENANCE_CATEGORIES, type DistanceUnit } from '@fuelog/core';
 import { pickDefaultVehicle } from '../../data/vehicles';
 import type { MaintenanceLogUpdate, NewMaintenanceLog } from '../../data/maintenance';
-import { uploadReceipt } from '../../firebase/storageService';
+import { deleteReceipt, uploadReceipt } from '../../firebase/storageService';
 import { useUnits } from '../../hooks/useUnits';
 import { toDatetimeLocal } from '../../utils/formatDate';
 import type { MaintenanceCategory, MaintenanceLog, Vehicle } from '../../utils/types';
@@ -21,8 +21,8 @@ export interface MaintenanceSheetProps {
   latestOdometerByVehicle: Readonly<Record<string, number | undefined>>;
   userId: string | undefined;
   onClose: () => void;
-  onAdd: (record: NewMaintenanceLog) => Promise<string>;
-  onUpdate: (id: string, updates: MaintenanceLogUpdate) => Promise<void>;
+  onAdd: (record: NewMaintenanceLog) => Promise<{ id: string; savedOffline: boolean }>;
+  onUpdate: (id: string, updates: MaintenanceLogUpdate) => Promise<{ savedOffline: boolean }>;
 }
 
 function toYmdLocal(date: Date): string {
@@ -77,12 +77,48 @@ function parseYmdLocal(value: string): Date | null {
   return d;
 }
 
+function isFiniteNonNegative(n: unknown): n is number {
+  return typeof n === 'number' && Number.isFinite(n) && n >= 0;
+}
+
+function toValidDate(ts: unknown): Date | null {
+  if (!ts || typeof ts !== 'object') return null;
+  const candidate = ts as { toDate?: () => unknown; toMillis?: () => unknown };
+  if (typeof candidate.toDate === 'function') {
+    try {
+      const d = candidate.toDate();
+      if (d instanceof Date && Number.isFinite(d.getTime())) return d;
+    } catch {
+      return null;
+    }
+  }
+  if (typeof candidate.toMillis === 'function') {
+    try {
+      const ms = candidate.toMillis();
+      if (typeof ms === 'number' && Number.isFinite(ms)) {
+        const d = new Date(ms);
+        return Number.isFinite(d.getTime()) ? d : null;
+      }
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
+function normalizeMaintenanceCategory(raw: unknown): MaintenanceCategory {
+  return typeof raw === 'string' &&
+    (MAINTENANCE_CATEGORIES as readonly string[]).includes(raw)
+    ? (raw as MaintenanceCategory)
+    : 'other';
+}
+
 function formatOdometerInput(
   km: number | undefined,
   distanceUnit: DistanceUnit,
   convertDistance: (km: number) => number,
 ): string {
-  if (typeof km !== 'number' || !Number.isFinite(km) || km < 0) return '';
+  if (!isFiniteNonNegative(km)) return '';
   if (distanceUnit === 'mi') {
     return String(Math.round(convertDistance(km)));
   }
@@ -102,45 +138,65 @@ export default function MaintenanceSheet({
   const { t } = useTranslation();
   const { homeCurrency, currencySymbol, distanceUnit, convertDistance } = useUnits();
 
-  const selectableVehicles = useMemo(() => {
-    const active = vehicles.filter((v) => !v.isArchived);
-    if (editingLog && !active.some((v) => v.id === editingLog.vehicleId)) {
-      const archived = vehicles.find((v) => v.id === editingLog.vehicleId);
-      if (archived) return [archived, ...active];
-    }
-    return active;
-  }, [vehicles, editingLog]);
+  const activeVehicles = useMemo(
+    () => vehicles.filter((v) => !v.isArchived),
+    [vehicles],
+  );
+
+  const fallbackVehicleOption = useMemo(() => {
+    if (!editingLog) return null;
+    const editVehicleId =
+      typeof editingLog.vehicleId === 'string' ? editingLog.vehicleId.trim() : '';
+    if (!editVehicleId || activeVehicles.some((v) => v.id === editVehicleId)) return null;
+    const matched = vehicles.find((v) => v.id === editVehicleId);
+    const label =
+      matched && typeof matched.name === 'string' && matched.name.trim()
+        ? `${matched.name.trim()} (${t('history.filters.archived')})`
+        : t('history.edit.unassignedVehicle');
+    return { id: editVehicleId, label };
+  }, [editingLog, activeVehicles, vehicles, t]);
 
   const [vehicleId, setVehicleId] = useState<string>(() => {
-    if (editingLog?.vehicleId) return editingLog.vehicleId;
-    if (initialVehicleId && selectableVehicles.some((v) => v.id === initialVehicleId)) {
+    const editVehicleId =
+      typeof editingLog?.vehicleId === 'string' ? editingLog.vehicleId.trim() : '';
+    if (editingLog && editVehicleId) return editVehicleId;
+    if (initialVehicleId && activeVehicles.some((v) => v.id === initialVehicleId)) {
       return initialVehicleId;
     }
-    return pickDefaultVehicle(selectableVehicles)?.id ?? '';
+    return pickDefaultVehicle(activeVehicles)?.id ?? '';
   });
-  const [category, setCategory] = useState<MaintenanceCategory>(
-    () => editingLog?.category ?? 'service',
+  const [category, setCategory] = useState<MaintenanceCategory>(() =>
+    editingLog ? normalizeMaintenanceCategory(editingLog.category) : 'service',
   );
-  const [title, setTitle] = useState<string>(() => editingLog?.title ?? '');
+  const [title, setTitle] = useState<string>(() =>
+    typeof editingLog?.title === 'string' ? editingLog.title : '',
+  );
   const [cost, setCost] = useState<string>(() =>
-    editingLog?.cost !== undefined && editingLog?.cost !== null ? String(editingLog.cost) : '',
+    typeof editingLog?.cost === 'number' && Number.isFinite(editingLog.cost)
+      ? String(editingLog.cost)
+      : '',
   );
   const [date, setDate] = useState<string>(() =>
-    editingLog?.timestamp?.toDate
-      ? toDatetimeLocal(editingLog.timestamp.toDate())
-      : toDatetimeLocal(new Date()),
+    toDatetimeLocal(toValidDate(editingLog?.timestamp) ?? new Date()),
   );
-  const [odometer, setOdometer] = useState<string>(() =>
+  const [initialOdoText] = useState<string>(() =>
     formatOdometerInput(editingLog?.odometerKm, distanceUnit, convertDistance),
   );
-  const [provider, setProvider] = useState<string>(() => editingLog?.provider ?? '');
-  const [notes, setNotes] = useState<string>(() => editingLog?.notes ?? '');
-  const [nextDueOdometer, setNextDueOdometer] = useState<string>(() =>
+  const [initialNextOdoText] = useState<string>(() =>
     formatOdometerInput(editingLog?.nextDueOdometerKm, distanceUnit, convertDistance),
   );
-  const [nextDueDate, setNextDueDate] = useState<string>(() =>
-    editingLog?.nextDueDate?.toDate ? toYmdLocal(editingLog.nextDueDate.toDate()) : '',
+  const [odometer, setOdometer] = useState<string>(() => initialOdoText);
+  const [provider, setProvider] = useState<string>(() =>
+    typeof editingLog?.provider === 'string' ? editingLog.provider : '',
   );
+  const [notes, setNotes] = useState<string>(() =>
+    typeof editingLog?.notes === 'string' ? editingLog.notes : '',
+  );
+  const [nextDueOdometer, setNextDueOdometer] = useState<string>(() => initialNextOdoText);
+  const [nextDueDate, setNextDueDate] = useState<string>(() => {
+    const validNextDueDate = toValidDate(editingLog?.nextDueDate);
+    return validNextDueDate ? toYmdLocal(validNextDueDate) : '';
+  });
   const [receiptFile, setReceiptFile] = useState<File | null>(null);
   const [isSaving, setIsSaving] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
@@ -203,10 +259,14 @@ export default function MaintenanceSheet({
     const trimmedProvider = provider.trim();
     const trimmedNotes = notes.trim();
 
+    const isAllowedVehicle =
+      activeVehicles.some((v) => v.id === vehicleId) ||
+      (!!fallbackVehicleOption && vehicleId === fallbackVehicleOption.id);
+
     if (
       !userId ||
       !vehicleId ||
-      !selectableVehicles.some((v) => v.id === vehicleId) ||
+      !isAllowedVehicle ||
       !trimmedTitle ||
       trimmedTitle.length > 200 ||
       !Number.isFinite(parsedCost) ||
@@ -225,8 +285,9 @@ export default function MaintenanceSheet({
     const toKm = (value: number) => (distanceUnit === 'mi' ? value * KM_PER_MILE : value);
 
     setIsSaving(true);
+    let uploadedReceiptUrl: string | undefined;
     try {
-      const uploadedReceiptUrl =
+      uploadedReceiptUrl =
         receiptFile && userId ? await uploadReceipt(receiptFile, userId) : undefined;
 
       if (editingLog) {
@@ -238,12 +299,19 @@ export default function MaintenanceSheet({
           timestamp: Timestamp.fromDate(parsedDate),
         };
         if (parsedOdo !== undefined) {
-          updates.odometerKm = toKm(parsedOdo);
+          updates.odometerKm =
+            odoTrimmed === initialOdoText && isFiniteNonNegative(editingLog.odometerKm)
+              ? editingLog.odometerKm
+              : toKm(parsedOdo);
         } else if (editingLog.odometerKm !== undefined) {
           updates.odometerKm = null;
         }
         if (parsedNextOdo !== undefined) {
-          updates.nextDueOdometerKm = toKm(parsedNextOdo);
+          updates.nextDueOdometerKm =
+            nextOdoTrimmed === initialNextOdoText &&
+            isFiniteNonNegative(editingLog.nextDueOdometerKm)
+              ? editingLog.nextDueOdometerKm
+              : toKm(parsedNextOdo);
         } else if (editingLog.nextDueOdometerKm !== undefined) {
           updates.nextDueOdometerKm = null;
         }
@@ -266,6 +334,18 @@ export default function MaintenanceSheet({
           updates.receiptUrl = uploadedReceiptUrl;
         }
         await onUpdate(editingLog.id, updates);
+
+        const previousReceiptUrl =
+          typeof editingLog.receiptUrl === 'string' && editingLog.receiptUrl.trim()
+            ? editingLog.receiptUrl
+            : undefined;
+        if (uploadedReceiptUrl && previousReceiptUrl && previousReceiptUrl !== uploadedReceiptUrl) {
+          try {
+            await deleteReceipt(previousReceiptUrl);
+          } catch (cleanupErr) {
+            console.error('Failed to delete replaced maintenance receipt:', cleanupErr);
+          }
+        }
       } else {
         const record: NewMaintenanceLog = {
           userId,
@@ -287,6 +367,13 @@ export default function MaintenanceSheet({
       }
       onClose();
     } catch (err) {
+      if (uploadedReceiptUrl) {
+        try {
+          await deleteReceipt(uploadedReceiptUrl);
+        } catch (cleanupErr) {
+          console.error('Failed to clean up orphaned maintenance receipt:', cleanupErr);
+        }
+      }
       console.error('Error saving maintenance record:', err);
       setError(t('maintenance.form.saveError'));
     } finally {
@@ -338,9 +425,14 @@ export default function MaintenanceSheet({
                   disabled={isSaving}
                   className="nocturne-input cursor-pointer"
                 >
-                  {selectableVehicles.map((v) => (
+                  {fallbackVehicleOption && (
+                    <option value={fallbackVehicleOption.id}>
+                      {fallbackVehicleOption.label}
+                    </option>
+                  )}
+                  {activeVehicles.map((v) => (
                     <option key={v.id} value={v.id}>
-                      {v.name}
+                      {typeof v.name === 'string' && v.name.trim() ? v.name : v.id}
                     </option>
                   ))}
                 </select>
@@ -449,7 +541,7 @@ export default function MaintenanceSheet({
                 </div>
               </div>
               {latestDisplayOdo !== null && (
-                <p className="mt-1 text-xs text-gray-600 dark:text-gray-400 fuel-numeral">
+                <p className="mt-1 text-xs text-gray-700 dark:text-gray-400 fuel-numeral">
                   {t('maintenance.form.odometerHint', {
                     value: latestDisplayOdo,
                     unit: distanceUnit,

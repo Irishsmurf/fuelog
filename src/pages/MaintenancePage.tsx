@@ -8,6 +8,7 @@ import {
   Plus,
   Trash2,
   Wrench,
+  X,
 } from 'lucide-react';
 import {
   MAINTENANCE_CATEGORIES,
@@ -38,7 +39,7 @@ const NO_MAINTENANCE_LOGS: MaintenanceLog[] = [];
 const REMINDER_BADGE_CLASSES: Record<MaintenanceReminderStatus, string> = {
   overdue: 'bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-400',
   due_soon: 'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-brand-primary',
-  upcoming: 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300',
+  upcoming: 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-300',
 };
 
 const REMINDER_LABEL_KEYS: Record<MaintenanceReminderStatus, string> = {
@@ -47,17 +48,51 @@ const REMINDER_LABEL_KEYS: Record<MaintenanceReminderStatus, string> = {
   upcoming: 'maintenance.reminders.upcoming',
 };
 
-function getTimestampMs(ts: { toMillis?: () => number; toDate?: () => Date } | undefined): number | null {
-  if (!ts) return null;
-  if (typeof ts.toMillis === 'function') {
-    const ms = ts.toMillis();
-    return Number.isFinite(ms) ? ms : null;
+function toValidDate(ts: unknown): Date | null {
+  if (!ts || typeof ts !== 'object') return null;
+  const candidate = ts as { toDate?: () => unknown; toMillis?: () => unknown };
+  if (typeof candidate.toDate === 'function') {
+    try {
+      const d = candidate.toDate();
+      if (d instanceof Date && Number.isFinite(d.getTime())) return d;
+    } catch {
+      return null;
+    }
   }
-  if (typeof ts.toDate === 'function') {
-    const ms = ts.toDate().getTime();
-    return Number.isFinite(ms) ? ms : null;
+  if (typeof candidate.toMillis === 'function') {
+    try {
+      const ms = candidate.toMillis();
+      if (typeof ms === 'number' && Number.isFinite(ms)) {
+        const d = new Date(ms);
+        return Number.isFinite(d.getTime()) ? d : null;
+      }
+    } catch {
+      return null;
+    }
   }
   return null;
+}
+
+function getTimestampMs(ts: unknown): number | null {
+  if (!ts || typeof ts !== 'object') return null;
+  const candidate = ts as { toMillis?: () => unknown; toDate?: () => unknown };
+  if (typeof candidate.toMillis === 'function') {
+    try {
+      const ms = candidate.toMillis();
+      if (typeof ms === 'number' && Number.isFinite(ms)) return ms;
+    } catch {
+      return null;
+    }
+  }
+  const d = toValidDate(ts);
+  return d ? d.getTime() : null;
+}
+
+function normalizeMaintenanceCategory(raw: unknown): MaintenanceCategory {
+  return typeof raw === 'string' &&
+    (MAINTENANCE_CATEGORIES as readonly string[]).includes(raw)
+    ? (raw as MaintenanceCategory)
+    : 'other';
 }
 
 function MaintenancePageInner({ initialVehicleId }: { initialVehicleId: string }): JSX.Element {
@@ -76,11 +111,13 @@ function MaintenancePageInner({ initialVehicleId }: { initialVehicleId: string }
   const [isSheetOpen, setIsSheetOpen] = useState<boolean>(false);
   const [editingLog, setEditingLog] = useState<MaintenanceLog | null>(null);
   const [receiptModalUrl, setReceiptModalUrl] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [offlineNotice, setOfflineNotice] = useState<string | null>(null);
 
   const since = useMemo(() => new Date(0), []);
   const vehiclesQuery = useVehicles(uid, { includeArchived: true });
-  const maintenanceQuery = useMaintenanceLogs(uid, filterVehicleId || undefined);
-  const fuelLogsQuery = useLogsSince(uid, since, filterVehicleId || undefined);
+  const maintenanceQuery = useMaintenanceLogs(uid);
+  const fuelLogsQuery = useLogsSince(uid, since);
 
   const addMutation = useAddMaintenanceLog(uid);
   const updateMutation = useUpdateMaintenanceLog(uid);
@@ -92,75 +129,114 @@ function MaintenancePageInner({ initialVehicleId }: { initialVehicleId: string }
     [allVehicles],
   );
   const vehicleMap = useMemo(
-    () => new Map(allVehicles.map((v) => [v.id, v])),
+    () => new Map(allVehicles.filter((v) => typeof v.id === 'string').map((v) => [v.id, v])),
     [allVehicles],
   );
 
+  const effectiveVehicleId =
+    !vehiclesQuery.isPending && filterVehicleId && !vehicleMap.has(filterVehicleId)
+      ? ''
+      : filterVehicleId;
+
   const filterVehicleOptions = useMemo(() => {
-    if (!filterVehicleId || activeVehicles.some((v) => v.id === filterVehicleId)) {
+    if (!effectiveVehicleId || activeVehicles.some((v) => v.id === effectiveVehicleId)) {
       return activeVehicles;
     }
-    const matchedArchived = vehicleMap.get(filterVehicleId);
+    const matchedArchived = vehicleMap.get(effectiveVehicleId);
     return matchedArchived ? [matchedArchived, ...activeVehicles] : activeVehicles;
-  }, [activeVehicles, filterVehicleId, vehicleMap]);
+  }, [activeVehicles, effectiveVehicleId, vehicleMap]);
 
-  const maintenanceLogs = maintenanceQuery.data ?? NO_MAINTENANCE_LOGS;
-  const fuelLogs = fuelLogsQuery.data ?? NO_FUEL_LOGS;
+  const allMaintenanceLogs = maintenanceQuery.data ?? NO_MAINTENANCE_LOGS;
+  const allFuelLogs = fuelLogsQuery.data ?? NO_FUEL_LOGS;
 
   const latestOdometerByVehicle = useMemo(() => {
     const map: Record<string, number> = {};
-    const record = (vehicleId: string | undefined, odometerKm: number | undefined) => {
-      if (!vehicleId || typeof odometerKm !== 'number' || !Number.isFinite(odometerKm) || odometerKm < 0) {
+    const record = (vehicleId: unknown, odometerKm: unknown) => {
+      if (typeof vehicleId !== 'string') return;
+      const trimmedId = vehicleId.trim();
+      if (!trimmedId || typeof odometerKm !== 'number' || !Number.isFinite(odometerKm) || odometerKm < 0) {
         return;
       }
-      const prev = map[vehicleId];
+      const prev = map[trimmedId];
       if (prev === undefined || odometerKm > prev) {
-        map[vehicleId] = odometerKm;
+        map[trimmedId] = odometerKm;
       }
     };
-    for (const fl of fuelLogs) {
+    for (const fl of allFuelLogs) {
       record(fl.vehicleId, fl.odometerKm);
     }
-    for (const ml of maintenanceLogs) {
+    for (const ml of allMaintenanceLogs) {
       record(ml.vehicleId, ml.odometerKm);
     }
     return map;
-  }, [fuelLogs, maintenanceLogs]);
+  }, [allFuelLogs, allMaintenanceLogs]);
 
   const reminders = useMemo(() => {
     const inputs: MaintenanceRecordInput[] = [];
-    for (const log of maintenanceLogs) {
-      if (vehicleMap.get(log.vehicleId)?.isArchived) continue;
+    for (const log of allMaintenanceLogs) {
+      const safeVehicleId = typeof log.vehicleId === 'string' ? log.vehicleId.trim() : '';
+      if (!safeVehicleId || vehicleMap.get(safeVehicleId)?.isArchived) continue;
       const timestampMs = getTimestampMs(log.timestamp);
       if (timestampMs === null) continue;
       inputs.push({
         id: log.id,
-        vehicleId: log.vehicleId,
+        vehicleId: safeVehicleId,
         timestampMs,
-        category: log.category,
-        title: log.title,
-        cost: log.cost,
+        category: normalizeMaintenanceCategory(log.category),
+        title: typeof log.title === 'string' ? log.title : '',
+        cost: typeof log.cost === 'number' && Number.isFinite(log.cost) && log.cost >= 0 ? log.cost : 0,
         odometerKm: log.odometerKm,
         nextDueOdometerKm: log.nextDueOdometerKm,
         nextDueDateMs: getTimestampMs(log.nextDueDate) ?? undefined,
-        provider: log.provider,
-        notes: log.notes,
+        provider: typeof log.provider === 'string' ? log.provider : undefined,
+        notes: typeof log.notes === 'string' ? log.notes : undefined,
       });
     }
     return evaluateMaintenanceReminders(inputs, latestOdometerByVehicle);
-  }, [maintenanceLogs, vehicleMap, latestOdometerByVehicle]);
+  }, [allMaintenanceLogs, vehicleMap, latestOdometerByVehicle]);
+
+  const scopedFuelLogs = useMemo(
+    () =>
+      effectiveVehicleId
+        ? allFuelLogs.filter(
+            (fl) => typeof fl.vehicleId === 'string' && fl.vehicleId.trim() === effectiveVehicleId,
+          )
+        : allFuelLogs,
+    [allFuelLogs, effectiveVehicleId],
+  );
+
+  const scopedMaintenanceLogs = useMemo(
+    () =>
+      effectiveVehicleId
+        ? allMaintenanceLogs.filter(
+            (ml) => typeof ml.vehicleId === 'string' && ml.vehicleId.trim() === effectiveVehicleId,
+          )
+        : allMaintenanceLogs,
+    [allMaintenanceLogs, effectiveVehicleId],
+  );
 
   const tco = useMemo(
-    () => computeTotalCostOfOwnership(fuelLogs, maintenanceLogs, filterVehicleId || undefined),
-    [fuelLogs, maintenanceLogs, filterVehicleId],
+    () =>
+      computeTotalCostOfOwnership(
+        scopedFuelLogs,
+        scopedMaintenanceLogs.map((log) => ({
+          cost: log.cost,
+          category: normalizeMaintenanceCategory(log.category),
+          vehicleId: typeof log.vehicleId === 'string' ? log.vehicleId : undefined,
+        })),
+        effectiveVehicleId || undefined,
+      ),
+    [scopedFuelLogs, scopedMaintenanceLogs, effectiveVehicleId],
   );
 
   const filteredLogs = useMemo(
     () =>
       filterCategory
-        ? maintenanceLogs.filter((log) => log.category === (filterCategory as MaintenanceCategory))
-        : maintenanceLogs,
-    [maintenanceLogs, filterCategory],
+        ? scopedMaintenanceLogs.filter(
+            (log) => normalizeMaintenanceCategory(log.category) === filterCategory,
+          )
+        : scopedMaintenanceLogs,
+    [scopedMaintenanceLogs, filterCategory],
   );
 
   const costPerUnitValue = distanceUnit === 'mi' ? tco.costPerMile : tco.costPerKm;
@@ -182,9 +258,15 @@ function MaintenancePageInner({ initialVehicleId }: { initialVehicleId: string }
 
   const handleDelete = (log: MaintenanceLog) => {
     if (!window.confirm(t('maintenance.card.deleteConfirm'))) return;
+    setDeleteError(null);
+    const safeReceiptUrl =
+      typeof log.receiptUrl === 'string' && log.receiptUrl.trim() ? log.receiptUrl : undefined;
     void deleteMutation
-      .mutateAsync({ id: log.id, receiptUrl: log.receiptUrl })
-      .catch((err) => console.error('Failed to delete maintenance record:', err));
+      .mutateAsync({ id: log.id, receiptUrl: safeReceiptUrl })
+      .catch((err) => {
+        console.error('Failed to delete maintenance record:', err);
+        setDeleteError(!navigator.onLine ? t('maintenance.offlineError') : t('maintenance.loadError'));
+      });
   };
 
   if (maintenanceQuery.isError || vehiclesQuery.isError) {
@@ -201,7 +283,7 @@ function MaintenancePageInner({ initialVehicleId }: { initialVehicleId: string }
     return (
       <div className="text-center py-8">
         <div className="animate-spin rounded-full h-10 w-10 border-2 border-gray-200 dark:border-gray-700 border-t-brand-primary mx-auto"></div>
-        <p className="mt-2 text-sm text-gray-500 dark:text-gray-400 animate-pulse">
+        <p className="mt-2 text-sm text-gray-700 dark:text-gray-400 animate-pulse">
           {t('maintenance.loading')}
         </p>
       </div>
@@ -216,7 +298,7 @@ function MaintenancePageInner({ initialVehicleId }: { initialVehicleId: string }
           <h2 className="text-2xl font-medium tracking-tight text-gray-900 dark:text-gray-100">
             {t('maintenance.title')}
           </h2>
-          <p className="text-sm text-gray-600 dark:text-gray-400 mt-0.5">
+          <p className="text-sm text-gray-700 dark:text-gray-400 mt-0.5">
             {t('maintenance.subtitle')}
           </p>
         </div>
@@ -232,6 +314,49 @@ function MaintenancePageInner({ initialVehicleId }: { initialVehicleId: string }
         </button>
       </div>
 
+      {deleteError && (
+        <div
+          role="alert"
+          className="flex items-center justify-between gap-3 rounded-xl border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/40 px-4 py-3 text-sm text-red-700 dark:text-red-300"
+        >
+          <span>{deleteError}</span>
+          <button
+            type="button"
+            onClick={() => setDeleteError(null)}
+            aria-label={t('maintenance.form.close')}
+            className="p-1 rounded-md text-red-700 dark:text-red-300 hover:bg-red-100 dark:hover:bg-red-900/40 transition-colors shrink-0"
+          >
+            <X size={16} aria-hidden="true" />
+          </button>
+        </div>
+      )}
+
+      {offlineNotice && (
+        <div
+          role="status"
+          className="flex items-center justify-between gap-3 rounded-xl border border-amber-200 dark:border-amber-800/60 bg-amber-50 dark:bg-amber-950/50 px-4 py-3 text-sm text-amber-800 dark:text-amber-200"
+        >
+          <span>{offlineNotice}</span>
+          <button
+            type="button"
+            onClick={() => setOfflineNotice(null)}
+            aria-label={t('maintenance.form.close')}
+            className="p-1 rounded-md text-amber-800 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-900/40 transition-colors shrink-0"
+          >
+            <X size={16} aria-hidden="true" />
+          </button>
+        </div>
+      )}
+
+      {fuelLogsQuery.isError && (
+        <div
+          role="alert"
+          className="rounded-xl border border-amber-200 dark:border-amber-800/60 bg-amber-50 dark:bg-amber-950/50 px-4 py-3 text-sm text-amber-800 dark:text-amber-200"
+        >
+          {!navigator.onLine ? t('maintenance.offlineError') : t('history.loadError')}
+        </div>
+      )}
+
       {/* Filters */}
       <div className="nocturne-card p-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div>
@@ -240,16 +365,20 @@ function MaintenancePageInner({ initialVehicleId }: { initialVehicleId: string }
           </label>
           <select
             id="maintenance-filter-vehicle"
-            value={filterVehicleId}
+            value={effectiveVehicleId}
             onChange={(e) => setFilterVehicleId(e.target.value)}
             className="nocturne-input cursor-pointer"
           >
             <option value="">{t('maintenance.filters.allVehicles')}</option>
-            {filterVehicleOptions.map((v) => (
-              <option key={v.id} value={v.id}>
-                {v.name} ({v.make})
-              </option>
-            ))}
+            {filterVehicleOptions.map((v) => {
+              const vName = typeof v.name === 'string' && v.name.trim() ? v.name : v.id;
+              const vMake = typeof v.make === 'string' && v.make.trim() ? v.make : '';
+              return (
+                <option key={v.id} value={v.id}>
+                  {vMake ? `${vName} (${vMake})` : vName}
+                </option>
+              );
+            })}
           </select>
         </div>
 
@@ -274,10 +403,10 @@ function MaintenancePageInner({ initialVehicleId }: { initialVehicleId: string }
       </div>
 
       {/* TCO Summary Cards */}
-      {(fuelLogs.length > 0 || maintenanceLogs.length > 0) && (
+      {(scopedFuelLogs.length > 0 || scopedMaintenanceLogs.length > 0) && (
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <div className="nocturne-card p-4 flex flex-col items-center gap-1">
-            <p className="text-[10px] font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider text-center">
+            <p className="text-[10px] font-medium text-gray-700 dark:text-gray-400 uppercase tracking-wider text-center">
               {t('maintenance.tco.fuel')}
             </p>
             <p className="text-xl font-semibold text-gray-900 dark:text-gray-100 fuel-numeral">
@@ -285,14 +414,14 @@ function MaintenancePageInner({ initialVehicleId }: { initialVehicleId: string }
               {tco.fuelTotal.toFixed(2)}
             </p>
             {tco.combinedTotal > 0 && (
-              <span className="text-[11px] text-gray-500 dark:text-gray-400 fuel-numeral">
+              <span className="text-[11px] text-gray-700 dark:text-gray-400 fuel-numeral">
                 {tco.fuelSharePct.toFixed(1)}%
               </span>
             )}
           </div>
 
           <div className="nocturne-card p-4 flex flex-col items-center gap-1">
-            <p className="text-[10px] font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider text-center">
+            <p className="text-[10px] font-medium text-gray-700 dark:text-gray-400 uppercase tracking-wider text-center">
               {t('maintenance.tco.maintenance')}
             </p>
             <p className="text-xl font-semibold text-gray-900 dark:text-gray-100 fuel-numeral">
@@ -300,14 +429,14 @@ function MaintenancePageInner({ initialVehicleId }: { initialVehicleId: string }
               {tco.maintenanceTotal.toFixed(2)}
             </p>
             {tco.combinedTotal > 0 && (
-              <span className="text-[11px] text-gray-500 dark:text-gray-400 fuel-numeral">
+              <span className="text-[11px] text-gray-700 dark:text-gray-400 fuel-numeral">
                 {tco.maintenanceSharePct.toFixed(1)}%
               </span>
             )}
           </div>
 
           <div className="nocturne-card p-4 flex flex-col items-center gap-1">
-            <p className="text-[10px] font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider text-center">
+            <p className="text-[10px] font-medium text-gray-700 dark:text-gray-400 uppercase tracking-wider text-center">
               {t('maintenance.tco.combined')}
             </p>
             <p className="text-xl font-semibold text-gray-900 dark:text-gray-100 fuel-numeral">
@@ -317,7 +446,7 @@ function MaintenancePageInner({ initialVehicleId }: { initialVehicleId: string }
           </div>
 
           <div className="nocturne-card p-4 flex flex-col items-center gap-1">
-            <p className="text-[10px] font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider text-center">
+            <p className="text-[10px] font-medium text-gray-700 dark:text-gray-400 uppercase tracking-wider text-center">
               {t('maintenance.tco.costPerUnit', { unit: distanceUnit })}
             </p>
             <p className="text-xl font-semibold text-gray-900 dark:text-gray-100 fuel-numeral">
@@ -340,7 +469,13 @@ function MaintenancePageInner({ initialVehicleId }: { initialVehicleId: string }
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {reminders.map((rem) => {
-              const vehicleName = vehicleMap.get(rem.vehicleId)?.name;
+              const rawVehicle = vehicleMap.get(rem.vehicleId);
+              const vehicleName =
+                typeof rawVehicle?.name === 'string' && rawVehicle.name.trim()
+                  ? rawVehicle.name
+                  : undefined;
+              const safeCategory = normalizeMaintenanceCategory(rem.category);
+              const safeTitle = typeof rem.title === 'string' ? rem.title : '';
               const kmText =
                 rem.kmRemaining !== null
                   ? rem.kmRemaining <= 0
@@ -366,20 +501,20 @@ function MaintenancePageInner({ initialVehicleId }: { initialVehicleId: string }
 
               return (
                 <div
-                  key={`${rem.vehicleId}-${rem.category}-${rem.recordId}`}
+                  key={`${rem.vehicleId}-${safeCategory}-${rem.recordId}`}
                   className="nocturne-card p-4 flex flex-col justify-between gap-2"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <p className="text-sm font-semibold text-gray-900 dark:text-gray-100 truncate">
-                        {rem.title}
+                        {safeTitle}
                       </p>
                       <div className="flex flex-wrap items-center gap-1.5 mt-1">
                         {vehicleName && (
                           <span className="nocturne-tag-neutral">{vehicleName}</span>
                         )}
                         <span className="nocturne-tag">
-                          {t(`maintenance.categories.${rem.category}`)}
+                          {t(`maintenance.categories.${safeCategory}`)}
                         </span>
                       </div>
                     </div>
@@ -390,7 +525,7 @@ function MaintenancePageInner({ initialVehicleId }: { initialVehicleId: string }
                     </span>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-600 dark:text-gray-400 fuel-numeral">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-700 dark:text-gray-400 fuel-numeral">
                     {kmText && <span>{kmText}</span>}
                     {daysText && <span>{daysText}</span>}
                   </div>
@@ -415,21 +550,36 @@ function MaintenancePageInner({ initialVehicleId }: { initialVehicleId: string }
           <p className="text-gray-700 dark:text-gray-300 font-medium">
             {t('maintenance.emptyState.heading')}
           </p>
-          <p className="text-gray-500 dark:text-gray-400 text-sm">
+          <p className="text-gray-700 dark:text-gray-400 text-sm">
             {t('maintenance.emptyState.subtext')}
           </p>
         </div>
       ) : (
         <div className="space-y-3">
           {filteredLogs.map((log) => {
-            const vehicleName = vehicleMap.get(log.vehicleId)?.name;
-            const dateStr = log.timestamp?.toDate ? formatDate(log.timestamp.toDate()) : '';
+            const safeVehicleId = typeof log.vehicleId === 'string' ? log.vehicleId.trim() : '';
+            const rawVehicle = safeVehicleId ? vehicleMap.get(safeVehicleId) : undefined;
+            const vehicleName =
+              typeof rawVehicle?.name === 'string' && rawVehicle.name.trim()
+                ? rawVehicle.name
+                : undefined;
+            const safeCategory = normalizeMaintenanceCategory(log.category);
+            const safeTitle = typeof log.title === 'string' ? log.title : '';
+            const safeProvider =
+              typeof log.provider === 'string' && log.provider.trim() ? log.provider : '';
+            const safeNotes = typeof log.notes === 'string' && log.notes.trim() ? log.notes : '';
+            const safeReceiptUrl =
+              typeof log.receiptUrl === 'string' && log.receiptUrl.trim() ? log.receiptUrl : '';
+            const hasValidCost = typeof log.cost === 'number' && Number.isFinite(log.cost);
+            const validTimestamp = toValidDate(log.timestamp);
+            const dateStr = validTimestamp ? formatDate(validTimestamp) : '';
             const dueParts: string[] = [];
             if (typeof log.nextDueOdometerKm === 'number' && Number.isFinite(log.nextDueOdometerKm)) {
               dueParts.push(`${Math.round(convertDistance(log.nextDueOdometerKm))} ${distanceUnit}`);
             }
-            if (log.nextDueDate?.toDate) {
-              dueParts.push(formatDate(log.nextDueDate.toDate()));
+            const validNextDueDate = toValidDate(log.nextDueDate);
+            if (validNextDueDate) {
+              dueParts.push(formatDate(validNextDueDate));
             }
 
             return (
@@ -443,24 +593,23 @@ function MaintenancePageInner({ initialVehicleId }: { initialVehicleId: string }
                         </span>
                       )}
                       <span className="nocturne-tag">
-                        {t(`maintenance.categories.${log.category}`)}
+                        {t(`maintenance.categories.${safeCategory}`)}
                       </span>
                       {vehicleName && (
                         <span className="nocturne-tag-neutral">{vehicleName}</span>
                       )}
                     </div>
                     <h4 className="text-base font-semibold text-gray-900 dark:text-gray-100 truncate">
-                      {log.title}
+                      {safeTitle}
                     </h4>
                   </div>
 
                   <p className="text-lg font-bold text-gray-900 dark:text-gray-100 fuel-numeral shrink-0">
-                    {currencySymbol}
-                    {log.cost.toFixed(2)}
+                    {hasValidCost ? `${currencySymbol}${log.cost.toFixed(2)}` : 'N/A'}
                   </p>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-600 dark:text-gray-400">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-700 dark:text-gray-400">
                   {typeof log.odometerKm === 'number' && Number.isFinite(log.odometerKm) && (
                     <span className="fuel-numeral">
                       {t('maintenance.card.odometerAt', {
@@ -469,7 +618,7 @@ function MaintenancePageInner({ initialVehicleId }: { initialVehicleId: string }
                       })}
                     </span>
                   )}
-                  {log.provider && <span>{log.provider}</span>}
+                  {safeProvider && <span>{safeProvider}</span>}
                   {dueParts.length > 0 && (
                     <span className="fuel-numeral text-amber-700 dark:text-brand-primary">
                       {t('maintenance.card.dueAt', { target: dueParts.join(' · ') })}
@@ -477,18 +626,23 @@ function MaintenancePageInner({ initialVehicleId }: { initialVehicleId: string }
                   )}
                 </div>
 
-                {log.notes && (
+                {safeNotes && (
                   <p className="text-sm text-gray-700 dark:text-gray-300 whitespace-pre-line">
-                    {log.notes}
+                    {safeNotes}
                   </p>
                 )}
 
                 <div className="flex items-center justify-between gap-2 pt-2 border-t border-gray-200 dark:border-gray-700/60">
                   <div>
-                    {log.receiptUrl && (
+                    {safeReceiptUrl && (
                       <button
                         type="button"
-                        onClick={() => setReceiptModalUrl(log.receiptUrl!)}
+                        onClick={() => setReceiptModalUrl(safeReceiptUrl)}
+                        aria-label={
+                          safeTitle
+                            ? `${t('maintenance.card.viewReceipt')} — ${safeTitle}`
+                            : t('maintenance.card.viewReceipt')
+                        }
                         className="inline-flex items-center gap-1.5 text-xs font-medium text-amber-700 dark:text-brand-primary hover:underline"
                       >
                         <FileText size={14} aria-hidden="true" />
@@ -501,8 +655,12 @@ function MaintenancePageInner({ initialVehicleId }: { initialVehicleId: string }
                     <button
                       type="button"
                       onClick={() => openEditSheet(log)}
-                      aria-label={`${t('maintenance.card.edit')} ${log.title}`}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-gray-700 dark:text-gray-300 bg-gray-100 dark:bg-gray-700 hover:text-amber-700 dark:hover:text-brand-primary transition-colors"
+                      aria-label={
+                        safeTitle
+                          ? `${t('maintenance.card.edit')} ${safeTitle}`
+                          : t('maintenance.card.edit')
+                      }
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-gray-700 dark:text-gray-300 bg-gray-100 dark:bg-gray-700 hover:text-amber-700 dark:hover:text-amber-300 dark:hover:bg-gray-700/60 transition-colors"
                     >
                       <Edit3 size={14} aria-hidden="true" />
                       <span>{t('maintenance.card.edit')}</span>
@@ -510,8 +668,12 @@ function MaintenancePageInner({ initialVehicleId }: { initialVehicleId: string }
                     <button
                       type="button"
                       onClick={() => handleDelete(log)}
-                      aria-label={`${t('maintenance.card.delete')} ${log.title}`}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-gray-700 dark:text-gray-300 bg-gray-100 dark:bg-gray-700 hover:text-red-600 dark:hover:text-red-400 transition-colors"
+                      aria-label={
+                        safeTitle
+                          ? `${t('maintenance.card.delete')} ${safeTitle}`
+                          : t('maintenance.card.delete')
+                      }
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-gray-700 dark:text-gray-300 bg-gray-100 dark:bg-gray-700 hover:text-red-600 dark:hover:text-red-300 dark:hover:bg-red-900/30 transition-colors"
                     >
                       <Trash2 size={14} aria-hidden="true" />
                       <span>{t('maintenance.card.delete')}</span>
@@ -528,12 +690,20 @@ function MaintenancePageInner({ initialVehicleId }: { initialVehicleId: string }
         <MaintenanceSheet
           editingLog={editingLog}
           vehicles={allVehicles}
-          initialVehicleId={filterVehicleId}
+          initialVehicleId={effectiveVehicleId}
           latestOdometerByVehicle={latestOdometerByVehicle}
           userId={uid}
           onClose={closeSheet}
-          onAdd={(record) => addMutation.mutateAsync(record)}
-          onUpdate={(id, updates) => updateMutation.mutateAsync({ id, updates })}
+          onAdd={async (record) => {
+            const res = await addMutation.mutateAsync(record);
+            setOfflineNotice(res.savedOffline ? t('quickLog.messages.savedOffline') : null);
+            return res;
+          }}
+          onUpdate={async (id, updates) => {
+            const res = await updateMutation.mutateAsync({ id, updates });
+            setOfflineNotice(res.savedOffline ? t('quickLog.messages.savedOffline') : null);
+            return res;
+          }}
         />
       )}
 

@@ -3,18 +3,27 @@ import { useTranslation } from 'react-i18next';
 import { Link, useInRouterContext } from 'react-router-dom';
 import { AlertTriangle, ArrowRight, Wrench } from 'lucide-react';
 import {
+  MAINTENANCE_CATEGORIES,
   computeTotalCostOfOwnership,
   evaluateMaintenanceReminders,
   type DistanceUnit,
+  type MaintenanceCategory,
   type MaintenanceRecordInput,
 } from '@fuelog/core';
 import type { Log, MaintenanceLog, Vehicle } from '../../utils/types';
+
+export interface LifetimeFuelSummary {
+  totalCost: number;
+  totalDistanceKm: number;
+  logCount: number;
+}
 
 interface TcoAndMaintenanceCardProps {
   fuelLogs: Log[];
   maintenanceLogs: MaintenanceLog[];
   vehicles: Vehicle[];
   selectedVehicleId?: string;
+  lifetimeFuelSummary?: LifetimeFuelSummary | null;
   currencySymbol: string;
   distanceUnit: DistanceUnit;
 }
@@ -38,19 +47,33 @@ function SafeLink({ to, className, children }: SafeLinkProps): JSX.Element {
   );
 }
 
-function getTimestampMs(
-  ts: { toMillis?: () => number; toDate?: () => Date } | undefined,
-): number | null {
-  if (!ts) return null;
-  if (typeof ts.toMillis === 'function') {
-    const ms = ts.toMillis();
-    return Number.isFinite(ms) ? ms : null;
+function getTimestampMs(ts: unknown): number | null {
+  if (!ts || typeof ts !== 'object') return null;
+  const candidate = ts as { toMillis?: () => unknown; toDate?: () => unknown };
+  if (typeof candidate.toMillis === 'function') {
+    try {
+      const ms = candidate.toMillis();
+      if (typeof ms === 'number' && Number.isFinite(ms)) return ms;
+    } catch {
+      return null;
+    }
   }
-  if (typeof ts.toDate === 'function') {
-    const ms = ts.toDate().getTime();
-    return Number.isFinite(ms) ? ms : null;
+  if (typeof candidate.toDate === 'function') {
+    try {
+      const d = candidate.toDate();
+      if (d instanceof Date && Number.isFinite(d.getTime())) return d.getTime();
+    } catch {
+      return null;
+    }
   }
   return null;
+}
+
+function normalizeMaintenanceCategory(raw: unknown): MaintenanceCategory {
+  return typeof raw === 'string' &&
+    (MAINTENANCE_CATEGORIES as readonly string[]).includes(raw)
+    ? (raw as MaintenanceCategory)
+    : 'other';
 }
 
 export default function TcoAndMaintenanceCard({
@@ -58,56 +81,86 @@ export default function TcoAndMaintenanceCard({
   maintenanceLogs,
   vehicles,
   selectedVehicleId = '',
+  lifetimeFuelSummary = null,
   currencySymbol,
   distanceUnit,
 }: TcoAndMaintenanceCardProps): JSX.Element {
   const { t } = useTranslation();
+  const trimmedVehicleId = selectedVehicleId.trim();
 
   const archivedVehicleIds = useMemo(
-    () => new Set(vehicles.filter((v) => v.isArchived).map((v) => v.id)),
+    () =>
+      new Set(
+        vehicles
+          .filter((v) => v.isArchived && typeof v.id === 'string')
+          .map((v) => v.id.trim()),
+      ),
     [vehicles],
+  );
+
+  const scopedFuelLogs = useMemo(
+    () =>
+      trimmedVehicleId
+        ? fuelLogs.filter(
+            (fl) => typeof fl.vehicleId === 'string' && fl.vehicleId.trim() === trimmedVehicleId,
+          )
+        : fuelLogs,
+    [fuelLogs, trimmedVehicleId],
+  );
+
+  const scopedMaintenanceLogs = useMemo(
+    () =>
+      trimmedVehicleId
+        ? maintenanceLogs.filter(
+            (ml) => typeof ml.vehicleId === 'string' && ml.vehicleId.trim() === trimmedVehicleId,
+          )
+        : maintenanceLogs,
+    [maintenanceLogs, trimmedVehicleId],
   );
 
   const { overdueCount, dueSoonCount } = useMemo(() => {
     const latestOdo: Record<string, number> = {};
-    const recordOdo = (vehicleId: string | undefined, odometerKm: number | undefined) => {
+    const recordOdo = (vehicleId: unknown, odometerKm: unknown) => {
+      if (typeof vehicleId !== 'string') return;
+      const id = vehicleId.trim();
       if (
-        !vehicleId ||
-        archivedVehicleIds.has(vehicleId) ||
+        !id ||
+        archivedVehicleIds.has(id) ||
         typeof odometerKm !== 'number' ||
         !Number.isFinite(odometerKm) ||
         odometerKm < 0
       ) {
         return;
       }
-      const prev = latestOdo[vehicleId];
+      const prev = latestOdo[id];
       if (prev === undefined || odometerKm > prev) {
-        latestOdo[vehicleId] = odometerKm;
+        latestOdo[id] = odometerKm;
       }
     };
 
-    for (const fl of fuelLogs) {
+    for (const fl of scopedFuelLogs) {
       recordOdo(fl.vehicleId, fl.odometerKm);
     }
 
     const inputs: MaintenanceRecordInput[] = [];
-    for (const ml of maintenanceLogs) {
-      if (archivedVehicleIds.has(ml.vehicleId)) continue;
-      recordOdo(ml.vehicleId, ml.odometerKm);
+    for (const ml of scopedMaintenanceLogs) {
+      const vehicleId = typeof ml.vehicleId === 'string' ? ml.vehicleId.trim() : '';
+      if (!vehicleId || archivedVehicleIds.has(vehicleId)) continue;
+      recordOdo(vehicleId, ml.odometerKm);
       const timestampMs = getTimestampMs(ml.timestamp);
       if (timestampMs === null) continue;
       inputs.push({
         id: ml.id,
-        vehicleId: ml.vehicleId,
+        vehicleId,
         timestampMs,
-        category: ml.category,
-        title: ml.title,
-        cost: ml.cost,
+        category: normalizeMaintenanceCategory(ml.category),
+        title: typeof ml.title === 'string' ? ml.title : '',
+        cost: typeof ml.cost === 'number' && Number.isFinite(ml.cost) && ml.cost >= 0 ? ml.cost : 0,
         odometerKm: ml.odometerKm,
         nextDueOdometerKm: ml.nextDueOdometerKm,
         nextDueDateMs: getTimestampMs(ml.nextDueDate) ?? undefined,
-        provider: ml.provider,
-        notes: ml.notes,
+        provider: typeof ml.provider === 'string' ? ml.provider : undefined,
+        notes: typeof ml.notes === 'string' ? ml.notes : undefined,
       });
     }
 
@@ -116,24 +169,47 @@ export default function TcoAndMaintenanceCard({
       overdueCount: reminders.filter((r) => r.status === 'overdue').length,
       dueSoonCount: reminders.filter((r) => r.status === 'due_soon').length,
     };
-  }, [fuelLogs, maintenanceLogs, archivedVehicleIds]);
+  }, [scopedFuelLogs, scopedMaintenanceLogs, archivedVehicleIds]);
 
-  const tco = useMemo(
-    () =>
-      computeTotalCostOfOwnership(
-        fuelLogs,
-        maintenanceLogs,
-        selectedVehicleId || undefined,
-      ),
-    [fuelLogs, maintenanceLogs, selectedVehicleId],
-  );
+  const tco = useMemo(() => {
+    const hasLifetimeFuel =
+      !!lifetimeFuelSummary &&
+      ((typeof lifetimeFuelSummary.logCount === 'number' &&
+        Number.isFinite(lifetimeFuelSummary.logCount) &&
+        lifetimeFuelSummary.logCount > 0) ||
+        (typeof lifetimeFuelSummary.totalCost === 'number' &&
+          Number.isFinite(lifetimeFuelSummary.totalCost) &&
+          lifetimeFuelSummary.totalCost > 0));
+
+    const tcoFuelInputs = hasLifetimeFuel
+      ? [
+          {
+            cost: lifetimeFuelSummary.totalCost,
+            distanceKm: lifetimeFuelSummary.totalDistanceKm,
+            vehicleId: trimmedVehicleId || undefined,
+          },
+        ]
+      : scopedFuelLogs;
+
+    const normalizedMaintenance = scopedMaintenanceLogs.map((ml) => ({
+      cost: ml.cost,
+      category: normalizeMaintenanceCategory(ml.category),
+      vehicleId: typeof ml.vehicleId === 'string' ? ml.vehicleId : undefined,
+    }));
+
+    return computeTotalCostOfOwnership(
+      tcoFuelInputs,
+      normalizedMaintenance,
+      trimmedVehicleId || undefined,
+    );
+  }, [lifetimeFuelSummary, scopedFuelLogs, scopedMaintenanceLogs, trimmedVehicleId]);
 
   const hasUrgentReminders = overdueCount > 0 || dueSoonCount > 0;
-  const maintenanceHref = selectedVehicleId
-    ? `/maintenance?vehicleId=${encodeURIComponent(selectedVehicleId)}`
+  const maintenanceHref = trimmedVehicleId
+    ? `/maintenance?vehicleId=${encodeURIComponent(trimmedVehicleId)}`
     : '/maintenance';
 
-  if (maintenanceLogs.length === 0 && !hasUrgentReminders) {
+  if (scopedMaintenanceLogs.length === 0) {
     return (
       <div className="nocturne-card px-4 py-3 flex items-center justify-between gap-3">
         <div className="flex items-center gap-2 text-sm font-medium text-gray-700 dark:text-gray-300">
@@ -205,84 +281,82 @@ export default function TcoAndMaintenanceCard({
         </div>
       )}
 
-      {(tco.combinedTotal > 0 || maintenanceLogs.length > 0) && (
-        <div className="nocturne-card p-4 sm:p-5 space-y-4">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <p className="text-xs font-medium text-gray-600 dark:text-gray-400">
-                {t('dashboard.tco.combinedTotal')}
-              </p>
-              <p className="text-2xl font-medium fuel-numeral text-gray-900 dark:text-gray-100">
-                {currencySymbol}
-                {tco.combinedTotal.toFixed(2)}
-              </p>
-            </div>
-
-            <div className="flex flex-col items-end gap-1">
-              {costPerDistance !== null && (
-                <span className="text-xs font-medium text-gray-700 dark:text-gray-300 fuel-numeral">
-                  {t('dashboard.tco.costPerDistance', {
-                    amount: `${currencySymbol}${costPerDistance.toFixed(3)}`,
-                    unit: distanceUnit,
-                  })}
-                </span>
-              )}
-              <SafeLink
-                to={maintenanceHref}
-                className="inline-flex items-center gap-1 text-xs font-semibold text-amber-700 dark:text-brand-primary hover:underline"
-              >
-                <Wrench size={13} aria-hidden="true" />
-                <span>{t('dashboard.tco.openMaintenance')}</span>
-                <ArrowRight size={13} aria-hidden="true" />
-              </SafeLink>
-            </div>
+      <div className="nocturne-card p-4 sm:p-5 space-y-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p className="text-xs font-medium text-gray-700 dark:text-gray-400">
+              {t('dashboard.tco.combinedTotal')}
+            </p>
+            <p className="text-2xl font-medium fuel-numeral text-gray-900 dark:text-gray-100">
+              {currencySymbol}
+              {tco.combinedTotal.toFixed(2)}
+            </p>
           </div>
 
-          <div
-            className="w-full h-2.5 rounded-full bg-gray-200 dark:bg-gray-700 overflow-hidden flex"
-            aria-hidden="true"
-          >
-            <div
-              className="h-full bg-amber-600 dark:bg-brand-primary transition-all duration-300"
-              style={{ width: `${tco.fuelSharePct}%` }}
-            />
-            <div
-              className="h-full bg-emerald-600 dark:bg-emerald-400 transition-all duration-300"
-              style={{ width: `${tco.maintenanceSharePct}%` }}
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-0.5">
-              <div className="flex items-center gap-1.5 text-xs text-gray-600 dark:text-gray-400">
-                <span className="w-2 h-2 rounded-full bg-amber-600 dark:bg-brand-primary shrink-0" />
-                <span>{t('dashboard.tco.fuelShare')}</span>
-              </div>
-              <p className="text-sm font-semibold text-gray-900 dark:text-gray-100 fuel-numeral">
-                {currencySymbol}
-                {tco.fuelTotal.toFixed(2)}{' '}
-                <span className="text-xs font-normal text-gray-500 dark:text-gray-400">
-                  ({tco.fuelSharePct.toFixed(1)}%)
-                </span>
-              </p>
-            </div>
-
-            <div className="space-y-0.5">
-              <div className="flex items-center gap-1.5 text-xs text-gray-600 dark:text-gray-400">
-                <span className="w-2 h-2 rounded-full bg-emerald-600 dark:bg-emerald-400 shrink-0" />
-                <span>{t('dashboard.tco.maintenanceShare')}</span>
-              </div>
-              <p className="text-sm font-semibold text-gray-900 dark:text-gray-100 fuel-numeral">
-                {currencySymbol}
-                {tco.maintenanceTotal.toFixed(2)}{' '}
-                <span className="text-xs font-normal text-gray-500 dark:text-gray-400">
-                  ({tco.maintenanceSharePct.toFixed(1)}%)
-                </span>
-              </p>
-            </div>
+          <div className="flex flex-col items-end gap-1">
+            {costPerDistance !== null && (
+              <span className="text-xs font-medium text-gray-700 dark:text-gray-300 fuel-numeral">
+                {t('dashboard.tco.costPerDistance', {
+                  amount: `${currencySymbol}${costPerDistance.toFixed(3)}`,
+                  unit: distanceUnit,
+                })}
+              </span>
+            )}
+            <SafeLink
+              to={maintenanceHref}
+              className="inline-flex items-center gap-1 text-xs font-semibold text-amber-700 dark:text-brand-primary hover:underline"
+            >
+              <Wrench size={13} aria-hidden="true" />
+              <span>{t('dashboard.tco.openMaintenance')}</span>
+              <ArrowRight size={13} aria-hidden="true" />
+            </SafeLink>
           </div>
         </div>
-      )}
+
+        <div
+          className="w-full h-2.5 rounded-full bg-gray-200 dark:bg-gray-700 overflow-hidden flex"
+          aria-hidden="true"
+        >
+          <div
+            className="h-full bg-amber-600 dark:bg-brand-primary transition-all duration-300"
+            style={{ width: `${tco.fuelSharePct}%` }}
+          />
+          <div
+            className="h-full bg-emerald-600 dark:bg-emerald-400 transition-all duration-300"
+            style={{ width: `${tco.maintenanceSharePct}%` }}
+          />
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <div className="space-y-0.5">
+            <div className="flex items-center gap-1.5 text-xs text-gray-700 dark:text-gray-400">
+              <span className="w-2 h-2 rounded-full bg-amber-600 dark:bg-brand-primary shrink-0" />
+              <span>{t('dashboard.tco.fuelShare')}</span>
+            </div>
+            <p className="text-sm font-semibold text-gray-900 dark:text-gray-100 fuel-numeral">
+              {currencySymbol}
+              {tco.fuelTotal.toFixed(2)}{' '}
+              <span className="text-xs font-normal text-gray-700 dark:text-gray-400">
+                ({tco.fuelSharePct.toFixed(1)}%)
+              </span>
+            </p>
+          </div>
+
+          <div className="space-y-0.5">
+            <div className="flex items-center gap-1.5 text-xs text-gray-700 dark:text-gray-400">
+              <span className="w-2 h-2 rounded-full bg-emerald-600 dark:bg-emerald-400 shrink-0" />
+              <span>{t('dashboard.tco.maintenanceShare')}</span>
+            </div>
+            <p className="text-sm font-semibold text-gray-900 dark:text-gray-100 fuel-numeral">
+              {currencySymbol}
+              {tco.maintenanceTotal.toFixed(2)}{' '}
+              <span className="text-xs font-normal text-gray-700 dark:text-gray-400">
+                ({tco.maintenanceSharePct.toFixed(1)}%)
+              </span>
+            </p>
+          </div>
+        </div>
+      </div>
     </section>
   );
 }

@@ -32,7 +32,7 @@ export function createMcpServer(identity: TokenIdentity): McpServer {
   registerFuelLogTools(server, userId, identity);
   registerVehicleTools(server, userId, identity);
   registerMaintenanceTools(server, userId, identity);
-  if (canReadLogs) registerAnalyticsTools(server, userId);
+  if (canReadLogs) registerAnalyticsTools(server, userId, identity);
 
   // Prompts read the user's logs.
   if (canReadLogs) registerPrompts(server, userId);

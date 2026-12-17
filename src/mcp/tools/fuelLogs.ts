@@ -1,14 +1,22 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
-import { Timestamp, type Firestore } from 'firebase-admin/firestore';
+import { FieldValue, Timestamp, type Firestore } from 'firebase-admin/firestore';
 import { getAdminDb } from '../firebase-admin.js';
 import type { TokenIdentity } from '../auth.js';
 import { hasScope } from '../auth.js';
 import type { ServerLog } from '../types.js';
-import { CURRENT_SCHEMA_VERSION, validateOdometerReading } from '../../../packages/core/src/index.js';
+import {
+  CURRENT_SCHEMA_VERSION,
+  TRIP_PURPOSES,
+  validateOdometerReading,
+} from '../../../packages/core/src/index.js';
+import {
+  formatIsoTimestamp,
+  matchesExpensePurpose,
+  queryWithMemoryFilter,
+} from '../maintenanceData.js';
 
-const BRAND_SCAN_PAGE = 200;
-const MAX_BRAND_SCAN = 5000;
+const VALID_TRIP_PURPOSES = new Set<string>(TRIP_PURPOSES);
 
 const UNAUTHORIZED = { content: [{ type: 'text' as const, text: 'Error: token does not have the required scope.' }], isError: true };
 const textErr = (text: string) => ({ content: [{ type: 'text' as const, text }], isError: true });
@@ -65,9 +73,13 @@ export function registerFuelLogTools(server: McpServer, userId: string, identity
       startDate: z.string().optional().describe('Filter from this date (ISO 8601, e.g. 2025-01-01)'),
       endDate: z.string().optional().describe('Filter to this date (ISO 8601, e.g. 2025-12-31)'),
       brand: z.string().optional().describe('Filter by fuel station brand (case-insensitive partial match)'),
+      purpose: z.enum([...TRIP_PURPOSES, 'untagged'] as const).optional().describe('Filter by trip purpose (personal, business, commute, or untagged)'),
     },
-  }, async ({ limit = 100, vehicleId, startDate, endDate, brand }) => {
+  }, async ({ limit = 100, vehicleId, startDate, endDate, brand, purpose }) => {
     if (!hasScope(identity, 'read:logs')) return UNAUTHORIZED;
+    if (purpose !== undefined && purpose !== 'untagged' && !VALID_TRIP_PURPOSES.has(purpose)) {
+      return textErr(`Error: invalid purpose filter "${String(purpose)}".`);
+    }
     const db = getAdminDb();
     let q = db.collection('fuelLogs')
       .where('userId', '==', userId)
@@ -77,27 +89,38 @@ export function registerFuelLogTools(server: McpServer, userId: string, identity
     if (startDate) q = q.where('timestamp', '>=', Timestamp.fromDate(new Date(startDate)));
     if (endDate) q = q.where('timestamp', '<=', Timestamp.fromDate(new Date(endDate + 'T23:59:59Z')));
 
-    // Brand is a case-insensitive substring match, which Firestore can't do,
-    // so filter in memory — but page through results so the limit applies to
-    // the *matching* logs rather than to the logs scanned.
+    // Brand substring and purpose filters are applied in memory — page through
+    // results so the limit applies to matching logs rather than scanned logs.
     const needle = brand?.toLowerCase();
-    const logs: (ServerLog & { id: string })[] = [];
-    let cursor: FirebaseFirestore.QueryDocumentSnapshot | undefined;
-    let scanned = 0;
-    while (logs.length < limit && scanned < MAX_BRAND_SCAN) {
-      const page = needle ? BRAND_SCAN_PAGE : limit;
-      const snapshot = await (cursor ? q.startAfter(cursor) : q).limit(page).get();
-      for (const doc of snapshot.docs) {
-        const log = { id: doc.id, ...doc.data() } as ServerLog & { id: string };
-        if (!needle || log.brand?.toLowerCase().includes(needle)) logs.push(log);
-        if (logs.length >= limit) break;
-      }
-      scanned += snapshot.docs.length;
-      if (!needle || snapshot.docs.length < page) break;
-      cursor = snapshot.docs[snapshot.docs.length - 1];
+    const needsMemoryFilter = Boolean(needle || purpose);
+    let logs: (ServerLog & { id: string })[];
+    if (!needsMemoryFilter) {
+      const snapshot = await q.limit(limit).get();
+      logs = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ServerLog & { id: string }));
+    } else {
+      const matched = await queryWithMemoryFilter(
+        q as unknown as Parameters<typeof queryWithMemoryFilter>[0],
+        limit,
+        (data) => {
+          const brandOk = !needle || (typeof data.brand === 'string' && data.brand.toLowerCase().includes(needle));
+          const purposeOk = !purpose || matchesExpensePurpose(data.purpose, purpose);
+          return brandOk && purposeOk;
+        },
+      );
+      logs = matched.map(doc => ({ id: doc.id, ...doc.data() } as ServerLog & { id: string }));
     }
 
-    return { content: [{ type: 'text' as const, text: JSON.stringify(logs.map(l => ({ ...l, timestamp: l.timestamp?.toDate?.()?.toISOString() })), null, 2) }] };
+    const serialized = logs.map((l) => {
+      const item: Record<string, unknown> = {
+        ...l,
+        timestamp: formatIsoTimestamp(l.timestamp),
+      };
+      if (item.timestamp === undefined) delete item.timestamp;
+      if (item.purpose == null) delete item.purpose;
+      return item;
+    });
+
+    return { content: [{ type: 'text' as const, text: JSON.stringify(serialized, null, 2) }] };
   });
 
   server.registerTool('log_fuel', {
@@ -117,9 +140,13 @@ export function registerFuelLogTools(server: McpServer, userId: string, identity
       longitude: z.number().optional().describe('GPS longitude'),
       fillType: z.enum(['full', 'partial']).optional().describe("'full' (tank filled up) or 'partial'; efficiency is only exact between full fills"),
       missedPrevious: z.boolean().optional().describe('True if a fill-up before this one was not logged'),
+      purpose: z.enum(TRIP_PURPOSES).optional().describe('Trip purpose: personal, business, or commute'),
     },
   }, async (args) => {
     if (!hasScope(identity, 'write:logs')) return UNAUTHORIZED;
+    if (args.purpose !== undefined && !VALID_TRIP_PURPOSES.has(args.purpose)) {
+      return textErr(`Error: invalid trip purpose "${String(args.purpose)}".`);
+    }
     const db = getAdminDb();
 
     if (args.vehicleId !== undefined) {
@@ -170,6 +197,7 @@ export function registerFuelLogTools(server: McpServer, userId: string, identity
       ...(args.longitude !== undefined && { longitude: args.longitude }),
       ...(args.fillType && { fillType: args.fillType }),
       ...(args.missedPrevious !== undefined && { missedPrevious: args.missedPrevious }),
+      ...(args.purpose !== undefined && { purpose: args.purpose }),
       source: 'mcp',
       schemaVersion: CURRENT_SCHEMA_VERSION,
     };
@@ -192,9 +220,17 @@ export function registerFuelLogTools(server: McpServer, userId: string, identity
       odometerKm: z.number().nonnegative().optional(),
       fillType: z.enum(['full', 'partial']).optional(),
       missedPrevious: z.boolean().optional(),
+      purpose: z.enum(TRIP_PURPOSES).nullable().optional().describe('Trip purpose (personal, business, commute), or null to clear'),
     },
   }, async ({ logId, ...updates }) => {
     if (!hasScope(identity, 'write:logs')) return UNAUTHORIZED;
+    if (
+      updates.purpose !== undefined &&
+      updates.purpose !== null &&
+      !VALID_TRIP_PURPOSES.has(updates.purpose)
+    ) {
+      return textErr(`Error: invalid trip purpose "${String(updates.purpose)}".`);
+    }
     const db = getAdminDb();
     const docRef = db.collection('fuelLogs').doc(logId);
     const doc = await docRef.get();
@@ -224,7 +260,12 @@ export function registerFuelLogTools(server: McpServer, userId: string, identity
       if (odoErr) return textErr(odoErr);
     }
 
-    const filtered = Object.fromEntries(Object.entries(updates).filter(([, v]) => v !== undefined));
+    const filtered: Record<string, unknown> = Object.fromEntries(
+      Object.entries(updates).filter(([k, v]) => k !== 'purpose' && v !== undefined),
+    );
+    if (updates.purpose !== undefined) {
+      filtered.purpose = updates.purpose === null ? FieldValue.delete() : updates.purpose;
+    }
     if (Object.keys(filtered).length === 0) {
       return textErr('Error: no updatable fields provided.');
     }

@@ -1,5 +1,5 @@
 import type { Firestore } from 'firebase-admin/firestore';
-import type { InsightLog, InsightStation, InsightVehicle } from '../../packages/core/src/index.js';
+import type { DistanceUnit, InsightLog, InsightStation, InsightVehicle } from '../../packages/core/src/index.js';
 import type { ServerLog } from './types.js';
 
 export interface ProfileDocLike {
@@ -14,6 +14,7 @@ export interface ProfileDocLike {
 export function readProfilePrefs(profileDoc: ProfileDocLike): {
   homeCurrency: string;
   monthlyBudget: number | null;
+  distanceUnit: DistanceUnit;
 } {
   const data = profileDoc.exists ? profileDoc.data() : undefined;
   const rawCurrency = data?.homeCurrency;
@@ -22,7 +23,8 @@ export function readProfilePrefs(profileDoc: ProfileDocLike): {
   const monthlyBudget = typeof rawBudget === 'number' && Number.isFinite(rawBudget) && rawBudget > 0
     ? rawBudget
     : null;
-  return { homeCurrency, monthlyBudget };
+  const distanceUnit: DistanceUnit = data?.distanceUnit === 'mi' ? 'mi' : 'km';
+  return { homeCurrency, monthlyBudget, distanceUnit };
 }
 
 /** Normalizes Firestore Timestamp, Date-like, or numeric timestamps to epoch ms. */

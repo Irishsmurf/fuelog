@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { IncomingMessage, ServerResponse } from 'http';
+import { FieldValue } from 'firebase-admin/firestore';
 import handler from '../rest';
 import { DEFAULT_LIST_LIMIT, parseLimit } from '../_schemas';
 import { validateToken } from '../../src/mcp/auth.js';
@@ -260,6 +261,7 @@ describe('REST API input validation', () => {
       maintenanceLogs?: Record<string, Record<string, unknown>>;
       stations?: Record<string, Record<string, unknown>>;
       useGetAll?: boolean;
+      useStartAfter?: boolean;
     }) {
       const addedLogs: Record<string, unknown>[] = [];
       const addedMaintenance: Record<string, unknown>[] = [];
@@ -327,21 +329,39 @@ describe('REST API input validation', () => {
         return Object.entries(source)
           .filter(([, d]) => filters.every(([f, op, v]) => {
             if (op === '==') return d[f] === v;
-            if (op === '>=') {
+            if (op === '>=' || op === '<' || op === '<=') {
               const lhs = (d[f] as { toMillis?: () => number } | undefined)?.toMillis?.();
               const rhs = (v as { toMillis?: () => number } | undefined)?.toMillis?.();
-              if (typeof lhs === 'number' && typeof rhs === 'number') return lhs >= rhs;
+              if (typeof lhs === 'number' && typeof rhs === 'number') {
+                if (op === '>=') return lhs >= rhs;
+                if (op === '<') return lhs < rhs;
+                return lhs <= rhs;
+              }
             }
             return true;
           }));
       };
 
-      const makeQuery = (col: string, filters: [string, string, unknown][] = [], limitVal?: number) => ({
-        where: (field: string, op: string, val: unknown) => makeQuery(col, [...filters, [field, op, val]], limitVal),
-        orderBy: () => makeQuery(col, filters, limitVal),
+      const makeQuery = (
+        col: string,
+        filters: [string, string, unknown][] = [],
+        limitVal?: number,
+        offset = 0,
+      ) => ({
+        where: (field: string, op: string, val: unknown) => makeQuery(col, [...filters, [field, op, val]], limitVal, offset),
+        orderBy: () => makeQuery(col, filters, limitVal, offset),
+        ...(opts.useStartAfter
+          ? {
+              startAfter: (cursor: { id: string }) => {
+                const all = filterSource(col, filters);
+                const idx = all.findIndex(([id]) => id === cursor.id);
+                return makeQuery(col, filters, limitVal, idx >= 0 ? idx + 1 : all.length);
+              },
+            }
+          : {}),
         limit: (n?: number) => {
           limitCalls.push({ col, limit: n });
-          return makeQuery(col, filters, n);
+          return makeQuery(col, filters, n, offset);
         },
         count: () => ({
           get: async () => ({
@@ -351,7 +371,8 @@ describe('REST API input validation', () => {
         get: async () => {
           queryCalls.push({ col, filters });
           const filtered = filterSource(col, filters);
-          const bounded = typeof limitVal === 'number' ? filtered.slice(0, limitVal) : filtered;
+          const sliced = offset > 0 ? filtered.slice(offset) : filtered;
+          const bounded = typeof limitVal === 'number' ? sliced.slice(0, limitVal) : sliced;
           const docs = bounded.map(([id, d]) => ({
             id,
             ref: makeDocRef(col, id),
@@ -1159,6 +1180,255 @@ describe('REST API input validation', () => {
         expect(maintCalls).toHaveLength(1);
         expect(fuelCalls).toHaveLength(1);
         expect(fuelCalls[0].filters).toContainEqual(['vehicleId', '==', 'v1']);
+      });
+    });
+
+    describe('trip purpose and tax-year expenses', () => {
+      const scopesOnly = async (granted: string[]) => {
+        const { hasScope } = await import('../../src/mcp/auth.js');
+        vi.mocked(hasScope).mockImplementation((_id, scope) => granted.includes(scope));
+      };
+
+      it('persists, updates, clears (FieldValue.delete), and filters purpose on logs and maintenance', async () => {
+        await scopesOnly(['read:logs', 'write:logs', 'read:vehicles', 'write:vehicles']);
+        const { getAdminDb } = await import('../../src/mcp/firebase-admin.js');
+        const ts = (iso: string) => ({ toMillis: () => new Date(iso).getTime(), toDate: () => new Date(iso) });
+
+        // Build > 200 logs to verify cursor paging across pages when filtering by purpose
+        const pagedLogs: Record<string, Record<string, unknown>> = {};
+        for (let i = 0; i < 250; i += 1) {
+          pagedLogs[`l${i}`] = {
+            userId: 'user123',
+            vehicleId: 'v1',
+            brand: 'Shell',
+            cost: 50,
+            distanceKm: 400,
+            fuelAmountLiters: 30,
+            timestamp: ts('2026-06-01T10:00:00Z'),
+            ...(i === 230 ? { purpose: 'business' } : i % 2 === 0 ? { purpose: 'personal' } : {}),
+          };
+        }
+
+        const { db, addedLogs, addedMaintenance, updatedDocs, queryCalls } = setupFakeDb({
+          useStartAfter: true,
+          profile: { homeCurrency: 'EUR' },
+          vehicles: { v1: { userId: 'user123', name: 'Corolla' } },
+          logs: pagedLogs,
+          maintenanceLogs: {
+            m1: {
+              userId: 'user123', vehicleId: 'v1', category: 'oil_change', title: 'Oil',
+              cost: 80, purpose: 'commute', timestamp: ts('2026-05-01T10:00:00Z'),
+            },
+            m2: {
+              userId: 'user123', vehicleId: 'v1', category: 'tyres', title: 'Tyres',
+              cost: 200, timestamp: ts('2026-04-01T10:00:00Z'),
+            },
+          },
+        });
+        vi.mocked(getAdminDb).mockReturnValue(db as never);
+
+        // POST fuel log with purpose & reject null/invalid
+        const postLogOk = makeRes();
+        await handler(makeReq('POST', '/api/rest?type=logs', {
+          brand: 'Shell', cost: 60, distanceKm: 500, fuelAmountLiters: 40, purpose: 'business',
+        }), postLogOk);
+        expect(postLogOk.writeHead).toHaveBeenCalledWith(201, expect.anything());
+        expect(addedLogs[0]).toMatchObject({ purpose: 'business' });
+
+        for (const badPurpose of [null, 'vacation']) {
+          const badRes = makeRes();
+          await handler(makeReq('POST', '/api/rest?type=logs', {
+            brand: 'Shell', cost: 60, distanceKm: 500, fuelAmountLiters: 40, purpose: badPurpose,
+          }), badRes);
+          expect(badRes.writeHead).toHaveBeenCalledWith(400, expect.anything());
+        }
+
+        // PATCH fuel log sets and clears purpose via FieldValue.delete()
+        const patchLogSet = makeRes();
+        await handler(makeReq('PATCH', '/api/rest?type=logs&id=l0', { purpose: 'commute' }), patchLogSet);
+        expect(patchLogSet.writeHead).toHaveBeenCalledWith(200, expect.anything());
+        expect(updatedDocs[0]).toEqual({ path: 'fuelLogs/l0', data: { purpose: 'commute' } });
+
+        const patchLogClear = makeRes();
+        await handler(makeReq('PATCH', '/api/rest?type=logs&id=l0', { purpose: null }), patchLogClear);
+        expect(patchLogClear.writeHead).toHaveBeenCalledWith(200, expect.anything());
+        expect(updatedDocs[1].path).toBe('fuelLogs/l0');
+        expect(FieldValue.delete().isEqual(updatedDocs[1].data.purpose as FieldValue)).toBe(true);
+
+        // POST & PATCH maintenance with purpose
+        const postMaintOk = makeRes();
+        await handler(makeReq('POST', '/api/rest?type=maintenance', {
+          vehicleId: 'v1', category: 'service', title: 'Service', cost: 120, purpose: 'business',
+        }), postMaintOk);
+        expect(postMaintOk.writeHead).toHaveBeenCalledWith(201, expect.anything());
+        expect(addedMaintenance[0]).toMatchObject({ purpose: 'business' });
+
+        const postMaintNull = makeRes();
+        await handler(makeReq('POST', '/api/rest?type=maintenance', {
+          vehicleId: 'v1', category: 'service', title: 'Service', cost: 120, purpose: null,
+        }), postMaintNull);
+        expect(postMaintNull.writeHead).toHaveBeenCalledWith(400, expect.anything());
+
+        const patchMaintClear = makeRes();
+        await handler(makeReq('PATCH', '/api/rest?type=maintenance&id=m1', { purpose: null }), patchMaintClear);
+        expect(patchMaintClear.writeHead).toHaveBeenCalledWith(200, expect.anything());
+        expect(updatedDocs[2].path).toBe('maintenanceLogs/m1');
+        expect(FieldValue.delete().isEqual(updatedDocs[2].data.purpose as FieldValue)).toBe(true);
+
+        // GET logs filtered by purpose (across cursor pages, without Firestore where('purpose'))
+        const getLogsBiz = makeRes();
+        await handler(makeReq('GET', '/api/rest?type=logs&purpose=business&limit=5'), getLogsBiz);
+        expect(getLogsBiz.writeHead).toHaveBeenCalledWith(200, expect.anything());
+        const bizLogsBody = JSON.parse(vi.mocked(getLogsBiz.end).mock.calls[0][0] as string);
+        expect(bizLogsBody.logs).toHaveLength(1);
+        expect(bizLogsBody.logs[0]).toMatchObject({ id: 'l230', purpose: 'business' });
+        expect(queryCalls.some((c) => c.col === 'fuelLogs' && c.filters.some(([f]) => f === 'purpose'))).toBe(false);
+
+        const getLogsUntagged = makeRes();
+        await handler(makeReq('GET', '/api/rest?type=logs&purpose=untagged&limit=3'), getLogsUntagged);
+        expect(getLogsUntagged.writeHead).toHaveBeenCalledWith(200, expect.anything());
+        const untaggedLogsBody = JSON.parse(vi.mocked(getLogsUntagged.end).mock.calls[0][0] as string);
+        expect(untaggedLogsBody.logs).toHaveLength(3);
+        expect(untaggedLogsBody.logs.every((l: { purpose?: string }) => l.purpose === undefined)).toBe(true);
+
+        const getLogsBad = makeRes();
+        await handler(makeReq('GET', '/api/rest?type=logs&purpose=vacation'), getLogsBad);
+        expect(getLogsBad.writeHead).toHaveBeenCalledWith(400, expect.anything());
+
+        // GET maintenance filtered by purpose & invalid purpose 400
+        const getMaintCommute = makeRes();
+        await handler(makeReq('GET', '/api/rest?type=maintenance&purpose=commute&limit=1'), getMaintCommute);
+        expect(getMaintCommute.writeHead).toHaveBeenCalledWith(200, expect.anything());
+        const commuteBody = JSON.parse(vi.mocked(getMaintCommute.end).mock.calls[0][0] as string);
+        expect(commuteBody.maintenance).toHaveLength(1);
+        expect(commuteBody.maintenance[0]).toMatchObject({ id: 'm1', purpose: 'commute' });
+
+        const getMaintUntagged = makeRes();
+        await handler(makeReq('GET', '/api/rest?type=maintenance&purpose=untagged'), getMaintUntagged);
+        const untaggedMaintBody = JSON.parse(vi.mocked(getMaintUntagged.end).mock.calls[0][0] as string);
+        expect(untaggedMaintBody.maintenance).toHaveLength(1);
+        expect(untaggedMaintBody.maintenance[0].id).toBe('m2');
+        expect(untaggedMaintBody.maintenance[0]).not.toHaveProperty('purpose');
+
+        const getMaintBad = makeRes();
+        await handler(makeReq('GET', '/api/rest?type=maintenance&purpose=invalid'), getMaintBad);
+        expect(getMaintBad.writeHead).toHaveBeenCalledWith(400, expect.anything());
+      });
+
+      it('serves GET ?type=expenses as JSON and CSV with strict validation and scope checks', async () => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(new Date('2026-12-15T12:00:00Z'));
+
+        await scopesOnly(['read:vehicles']);
+        const vehiclesOnlyRes = makeRes();
+        await handler(makeReq('GET', '/api/rest?type=expenses'), vehiclesOnlyRes);
+        expect(vehiclesOnlyRes.writeHead).toHaveBeenCalledWith(403, expect.anything());
+        expect(vehiclesOnlyRes.end).toHaveBeenCalledWith(
+          expect.stringContaining('read:logs and read:vehicles'),
+        );
+
+        await scopesOnly(['read:logs']);
+        const logsOnlyRes = makeRes();
+        await handler(makeReq('GET', '/api/rest?type=expenses'), logsOnlyRes);
+        expect(logsOnlyRes.writeHead).toHaveBeenCalledWith(403, expect.anything());
+        expect(logsOnlyRes.end).toHaveBeenCalledWith(
+          expect.stringContaining('read:logs and read:vehicles'),
+        );
+
+        await scopesOnly(['read:logs', 'read:vehicles']);
+        const { getAdminDb } = await import('../../src/mcp/firebase-admin.js');
+        const ts = (iso: string) => ({ toMillis: () => new Date(iso).getTime(), toDate: () => new Date(iso) });
+        const { db, queryCalls } = setupFakeDb({
+          profile: { homeCurrency: 'EUR', distanceUnit: 'mi' },
+          vehicles: {
+            v1: { userId: 'user123', name: 'Corolla' },
+            v2: { userId: 'user123', name: 'Work Van' },
+          },
+          logs: {
+            f1: {
+              userId: 'user123', vehicleId: 'v1', brand: 'Circle K', cost: 65.5,
+              distanceKm: 160.9344, fuelAmountLiters: 40, purpose: 'business',
+              timestamp: ts('2026-03-15T10:00:00Z'),
+            },
+            f2: {
+              userId: 'user123', vehicleId: 'v2', brand: 'Shell', cost: 40,
+              distanceKm: 100, fuelAmountLiters: 25,
+              timestamp: ts('2026-04-01T10:00:00Z'),
+            },
+            f2025: {
+              userId: 'user123', vehicleId: 'v1', brand: 'Esso', cost: 999,
+              distanceKm: 500, fuelAmountLiters: 50, purpose: 'business',
+              timestamp: ts('2025-12-31T23:59:59Z'),
+            },
+          },
+          maintenanceLogs: {
+            m1: {
+              userId: 'user123', vehicleId: 'v1', category: 'oil_change', title: 'Oil Service',
+              cost: 95, purpose: 'business', timestamp: ts('2026-06-15T10:00:00Z'),
+            },
+          },
+        });
+        vi.mocked(getAdminDb).mockReturnValue(db as never);
+
+        // Validation errors (400)
+        for (const badUrl of [
+          '/api/rest?type=expenses&year=abc',
+          '/api/rest?type=expenses&year=1800',
+          '/api/rest?type=expenses&year=2101',
+          '/api/rest?type=expenses&year=2026.5',
+          '/api/rest?type=expenses&vehicleId=bad%2Fid',
+          '/api/rest?type=expenses&vehicleId=__name__',
+          '/api/rest?type=expenses&vehicleId=%20v1%20',
+          '/api/rest?type=expenses&purpose=vacation',
+          '/api/rest?type=expenses&format=pdf',
+          '/api/rest?type=expenses&distanceUnit=yards',
+        ]) {
+          const badRes = makeRes();
+          await handler(makeReq('GET', badUrl), badRes);
+          expect(badRes.writeHead).toHaveBeenCalledWith(400, expect.anything());
+        }
+
+        // JSON response (defaults to current UTC year 2026)
+        const jsonRes = makeRes();
+        await handler(makeReq('GET', '/api/rest?type=expenses&purpose=business'), jsonRes);
+        expect(jsonRes.writeHead).toHaveBeenCalledWith(200, { 'Content-Type': 'application/json' });
+        const jsonBody = JSON.parse(vi.mocked(jsonRes.end).mock.calls[0][0] as string);
+        expect(jsonBody).toMatchObject({
+          year: 2026,
+          homeCurrency: 'EUR',
+          currencies: ['EUR'],
+          mixedCurrencies: false,
+          vehicleId: null,
+          purposeFilter: 'business',
+          entryCount: 2,
+          fuelCount: 1,
+          maintenanceCount: 1,
+          totalCost: 160.5,
+          fuelCost: 65.5,
+          maintenanceCost: 95,
+        });
+        expect(jsonBody.byVehicle[0]).toMatchObject({ vehicleId: 'v1', vehicleName: 'Corolla' });
+        expect(jsonBody.entries).toHaveLength(2);
+        expect(queryCalls.some((c) => c.filters.some(([f]) => f === 'purpose'))).toBe(false);
+
+        // CSV response using profile default distanceUnit ('mi')
+        const csvRes = makeRes();
+        await handler(makeReq('GET', '/api/rest?type=expenses&year=2026&vehicleId=v1&format=csv'), csvRes);
+        expect(csvRes.writeHead).toHaveBeenCalledWith(200, {
+          'Content-Type': 'text/csv; charset=utf-8',
+          'Content-Disposition': 'attachment; filename="fuelog-expenses-2026.csv"',
+        });
+        const csvBody = vi.mocked(csvRes.end).mock.calls[0][0] as string;
+        const csvLines = csvBody.split('\n');
+        expect(csvLines[0]).toBe('Date,Kind,Purpose,Vehicle,BrandOrTitle,Cost,HomeCurrency,OriginalCost,Currency,Distance,DistanceUnit,Litres,OdometerKm');
+        expect(csvLines[1]).toBe('2026-03-15,fuel,business,Corolla,Circle K,65.50,EUR,,,100.0,mi,40.00,');
+        expect(csvLines[2]).toBe('2026-06-15,maintenance,business,Corolla,Oil Service,95.00,EUR,,,,,,');
+
+        // CSV response with explicit distanceUnit=km override
+        const csvKmRes = makeRes();
+        await handler(makeReq('GET', '/api/rest?type=expenses&year=2026&vehicleId=v1&format=csv&distanceUnit=km'), csvKmRes);
+        const csvKmLines = (vi.mocked(csvKmRes.end).mock.calls[0][0] as string).split('\n');
+        expect(csvKmLines[1]).toContain(',160.9,km,');
       });
     });
   });

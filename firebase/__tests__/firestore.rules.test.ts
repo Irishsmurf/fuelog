@@ -196,6 +196,24 @@ describe('fuelLogs', () => {
     await assertSucceeds(updateDoc(doc(db, 'fuelLogs/okBounds'), { cost: 0 }));
     await assertFails(updateDoc(doc(db, 'fuelLogs/okBounds'), { cost: -0.01 }));
   });
+
+  it('validates purpose on fuelLogs create, update, and deleteField clearing', async () => {
+    const db = asUser(ALICE);
+    for (const purpose of ['personal', 'business', 'commute'] as const) {
+      await assertSucceeds(setDoc(doc(db, `fuelLogs/p_${purpose}`), { ...validLog(ALICE), purpose }));
+    }
+    await assertSucceeds(updateDoc(doc(db, 'fuelLogs/p_personal'), { purpose: 'business' }));
+    await assertSucceeds(updateDoc(doc(db, 'fuelLogs/p_personal'), { purpose: deleteField() }));
+
+    await assertFails(setDoc(doc(db, 'fuelLogs/p_bad1'), { ...validLog(ALICE), purpose: 'vacation' }));
+    await assertFails(setDoc(doc(db, 'fuelLogs/p_bad2'), { ...validLog(ALICE), purpose: 123 }));
+    await assertFails(setDoc(doc(db, 'fuelLogs/p_bad3'), { ...validLog(ALICE), purpose: null }));
+
+    await seed('fuelLogs/p_seed', validLog(ALICE));
+    await assertFails(updateDoc(doc(db, 'fuelLogs/p_seed'), { purpose: 'vacation' }));
+    await assertFails(updateDoc(doc(db, 'fuelLogs/p_seed'), { purpose: 123 }));
+    await assertFails(updateDoc(doc(db, 'fuelLogs/p_seed'), { purpose: null }));
+  });
 });
 
 describe('userProfiles', () => {
@@ -380,5 +398,23 @@ describe('maintenanceLogs', () => {
     await assertFails(updateDoc(doc(db, 'maintenanceLogs/m1'), { provider: 'p'.repeat(201) }));
     await assertFails(updateDoc(doc(db, 'maintenanceLogs/m1'), { notes: 'n'.repeat(2001) }));
     await assertFails(updateDoc(doc(db, 'maintenanceLogs/m1'), { timestamp: deleteField() }));
+  });
+
+  it('validates purpose on maintenanceLogs create, update, and deleteField clearing', async () => {
+    const db = asUser(ALICE);
+    for (const purpose of ['personal', 'business', 'commute'] as const) {
+      await assertSucceeds(setDoc(doc(db, `maintenanceLogs/mp_${purpose}`), { ...validMaintenance(ALICE), purpose }));
+    }
+    await assertSucceeds(updateDoc(doc(db, 'maintenanceLogs/mp_personal'), { purpose: 'commute' }));
+    await assertSucceeds(updateDoc(doc(db, 'maintenanceLogs/mp_personal'), { purpose: deleteField() }));
+
+    await assertFails(setDoc(doc(db, 'maintenanceLogs/mp_bad1'), { ...validMaintenance(ALICE), purpose: 'vacation' }));
+    await assertFails(setDoc(doc(db, 'maintenanceLogs/mp_bad2'), { ...validMaintenance(ALICE), purpose: 123 }));
+    await assertFails(setDoc(doc(db, 'maintenanceLogs/mp_bad3'), { ...validMaintenance(ALICE), purpose: null }));
+
+    await seed('maintenanceLogs/mp_seed', validMaintenance(ALICE));
+    await assertFails(updateDoc(doc(db, 'maintenanceLogs/mp_seed'), { purpose: 'vacation' }));
+    await assertFails(updateDoc(doc(db, 'maintenanceLogs/mp_seed'), { purpose: 123 }));
+    await assertFails(updateDoc(doc(db, 'maintenanceLogs/mp_seed'), { purpose: null }));
   });
 });

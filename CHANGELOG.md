@@ -1,5 +1,16 @@
 # Changelog
 
+## [2.7.0](https://github.com/Irishsmurf/fuelog/compare/v2.6.0...v2.7.0) (2026-12-17)
+
+
+### Features
+
+* **core,api,mcp:** add Driver Intelligence engine, fuzzy brand grouping, and insights endpoints ([#358](https://github.com/Irishsmurf/fuelog/issues/358)) ([f46c58d](https://github.com/Irishsmurf/fuelog/commit/f46c58dd5e0403f7bd5403f3b76856b517c60426))
+* **maintenance,ui:** Maintenance log UI, reminders, TCO card & 10-locale i18n (PR 4/5) ([#361](https://github.com/Irishsmurf/fuelog/issues/361)) ([047d856](https://github.com/Irishsmurf/fuelog/commit/047d856f494370e01f2df73b9005205ca31e6280))
+* **maintenance:** domain engine, Firestore rules/indexes, REST API & MCP tools (PR 3/5) ([#360](https://github.com/Irishsmurf/fuelog/issues/360)) ([a218471](https://github.com/Irishsmurf/fuelog/commit/a2184713e6f8dc2dbe3797fcb09ae42a2841a61f))
+* **ui:** Driver Intelligence dashboard, vehicle deep-link, and brand canonicalization (PR 2/5) ([#359](https://github.com/Irishsmurf/fuelog/issues/359)) ([4b07903](https://github.com/Irishsmurf/fuelog/commit/4b079034113aeaf8077b53fecff9f674b3f24e89))
+* **ux:** 3-way System Appearance, Receipt AI v2 & 1-tap Repeat Last brand (PR 5/5) ([#362](https://github.com/Irishsmurf/fuelog/issues/362)) ([d2dfe5d](https://github.com/Irishsmurf/fuelog/commit/d2dfe5d6cb76d7c69658b87a566536ff10191a00))
+
 ## [2.6.0](https://github.com/Irishsmurf/fuelog/compare/v2.5.0...v2.6.0) (2026-12-16)
 
 

@@ -7,6 +7,7 @@ import {
 import {
   MAINTENANCE_CATEGORIES,
   TRIP_PURPOSES,
+  isValidHttpUrl,
   type ExpensePurpose,
   type MaintenanceCategory,
   type MaintenanceRecordInput,
@@ -215,6 +216,14 @@ export function toMaintenanceRecordInput(
     typeof data.provider === 'string' && data.provider.trim()
       ? data.provider.trim()
       : undefined;
+  const rawLocation = typeof data.location === 'string' ? data.location.trim() : '';
+  const location =
+    rawLocation && rawLocation.length <= 200 ? rawLocation : undefined;
+  const rawProviderUrl = typeof data.providerUrl === 'string' ? data.providerUrl.trim() : '';
+  const providerUrl =
+    rawProviderUrl && rawProviderUrl.length <= 1000 && isValidHttpUrl(rawProviderUrl)
+      ? rawProviderUrl
+      : undefined;
   const notes =
     typeof data.notes === 'string' && data.notes.trim()
       ? data.notes.trim()
@@ -233,6 +242,8 @@ export function toMaintenanceRecordInput(
       : {}),
     ...(nextDueDateMs !== undefined ? { nextDueDateMs } : {}),
     ...(provider !== undefined ? { provider } : {}),
+    ...(location !== undefined ? { location } : {}),
+    ...(providerUrl !== undefined ? { providerUrl } : {}),
     ...(notes !== undefined ? { notes } : {}),
   };
 }

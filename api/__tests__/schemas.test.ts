@@ -78,6 +78,44 @@ describe('maintenance purpose validation', () => {
     expect(maintenanceUpdateSchema.safeParse({ purpose: 'business' }).success).toBe(true);
     expect(maintenanceUpdateSchema.safeParse({ purpose: 'vacation' }).success).toBe(false);
   });
+
+  it('supports upkeep/accessories categories, location, http(s) providerUrl, and null-clearing', () => {
+    expect(
+      maintenanceCreateSchema.safeParse({
+        ...validMaintenance,
+        category: 'upkeep',
+        location: '  Dublin  ',
+        providerUrl: 'https://www.google.com/maps/place/Applegreen+Santry/data=!4m2!3m1!19sChIJL8xJ3M8RZ0gRaipBsyXcNcU',
+      }).success,
+    ).toBe(true);
+    expect(
+      maintenanceCreateSchema.parse({
+        ...validMaintenance,
+        category: 'accessories',
+        location: '  Dublin  ',
+        providerUrl: '  https://example.com/shop  ',
+      }),
+    ).toMatchObject({
+      category: 'accessories',
+      location: 'Dublin',
+      providerUrl: 'https://example.com/shop',
+    });
+    expect(maintenanceCreateSchema.safeParse({ ...validMaintenance, location: 'l'.repeat(201) }).success).toBe(false);
+    expect(maintenanceCreateSchema.safeParse({ ...validMaintenance, providerUrl: 'javascript:alert(1)' }).success).toBe(false);
+    expect(maintenanceCreateSchema.safeParse({ ...validMaintenance, providerUrl: 'https://example.com/a b' }).success).toBe(false);
+    expect(
+      maintenanceUpdateSchema.safeParse({
+        odometerKm: null,
+        nextDueOdometerKm: null,
+        nextDueDate: null,
+        provider: null,
+        location: null,
+        providerUrl: null,
+        notes: null,
+        purpose: null,
+      }).success,
+    ).toBe(true);
+  });
 });
 
 describe('vehicle schemas', () => {

@@ -400,6 +400,8 @@ describe('MaintenancePage', () => {
         title: 'Full Brake Job',
         cost: 350,
         provider: 'AutoCare',
+        location: 'Kimmage',
+        providerUrl: 'https://www.google.com/maps/place/Tyreland/data=!4m2!3m1!19sChIJa9Cpf3MMZ0gRvu-nAmoOuHI',
         notes: 'Front & rear pads',
         odometerKm: 60000,
         nextDueOdometerKm: 90000,
@@ -414,6 +416,16 @@ describe('MaintenancePage', () => {
       name: 'maintenance.card.edit Full Brake Job',
     });
 
+    // Safe external link & location render cleanly on the card
+    const providerLink = screen.getByRole('link', { name: 'AutoCare' });
+    expect(providerLink).toHaveAttribute(
+      'href',
+      'https://www.google.com/maps/place/Tyreland/data=!4m2!3m1!19sChIJa9Cpf3MMZ0gRvu-nAmoOuHI',
+    );
+    expect(providerLink).toHaveAttribute('target', '_blank');
+    expect(providerLink).toHaveAttribute('rel', 'noopener noreferrer');
+    expect(screen.getByText('Kimmage')).toBeInTheDocument();
+
     // Open receipt modal
     fireEvent.click(
       screen.getByRole('button', { name: 'maintenance.card.viewReceipt — Full Brake Job' }),
@@ -422,13 +434,19 @@ describe('MaintenancePage', () => {
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByRole('dialog', { name: 'logCard.receipt' })).not.toBeInTheDocument();
 
-    // Open Edit sheet and clear provider + nextDueOdometerKm
+    // Open Edit sheet and clear provider + location + providerUrl + nextDueOdometerKm
     fireEvent.click(editBtn);
     const dialog = screen.getByRole('dialog');
     fireEvent.change(within(dialog).getByLabelText('maintenance.form.title'), {
       target: { value: 'Front Brake Job' },
     });
     fireEvent.change(within(dialog).getByLabelText('maintenance.form.provider'), {
+      target: { value: '' },
+    });
+    fireEvent.change(within(dialog).getByLabelText('maintenance.form.location'), {
+      target: { value: '' },
+    });
+    fireEvent.change(within(dialog).getByLabelText('maintenance.form.providerUrl'), {
       target: { value: '' },
     });
     fireEvent.change(within(dialog).getByLabelText('maintenance.form.nextDueOdometer'), {
@@ -441,6 +459,8 @@ describe('MaintenancePage', () => {
     expect(vi.mocked(updateMaintenanceLog).mock.calls[0][1]).toMatchObject({
       title: 'Front Brake Job',
       provider: null,
+      location: null,
+      providerUrl: null,
       nextDueOdometerKm: null,
     });
 
@@ -916,5 +936,47 @@ describe('MaintenancePage', () => {
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(document.activeElement).toBe(openBtn);
+  });
+
+  it('ignores non-http(s) providerUrl on cards and rejects unsafe providerUrl in form', async () => {
+    vi.mocked(fetchMaintenanceLogs).mockResolvedValue([
+      maintLog('m-unsafe', {
+        title: 'Unsafe Link Log',
+        provider: 'Sketchy Garage',
+        providerUrl: 'javascript:alert(1)',
+        location: 'Dublin',
+      }),
+      maintLog('m-only-url', {
+        category: 'upkeep',
+        title: 'Applegreen Wash',
+        providerUrl: 'https://maps.google.com/?q=Applegreen+Santry',
+      }),
+    ]);
+
+    renderPage('/maintenance');
+
+    await waitFor(() => expect(screen.getByText('Sketchy Garage')).toBeInTheDocument());
+    expect(screen.queryByRole('link', { name: 'Sketchy Garage' })).not.toBeInTheDocument();
+    expect(screen.getByText('Dublin')).toBeInTheDocument();
+
+    const fallbackLink = screen.getByRole('link', { name: 'maintenance.card.openLink' });
+    expect(fallbackLink).toHaveAttribute('href', 'https://maps.google.com/?q=Applegreen+Santry');
+    expect(fallbackLink).toHaveAttribute('target', '_blank');
+
+    fireEvent.click(screen.getByRole('button', { name: 'maintenance.logService' }));
+    const dialog = screen.getByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText('maintenance.form.title'), {
+      target: { value: 'Wipers' },
+    });
+    fireEvent.change(within(dialog).getByLabelText('maintenance.form.cost'), {
+      target: { value: '20' },
+    });
+    fireEvent.change(within(dialog).getByLabelText('maintenance.form.providerUrl'), {
+      target: { value: 'javascript:alert(1)' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'maintenance.form.save' }));
+
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('maintenance.form.invalidUrl');
+    expect(addMaintenanceLog).not.toHaveBeenCalled();
   });
 });

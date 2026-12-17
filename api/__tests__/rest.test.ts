@@ -1430,6 +1430,102 @@ describe('REST API input validation', () => {
         const csvKmLines = (vi.mocked(csvKmRes.end).mock.calls[0][0] as string).split('\n');
         expect(csvKmLines[1]).toContain(',160.9,km,');
       });
+
+      it('supports upkeep/accessories categories, location, providerUrl, and null-clearing on PATCH', async () => {
+        await scopesOnly(['write:vehicles']);
+        const { getAdminDb } = await import('../../src/mcp/firebase-admin.js');
+        const { db, addedMaintenance, updatedDocs } = setupFakeDb({
+          profile: { homeCurrency: 'EUR' },
+          vehicles: { v1: { userId: 'user123' } },
+          maintenanceLogs: {
+            m1: {
+              userId: 'user123',
+              vehicleId: 'v1',
+              category: 'upkeep',
+              title: 'Car Wash',
+              cost: 15,
+              provider: 'Long Mile Motors',
+              location: 'Kilmainham',
+              providerUrl: 'https://www.google.com/maps/place/Long+Mile+Motors',
+            },
+          },
+        });
+        vi.mocked(getAdminDb).mockReturnValue(db as never);
+
+        // Reject unsafe javascript: providerUrl
+        const badUrlRes = makeRes();
+        await handler(
+          makeReq('POST', '/api/rest?type=maintenance', {
+            vehicleId: 'v1',
+            category: 'accessories',
+            title: 'Wiper Blades',
+            cost: 20,
+            providerUrl: 'javascript:alert(1)',
+          }),
+          badUrlRes,
+        );
+        expect(badUrlRes.writeHead).toHaveBeenCalledWith(400, expect.anything());
+        expect(addedMaintenance).toHaveLength(0);
+
+        // Create upkeep log with location + Google Maps URL; empty optional strings are omitted
+        const postRes = makeRes();
+        await handler(
+          makeReq('POST', '/api/rest?type=maintenance', {
+            vehicleId: 'v1',
+            category: 'upkeep',
+            title: 'Valet',
+            cost: 55,
+            provider: '  Q-Park St Stephens Green  ',
+            location: '  Dublin  ',
+            providerUrl: 'https://www.google.com/maps/place/MSL+Service+Centre+(North+Dublin)/data=!4m2!3m1!19sChIJa2tfC80NZ0gR6lpk5EPzo4Y',
+            notes: '   ',
+            purpose: 'personal',
+          }),
+          postRes,
+        );
+        expect(postRes.writeHead).toHaveBeenCalledWith(201, expect.anything());
+        expect(addedMaintenance).toHaveLength(1);
+        expect(addedMaintenance[0]).toMatchObject({
+          category: 'upkeep',
+          provider: 'Q-Park St Stephens Green',
+          location: 'Dublin',
+          providerUrl: 'https://www.google.com/maps/place/MSL+Service+Centre+(North+Dublin)/data=!4m2!3m1!19sChIJa2tfC80NZ0gR6lpk5EPzo4Y',
+          purpose: 'personal',
+        });
+        expect(addedMaintenance[0]).not.toHaveProperty('notes');
+
+        // PATCH clears optional fields cleanly using FieldValue.delete()
+        const patchClear = makeRes();
+        await handler(
+          makeReq('PATCH', '/api/rest?type=maintenance&id=m1', {
+            category: 'accessories',
+            odometerKm: null,
+            nextDueOdometerKm: null,
+            nextDueDate: null,
+            provider: null,
+            location: null,
+            providerUrl: null,
+            notes: null,
+            purpose: null,
+          }),
+          patchClear,
+        );
+        expect(patchClear.writeHead).toHaveBeenCalledWith(200, expect.anything());
+        expect(updatedDocs).toHaveLength(1);
+        expect(updatedDocs[0].data.category).toBe('accessories');
+        for (const key of [
+          'odometerKm',
+          'nextDueOdometerKm',
+          'nextDueDate',
+          'provider',
+          'location',
+          'providerUrl',
+          'notes',
+          'purpose',
+        ]) {
+          expect(FieldValue.delete().isEqual(updatedDocs[0].data[key] as FieldValue)).toBe(true);
+        }
+      });
     });
   });
 });

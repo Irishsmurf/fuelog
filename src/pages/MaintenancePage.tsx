@@ -6,8 +6,10 @@ import {
   CheckCircle2,
   ChevronDown,
   Edit3,
+  ExternalLink,
   FileSpreadsheet,
   FileText,
+  MapPin,
   Plus,
   Trash2,
   Wrench,
@@ -17,6 +19,7 @@ import {
   MAINTENANCE_CATEGORIES,
   computeTotalCostOfOwnership,
   evaluateMaintenanceReminders,
+  isValidHttpUrl,
   type MaintenanceRecordInput,
   type MaintenanceReminderStatus,
 } from '@fuelog/core';
@@ -792,7 +795,13 @@ function MaintenancePageInner({
             const safeCategory = normalizeMaintenanceCategory(log.category);
             const safeTitle = typeof log.title === 'string' ? log.title : '';
             const safeProvider =
-              typeof log.provider === 'string' && log.provider.trim() ? log.provider : '';
+              typeof log.provider === 'string' && log.provider.trim() ? log.provider.trim() : '';
+            const safeLocation =
+              typeof log.location === 'string' && log.location.trim() ? log.location.trim() : '';
+            const rawProviderUrl =
+              typeof log.providerUrl === 'string' ? log.providerUrl.trim() : '';
+            const safeProviderUrl =
+              rawProviderUrl && isValidHttpUrl(rawProviderUrl) ? rawProviderUrl : '';
             const safeNotes = typeof log.notes === 'string' && log.notes.trim() ? log.notes : '';
             const safeReceiptUrl =
               typeof log.receiptUrl === 'string' && log.receiptUrl.trim() ? log.receiptUrl : '';
@@ -845,7 +854,35 @@ function MaintenancePageInner({
                       })}
                     </span>
                   )}
-                  {safeProvider && <span>{safeProvider}</span>}
+                  {safeProvider && safeProviderUrl ? (
+                    <a
+                      href={safeProviderUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-amber-700 dark:text-brand-primary hover:underline"
+                    >
+                      <span>{safeProvider}</span>
+                      <ExternalLink size={12} aria-hidden="true" />
+                    </a>
+                  ) : safeProvider ? (
+                    <span>{safeProvider}</span>
+                  ) : safeProviderUrl ? (
+                    <a
+                      href={safeProviderUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-amber-700 dark:text-brand-primary hover:underline"
+                    >
+                      <span>{t('maintenance.card.openLink')}</span>
+                      <ExternalLink size={12} aria-hidden="true" />
+                    </a>
+                  ) : null}
+                  {safeLocation && (
+                    <span className="inline-flex items-center gap-1">
+                      <MapPin size={12} aria-hidden="true" />
+                      <span>{safeLocation}</span>
+                    </span>
+                  )}
                   {dueParts.length > 0 && (
                     <span className="fuel-numeral text-amber-700 dark:text-brand-primary">
                       {t('maintenance.card.dueAt', { target: dueParts.join(' · ') })}

@@ -758,6 +758,8 @@
       "insurance": "Assurance",
       "tax": "Taxe routière",
       "repair": "Réparation",
+      "upkeep": "Entretien & Lavage",
+      "accessories": "Accessoires",
       "other": "Autre"
     },
     "form": {
@@ -771,6 +773,10 @@
       "odometerHint": "Dernier relevé : {{value}} {{unit}}",
       "provider": "Garage / Prestataire",
       "providerPlaceholder": "ex. Garage Dupont",
+      "location": "Lieu",
+      "locationPlaceholder": "ex. Paris, Bastille",
+      "providerUrl": "Lien prestataire / Carte",
+      "providerUrlPlaceholder": "https://maps.google.com/...",
       "notes": "Notes",
       "notesPlaceholder": "Pièces remplacées, réf. facture, garantie...",
       "nextDueSection": "Prochain rappel (facultatif)",
@@ -787,6 +793,7 @@
       "saving": "Enregistrement...",
       "cancel": "Annuler",
       "validationError": "Veuillez sélectionner un véhicule, saisir un intitulé et indiquer des valeurs positives ou nulles pour le coût et le compteur.",
+      "invalidUrl": "Veuillez saisir une URL http(s) valide pour le lien du prestataire.",
       "saveError": "Échec de l'enregistrement de l'entretien. Veuillez réessayer.",
       "close": "Fermer"
     },
@@ -796,7 +803,8 @@
       "deleteConfirm": "Supprimer cet entretien ? Cette action est irréversible.",
       "viewReceipt": "Voir le reçu",
       "dueAt": "Prochaine échéance : {{target}}",
-      "odometerAt": "{{value}} {{unit}}"
+      "odometerAt": "{{value}} {{unit}}",
+      "openLink": "Voir le lieu"
     },
     "messages": {
       "savedSuccess": "Entretien enregistré !",

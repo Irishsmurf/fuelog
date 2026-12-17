@@ -758,6 +758,8 @@
       "insurance": "Forsikring",
       "tax": "Veiavgift",
       "repair": "Reparasjon",
+      "upkeep": "Vask og vedlikehold",
+      "accessories": "Tilbehør",
       "other": "Annet"
     },
     "form": {
@@ -771,6 +773,10 @@
       "odometerHint": "Sist registrert: {{value}} {{unit}}",
       "provider": "Verksted / Leverandør",
       "providerPlaceholder": "f.eks. Olsen Bilverksted",
+      "location": "Sted",
+      "locationPlaceholder": "f.eks. Oslo, Majorstuen",
+      "providerUrl": "Lenke til leverandør / kart",
+      "providerUrlPlaceholder": "https://maps.google.com/...",
       "notes": "Notater",
       "notesPlaceholder": "Byttede deler, fakturareferanse, garanti...",
       "nextDueSection": "Neste påminnelse (valgfritt)",
@@ -787,6 +793,7 @@
       "saving": "Lagrer...",
       "cancel": "Avbryt",
       "validationError": "Velg et kjøretøy, skriv inn en tittel, og bruk tall som er 0 eller høyere for kostnad og kilometerstand.",
+      "invalidUrl": "Vennligst oppgi en gyldig http(s)-URL for leverandørlenken.",
       "saveError": "Kunne ikke lagre serviceoppføringen. Prøv igjen.",
       "close": "Lukk"
     },
@@ -796,7 +803,8 @@
       "deleteConfirm": "Slett denne vedlikeholdsoppføringen? Denne handlingen kan ikke angres.",
       "viewReceipt": "Se kvittering",
       "dueAt": "Neste forfall: {{target}}",
-      "odometerAt": "{{value}} {{unit}}"
+      "odometerAt": "{{value}} {{unit}}",
+      "openLink": "Se sted"
     },
     "messages": {
       "savedSuccess": "Serviceoppføring lagret!",

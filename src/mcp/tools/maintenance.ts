@@ -9,6 +9,7 @@ import {
   MAINTENANCE_CATEGORIES,
   TRIP_PURPOSES,
   evaluateMaintenanceReminders,
+  isValidHttpUrl,
 } from '../../../packages/core/src/index.js';
 import {
   definedOnly,
@@ -86,6 +87,8 @@ export function registerMaintenanceTools(
         nextDueOdometerKm: z.number().nonnegative().optional().describe('Next service due odometer reading in kilometres'),
         nextDueDate: z.string().optional().describe('Next service due date (ISO 8601 string)'),
         provider: z.string().max(200).optional().describe('Garage or service provider name'),
+        location: z.string().max(200).optional().describe('Town, suburb, or area of the provider'),
+        providerUrl: z.string().max(1000).optional().describe('Provider website or Maps URL (http or https)'),
         notes: z.string().max(2000).optional().describe('Optional service notes'),
         purpose: z.enum(TRIP_PURPOSES).optional().describe('Trip purpose: personal, business, or commute'),
       },
@@ -139,14 +142,30 @@ export function registerMaintenanceTools(
         return textErr('Error: nextDueOdometerKm must be a finite non-negative number.');
       }
 
-      const provider = args.provider !== undefined ? args.provider.trim() : undefined;
-      if (provider !== undefined && provider.length > 200) {
+      const rawProvider = args.provider !== undefined ? args.provider.trim() : undefined;
+      if (rawProvider !== undefined && rawProvider.length > 200) {
         return textErr('Error: provider must be at most 200 characters.');
       }
-      const notes = args.notes !== undefined ? args.notes.trim() : undefined;
-      if (notes !== undefined && notes.length > 2000) {
+      const provider = rawProvider || undefined;
+      const rawLocation = args.location !== undefined ? args.location.trim() : undefined;
+      if (rawLocation !== undefined && rawLocation.length > 200) {
+        return textErr('Error: location must be at most 200 characters.');
+      }
+      const location = rawLocation || undefined;
+      const rawProviderUrl = args.providerUrl !== undefined ? args.providerUrl.trim() : undefined;
+      if (
+        rawProviderUrl !== undefined &&
+        rawProviderUrl !== '' &&
+        (rawProviderUrl.length > 1000 || !isValidHttpUrl(rawProviderUrl))
+      ) {
+        return textErr('Error: providerUrl must be a valid http(s) URL (at most 1000 characters).');
+      }
+      const providerUrl = rawProviderUrl || undefined;
+      const rawNotes = args.notes !== undefined ? args.notes.trim() : undefined;
+      if (rawNotes !== undefined && rawNotes.length > 2000) {
         return textErr('Error: notes must be at most 2000 characters.');
       }
+      const notes = rawNotes || undefined;
       if (args.purpose !== undefined && !VALID_TRIP_PURPOSES.has(args.purpose)) {
         return textErr(`Error: invalid trip purpose "${String(args.purpose)}".`);
       }
@@ -175,6 +194,8 @@ export function registerMaintenanceTools(
           odometerKm: args.odometerKm,
           nextDueOdometerKm: args.nextDueOdometerKm,
           provider,
+          location,
+          providerUrl,
           notes,
           purpose: args.purpose,
         }),
@@ -211,6 +232,8 @@ export function registerMaintenanceTools(
         nextDueOdometerKm: z.number().finite().nonnegative().nullable().optional().describe('Next service due odometer reading in kilometres, or null to clear'),
         nextDueDate: z.string().nullable().optional().describe('Next service due date (ISO 8601 string), or null to clear'),
         provider: z.string().nullable().optional().describe('Garage or service provider name, or null to clear'),
+        location: z.string().nullable().optional().describe('Town, suburb, or area of the provider, or null to clear'),
+        providerUrl: z.string().nullable().optional().describe('Provider website or Maps URL (http or https), or null to clear'),
         notes: z.string().nullable().optional().describe('Optional service notes, or null to clear'),
         purpose: z.enum(TRIP_PURPOSES).nullable().optional().describe('Trip purpose (personal, business, commute), or null to clear'),
         timestamp: z.string().optional().describe('ISO 8601 datetime for the maintenance event'),
@@ -307,6 +330,34 @@ export function registerMaintenanceTools(
             return textErr('Error: provider must be at most 200 characters.');
           }
           updates.provider = provider;
+        }
+      }
+
+      if (args.location !== undefined) {
+        if (args.location === null) {
+          updates.location = FieldValue.delete();
+        } else if (typeof args.location !== 'string') {
+          return textErr('Error: location must be a string or null.');
+        } else {
+          const location = args.location.trim();
+          if (location.length > 200) {
+            return textErr('Error: location must be at most 200 characters.');
+          }
+          updates.location = location;
+        }
+      }
+
+      if (args.providerUrl !== undefined) {
+        if (args.providerUrl === null) {
+          updates.providerUrl = FieldValue.delete();
+        } else if (typeof args.providerUrl !== 'string') {
+          return textErr('Error: providerUrl must be a valid http(s) URL or null.');
+        } else {
+          const providerUrl = args.providerUrl.trim();
+          if (!providerUrl || providerUrl.length > 1000 || !isValidHttpUrl(providerUrl)) {
+            return textErr('Error: providerUrl must be a valid http(s) URL (at most 1000 characters).');
+          }
+          updates.providerUrl = providerUrl;
         }
       }
 

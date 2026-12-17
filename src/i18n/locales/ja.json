@@ -758,6 +758,8 @@
       "insurance": "自動車保険",
       "tax": "自動車税",
       "repair": "修理",
+      "upkeep": "洗車・ケア",
+      "accessories": "アクセサリー",
       "other": "その他"
     },
     "form": {
@@ -771,6 +773,10 @@
       "odometerHint": "前回記録：{{value}} {{unit}}",
       "provider": "整備工場・業者",
       "providerPlaceholder": "例：山田オートサービス",
+      "location": "場所",
+      "locationPlaceholder": "例：東京都渋谷区",
+      "providerUrl": "業者・地図リンク",
+      "providerUrlPlaceholder": "https://maps.google.com/...",
       "notes": "メモ",
       "notesPlaceholder": "交換部品、請求書番号、保証など...",
       "nextDueSection": "次回リマインダー（任意）",
@@ -787,6 +793,7 @@
       "saving": "保存中...",
       "cancel": "キャンセル",
       "validationError": "車両を選択し、タイトルを入力してください。費用とオドメーターは0以上の数値にしてください。",
+      "invalidUrl": "業者リンクには有効な http(s) URL を入力してください。",
       "saveError": "整備記録の保存に失敗しました。再試行してください。",
       "close": "閉じる"
     },
@@ -796,7 +803,8 @@
       "deleteConfirm": "この整備記録を削除しますか？この操作は元に戻せません。",
       "viewReceipt": "レシートを見る",
       "dueAt": "次回予定：{{target}}",
-      "odometerAt": "{{value}} {{unit}}"
+      "odometerAt": "{{value}} {{unit}}",
+      "openLink": "場所を見る"
     },
     "messages": {
       "savedSuccess": "整備記録を保存しました！",

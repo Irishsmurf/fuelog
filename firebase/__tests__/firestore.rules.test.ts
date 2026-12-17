@@ -462,4 +462,41 @@ describe('maintenanceLogs', () => {
     await assertFails(updateDoc(doc(db, 'maintenanceLogs/mp_seed'), { purpose: 123 }));
     await assertFails(updateDoc(doc(db, 'maintenanceLogs/mp_seed'), { purpose: null }));
   });
+
+  it('validates upkeep/accessories categories, location, providerUrl, and deleteField clearing', async () => {
+    const db = asUser(ALICE);
+    const mapsUrl = "https://www.google.com/maps/place/Hamilton's+Auto+Electrics+Ltd/data=!4m2!3m1!19sChIJ80Qk4R8MZ0gR1-0WSKZN4A4";
+    await assertSucceeds(setDoc(doc(db, 'maintenanceLogs/mu_1'), {
+      ...validMaintenance(ALICE),
+      category: 'upkeep',
+      location: 'Kimmage, Dublin',
+      providerUrl: mapsUrl,
+    }));
+    await assertSucceeds(setDoc(doc(db, 'maintenanceLogs/ma_1'), {
+      ...validMaintenance(ALICE),
+      category: 'accessories',
+    }));
+    await assertSucceeds(updateDoc(doc(db, 'maintenanceLogs/mu_1'), {
+      location: 'North Circular Road',
+      providerUrl: 'http://example.com/service',
+    }));
+    await assertSucceeds(updateDoc(doc(db, 'maintenanceLogs/mu_1'), {
+      location: deleteField(),
+      providerUrl: deleteField(),
+    }));
+
+    // Reject invalid location / providerUrl on create
+    await assertFails(setDoc(doc(db, 'maintenanceLogs/bad_loc_len'), { ...validMaintenance(ALICE), location: 'l'.repeat(201) }));
+    await assertFails(setDoc(doc(db, 'maintenanceLogs/bad_loc_type'), { ...validMaintenance(ALICE), location: 123 }));
+    await assertFails(setDoc(doc(db, 'maintenanceLogs/bad_url_len'), { ...validMaintenance(ALICE), providerUrl: `https://example.com/${'u'.repeat(990)}` }));
+    await assertFails(setDoc(doc(db, 'maintenanceLogs/bad_url_js'), { ...validMaintenance(ALICE), providerUrl: 'javascript:alert(1)' }));
+    await assertFails(setDoc(doc(db, 'maintenanceLogs/bad_url_space'), { ...validMaintenance(ALICE), providerUrl: 'https://example.com/has space' }));
+    await assertFails(setDoc(doc(db, 'maintenanceLogs/bad_url_type'), { ...validMaintenance(ALICE), providerUrl: 42 }));
+
+    // Reject invalid location / providerUrl on update
+    await assertFails(updateDoc(doc(db, 'maintenanceLogs/mu_1'), { location: 'l'.repeat(201) }));
+    await assertFails(updateDoc(doc(db, 'maintenanceLogs/mu_1'), { location: 123 }));
+    await assertFails(updateDoc(doc(db, 'maintenanceLogs/mu_1'), { providerUrl: 'javascript:alert(1)' }));
+    await assertFails(updateDoc(doc(db, 'maintenanceLogs/mu_1'), { providerUrl: 'https://example.com/has space' }));
+  });
 });

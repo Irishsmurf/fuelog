@@ -3,9 +3,11 @@ import { buildCanonicalBrandList, currencySymbolOf, normalizeBrandName, type Par
 import { JSX, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useInRouterContext, useSearchParams } from 'react-router-dom';
+import { Fuel, Wrench } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useVehicles } from '../data/vehicleHooks';
 import { useLastBrand, useLastOdometerReading, useNextOdometerReading, useRecentBrands } from '../data/logHooks';
+import { useAddMaintenanceLog, useMaintenanceLogs } from '../data/maintenanceHooks';
 import { pickDefaultVehicle } from '../data/vehicles';
 import { useOdometerDistance, useQuickLogFields } from '../hooks/useQuickLogFields';
 import { useExchangeRate } from '../hooks/useExchangeRate';
@@ -19,14 +21,32 @@ import LocationSection from '../components/quicklog/LocationSection';
 import FuelDetailsSection from '../components/quicklog/FuelDetailsSection';
 import SaveControls from '../components/quicklog/SaveControls';
 import NoVehiclesPrompt, { LoadingVehicles } from '../components/quicklog/NoVehiclesPrompt';
+import ServiceLogForm, { type ServiceLogPrefill } from '../components/maintenance/ServiceLogForm';
 import { COMMON_CURRENCIES } from '../utils/currencyApi';
 import type { MessageState } from '../components/quicklog/types';
-import type { Vehicle } from '../utils/types';
+import type { MaintenanceCategory, MaintenanceLog, Vehicle } from '../utils/types';
+
+type QuickLogMode = 'fuel' | 'service';
 
 const NO_VEHICLES: Vehicle[] = [];
 const NO_BRANDS: string[] = [];
+const NO_MAINTENANCE_LOGS: MaintenanceLog[] = [];
 
-function QuickLogPageInner({ initialVehicleId }: { initialVehicleId: string }): JSX.Element {
+interface QuickLogPageInnerProps {
+  initialVehicleId: string;
+  logMode: QuickLogMode;
+  onModeChange: (nextMode: QuickLogMode) => void;
+  initialCategory?: string;
+  initialTitle?: string;
+}
+
+function QuickLogPageInner({
+  initialVehicleId,
+  logMode,
+  onModeChange,
+  initialCategory,
+  initialTitle,
+}: QuickLogPageInnerProps): JSX.Element {
   const { user, profile } = useAuth();
   const { t } = useTranslation();
   const uid = user?.uid;
@@ -115,6 +135,48 @@ function QuickLogPageInner({ initialVehicleId }: { initialVehicleId: string }): 
     t,
   });
 
+  // Only load maintenance logs when Service mode is active so Fuel mode makes zero extra queries.
+  const maintenanceLogsQuery = useMaintenanceLogs(logMode === 'service' ? uid : undefined);
+  const addMaintenanceMutation = useAddMaintenanceLog(uid);
+
+  const serviceLatestOdometerByVehicle = useMemo(() => {
+    const map: Record<string, number> = {};
+    const record = (id: unknown, odo: unknown) => {
+      if (typeof id !== 'string') return;
+      const trimmed = id.trim();
+      if (!trimmed || typeof odo !== 'number' || !Number.isFinite(odo) || odo < 0) return;
+      const prev = map[trimmed];
+      if (prev === undefined || odo > prev) {
+        map[trimmed] = odo;
+      }
+    };
+    if (vehicleId && lastOdometerReading !== null) {
+      record(vehicleId, lastOdometerReading);
+    }
+    const mLogs = maintenanceLogsQuery.data ?? NO_MAINTENANCE_LOGS;
+    for (const ml of mLogs) {
+      record(ml.vehicleId, ml.odometerKm);
+    }
+    return map;
+  }, [vehicleId, lastOdometerReading, maintenanceLogsQuery.data]);
+
+  const servicePrefill = useMemo<ServiceLogPrefill | undefined>(() => {
+    if (
+      initialVehicleId === '' &&
+      initialCategory === undefined &&
+      initialTitle === undefined
+    ) {
+      return undefined;
+    }
+    return {
+      ...(initialVehicleId ? { vehicleId: initialVehicleId } : {}),
+      ...(initialCategory !== undefined
+        ? { category: initialCategory as MaintenanceCategory }
+        : {}),
+      ...(initialTitle !== undefined ? { title: initialTitle } : {}),
+    };
+  }, [initialVehicleId, initialCategory, initialTitle]);
+
   const handleQuickParseApply = (parsed: ParsedQuickFuelEntry): number => {
     let applied = 0;
     if (parsed.cost != null) {
@@ -158,17 +220,61 @@ function QuickLogPageInner({ initialVehicleId }: { initialVehicleId: string }): 
   };
 
   return (
-    <div className="min-h-screen pb-24 pt-6 px-4 relative transition-colors duration-500">
+    <div className="pb-8 relative transition-colors duration-500">
       <div className="container mx-auto max-w-lg relative z-10">
         <div>
+          <div
+            role="group"
+            aria-label={t('quickLog.mode.label')}
+            className="nocturne-seg w-full grid grid-cols-2 mb-5"
+          >
+            <button
+              type="button"
+              aria-pressed={logMode === 'fuel'}
+              onClick={() => onModeChange('fuel')}
+              className={`nocturne-seg-opt justify-center py-2 ${
+                logMode === 'fuel'
+                  ? 'bg-brand-primary/10 text-brand-primary-hover dark:text-brand-primary shadow-[inset_0_0_0_1px_var(--color-brand-primary)] font-semibold'
+                  : 'text-gray-600 dark:text-gray-300 hover:bg-gray-900/5 dark:hover:bg-gray-100/5 font-medium'
+              }`}
+            >
+              <Fuel size={15} aria-hidden="true" />
+              <span>{t('quickLog.mode.fuel')}</span>
+            </button>
+            <button
+              type="button"
+              aria-pressed={logMode === 'service'}
+              onClick={() => onModeChange('service')}
+              className={`nocturne-seg-opt justify-center py-2 ${
+                logMode === 'service'
+                  ? 'bg-brand-primary/10 text-brand-primary-hover dark:text-brand-primary shadow-[inset_0_0_0_1px_var(--color-brand-primary)] font-semibold'
+                  : 'text-gray-600 dark:text-gray-300 hover:bg-gray-900/5 dark:hover:bg-gray-100/5 font-medium'
+              }`}
+            >
+              <Wrench size={15} aria-hidden="true" />
+              <span>{t('quickLog.mode.service')}</span>
+            </button>
+          </div>
+
           <h2 className="text-2xl font-display font-medium tracking-tight text-gray-900 dark:text-gray-100 mb-6">
-            {t('quickLog.title')}
+            {logMode === 'service' ? t('quickLog.serviceTitle') : t('quickLog.title')}
           </h2>
 
           {!!uid && vehiclesQuery.isPending ? (
             <LoadingVehicles />
           ) : vehicles.length === 0 ? (
             <NoVehiclesPrompt />
+          ) : logMode === 'service' ? (
+            <ServiceLogForm
+              mode="inline"
+              vehicles={vehicles}
+              selectedVehicleId={vehicleId}
+              onVehicleChange={setPickedVehicleId}
+              prefill={servicePrefill}
+              latestOdometerByVehicle={serviceLatestOdometerByVehicle}
+              userId={uid}
+              onAdd={(record) => addMaintenanceMutation.mutateAsync(record)}
+            />
           ) : (
             <form onSubmit={handleSubmit} noValidate className="space-y-6">
               <QuickParseBar
@@ -228,17 +334,70 @@ function QuickLogPageInner({ initialVehicleId }: { initialVehicleId: string }): 
 }
 
 function QuickLogPageRouter(): JSX.Element {
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const logMode: QuickLogMode = searchParams.get('type') === 'service' ? 'service' : 'fuel';
   const initialVehicleId = searchParams.get('vehicleId') ?? '';
-  return <QuickLogPageInner initialVehicleId={initialVehicleId} />;
+  const initialCategory = searchParams.get('category') ?? undefined;
+  const initialTitle = searchParams.get('title') ?? undefined;
+
+  const handleModeChange = (nextMode: QuickLogMode) => {
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (nextMode === 'service') {
+          next.set('type', 'service');
+        } else {
+          next.delete('type');
+          next.delete('category');
+          next.delete('title');
+        }
+        return next;
+      },
+      { replace: true },
+    );
+  };
+
+  return (
+    <QuickLogPageInner
+      initialVehicleId={initialVehicleId}
+      logMode={logMode}
+      onModeChange={handleModeChange}
+      initialCategory={initialCategory}
+      initialTitle={initialTitle}
+    />
+  );
+}
+
+function QuickLogPageStandalone(): JSX.Element {
+  const initialParams = useMemo(
+    () =>
+      typeof window !== 'undefined'
+        ? new URLSearchParams(window.location.search)
+        : new URLSearchParams(),
+    [],
+  );
+  const [logMode, setLogMode] = useState<QuickLogMode>(() =>
+    initialParams.get('type') === 'service' ? 'service' : 'fuel',
+  );
+  const initialVehicleId = initialParams.get('vehicleId') ?? '';
+  const initialCategory =
+    logMode === 'service' ? (initialParams.get('category') ?? undefined) : undefined;
+  const initialTitle =
+    logMode === 'service' ? (initialParams.get('title') ?? undefined) : undefined;
+
+  return (
+    <QuickLogPageInner
+      initialVehicleId={initialVehicleId}
+      logMode={logMode}
+      onModeChange={setLogMode}
+      initialCategory={initialCategory}
+      initialTitle={initialTitle}
+    />
+  );
 }
 
 export default function QuickLogPage(): JSX.Element {
   const inRouter = useInRouterContext();
   if (inRouter) return <QuickLogPageRouter />;
-  const standaloneVehicleId =
-    typeof window !== 'undefined'
-      ? new URLSearchParams(window.location.search).get('vehicleId') ?? ''
-      : '';
-  return <QuickLogPageInner initialVehicleId={standaloneVehicleId} />;
+  return <QuickLogPageStandalone />;
 }

@@ -6,7 +6,10 @@
     "profile": "Próifíl",
     "stations": "Stáisiúin",
     "dashboard": "Painéal",
-    "places": "Áiteanna"
+    "places": "Áiteanna",
+    "service": "Seirbhís",
+    "serviceOverdueSr": "Meabhrúcháin seirbhíse thar téarma",
+    "serviceDueSoonSr": "Meabhrúcháin seirbhíse dlite go luath"
   },
   "login": {
     "tagline": "Rianú Breosla Cruinn",
@@ -55,7 +58,7 @@
     "loadingVehicles": "Ag lódáil feithiclí...",
     "noVehicles": {
       "heading": "Níl aon fheithicil ann",
-      "subtext": "Teastaíonn feithicil amháin ar a laghad uait chun breosla a logáil.",
+      "subtext": "Teastaíonn feithicil amháin ar a laghad uait chun breosla nó seirbhísí a logáil.",
       "cta": "Cuir Do Chéad Fheithicil Leis",
       "title": "Cláraigh do chéad fheithicil",
       "importLink": "Nó iompórtáil sean-logaí ó CSV/TSV",
@@ -149,7 +152,14 @@
       "noMatch": "Níor aimsíodh luachanna breosla — bain triail as m.sh. \"58 euro Circle K 34.2L odo 84210\".",
       "voiceError": "Níl ionchur gutha ar fáil faoi láthair. Clóscríobh ina áit le do thoil."
     },
-    "viewInHistory": "Féach sa Stair"
+    "viewInHistory": "Féach sa Stair",
+    "serviceTitle": "Logáil Iontráil Seirbhíse",
+    "viewInService": "Féach i Seirbhís",
+    "mode": {
+      "label": "Cineál iontrála",
+      "fuel": "Breosla",
+      "service": "Seirbhís"
+    }
   },
   "history": {
     "title": "Stair Breosla",
@@ -635,10 +645,13 @@
       "maintenanceShare": "Cothabháil",
       "combinedTotal": "Caiteachas comhcheangailte",
       "costPerDistance": "{{amount}} / {{unit}}",
-      "openMaintenance": "Bainistigh seirbhís",
-      "urgentBannerOverdue": "{{count}} meabhrúchán seirbhíse thar téarma do do gharáiste",
-      "urgentBannerDueSoon": "{{count}} meabhrúchán seirbhíse dlite go luath",
-      "viewReminders": "Féach ar mheabhrúcháin"
+      "openMaintenance": "Féach ar sheirbhís",
+      "urgentBannerOverdue_one": "1 mheabhrúchán seirbhíse thar téarma",
+      "urgentBannerOverdue_other": "{{count}} meabhrúchán seirbhíse thar téarma",
+      "urgentBannerDueSoon_one": "1 mheabhrúchán seirbhíse dlite go luath",
+      "urgentBannerDueSoon_other": "{{count}} meabhrúchán seirbhíse dlite go luath",
+      "viewReminders": "Féach ar mheabhrúcháin",
+      "logService": "Logáil seirbhís"
     }
   },
   "installPrompt": {
@@ -696,7 +709,7 @@
     "loadError": "Theip ar lódáil sonraí áiteanna. Bain triail eile as."
   },
   "maintenance": {
-    "title": "Cothabháil Feithicle",
+    "title": "Seirbhís & Cothabháil",
     "subtitle": "Rianaigh seirbhísí, eatraimh atá le teacht, agus costas iomlán úinéireachta.",
     "loading": "Ag lódáil taifead cothabhála...",
     "loadError": "Theip ar lódáil na dtaifead cothabhála. Bain triail eile as.",
@@ -706,13 +719,16 @@
     "emptyState": {
       "heading": "Níl aon taifid seirbhíse fós ann",
       "subtext": "Logáil athrú ola, rothlú bonn, nó cigireacht chun eatraimh agus costas iomlán a rianú.",
-      "noVehicles": "Cuir feithicil leis sa Phróifíl sula logálann tú cothabháil."
+      "noVehicles": "Cuir feithicil leis sa Phróifíl sula logálann tú cothabháil.",
+      "noMatches": "Ní mheaitseálann aon taifid seirbhíse na scagairí reatha.",
+      "goToProfile": "Cuir feithicil leis sa Phróifíl"
     },
     "filters": {
       "vehicle": "Feithicil",
       "allVehicles": "Gach Feithicil",
       "category": "Catagóir",
-      "allCategories": "Gach Catagóir"
+      "allCategories": "Gach Catagóir",
+      "clear": "Glan scagairí"
     },
     "reminders": {
       "title": "Meabhrúcháin Seirbhíse",
@@ -723,7 +739,8 @@
       "kmOverdue": "{{value}} {{unit}} thar téarma",
       "daysRemaining": "I gceann {{days}} l",
       "daysOverdue": "{{days}} l thar téarma",
-      "dueToday": "Dlite inniu"
+      "dueToday": "Dlite inniu",
+      "logDone": "Logáil déanta"
     },
     "tco": {
       "fuel": "Breosla",
@@ -780,7 +797,12 @@
       "viewReceipt": "Féach ar admháil",
       "dueAt": "Dlite arís: {{target}}",
       "odometerAt": "{{value}} {{unit}}"
-    }
+    },
+    "messages": {
+      "savedSuccess": "Taifead seirbhíse sábháilte!",
+      "updatedSuccess": "Taifead seirbhíse nuashonraithe!"
+    },
+    "recordsHeading": "Taifid Seirbhíse"
   },
   "purpose": {
     "label": "Cuspóir an turais",

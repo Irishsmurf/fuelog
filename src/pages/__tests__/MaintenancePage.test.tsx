@@ -298,6 +298,9 @@ describe('MaintenancePage', () => {
   });
 
   it('renders standalone without Router and reads window.location.search', async () => {
+    vi.mocked(fetchMaintenanceLogs).mockResolvedValue([
+      maintLog('m1', { vehicleId: 'v2', title: 'Van 2 Service' }),
+    ]);
     const originalSearch = window.location.search;
     window.history.replaceState({}, '', '/maintenance?vehicleId=v2');
     try {
@@ -336,7 +339,8 @@ describe('MaintenancePage', () => {
 
     renderPage('/maintenance');
 
-    fireEvent.click(await screen.findByRole('button', { name: 'maintenance.logService' }));
+    const logButtons = await screen.findAllByRole('button', { name: 'maintenance.logService' });
+    fireEvent.click(logButtons[0]);
 
     const dialog = screen.getByRole('dialog');
     // Shows odometer hint in miles
@@ -640,7 +644,8 @@ describe('MaintenancePage', () => {
     renderPage('/maintenance');
 
     // 1. Create failure cleans up newly uploaded receipt
-    fireEvent.click(await screen.findByRole('button', { name: 'maintenance.logService' }));
+    const logButtons = await screen.findAllByRole('button', { name: 'maintenance.logService' });
+    fireEvent.click(logButtons[0]);
     let dialog = screen.getByRole('dialog');
     fireEvent.change(within(dialog).getByLabelText('maintenance.form.title'), {
       target: { value: 'Failed Create' },
@@ -739,5 +744,177 @@ describe('MaintenancePage', () => {
     expect(taxDialog).toHaveTextContent('taxReport.title');
     fireEvent.click(within(taxDialog).getByRole('button', { name: 'taxReport.close' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('scopes reminders to selected vehicle and prefills MaintenanceSheet when clicking Log done', async () => {
+    vi.mocked(fetchMaintenanceLogs).mockResolvedValue([
+      maintLog('m-v1', {
+        vehicleId: 'v1',
+        category: 'oil_change',
+        title: 'Car 1 Oil Change',
+        nextDueDate: tsDaysFromNow(-3),
+      }),
+      maintLog('m-v2', {
+        vehicleId: 'v2',
+        category: 'brakes',
+        title: 'Van 2 Brakes',
+        nextDueDate: tsDaysFromNow(5),
+      }),
+    ]);
+
+    renderPage('/maintenance');
+
+    const remindersSection = await screen.findByRole('region', {
+      name: 'maintenance.reminders.title',
+    });
+    expect(within(remindersSection).getByText('Car 1 Oil Change')).toBeInTheDocument();
+    expect(within(remindersSection).getByText('Van 2 Brakes')).toBeInTheDocument();
+
+    // Filter to v2 -> only Van 2 Brakes reminder remains in reminders section
+    fireEvent.change(screen.getByLabelText('maintenance.filters.vehicle'), {
+      target: { value: 'v2' },
+    });
+    expect(within(remindersSection).getByText('Van 2 Brakes')).toBeInTheDocument();
+    expect(within(remindersSection).queryByText('Car 1 Oil Change')).not.toBeInTheDocument();
+
+    // Click "Log done" on the reminder card -> opens prefilled MaintenanceSheet
+    fireEvent.click(
+      within(remindersSection).getByRole('button', {
+        name: 'maintenance.reminders.logDone — Van 2 Brakes',
+      }),
+    );
+    const dialog = screen.getByRole('dialog');
+    expect((within(dialog).getByLabelText('maintenance.form.vehicle') as HTMLSelectElement).value).toBe('v2');
+    expect((within(dialog).getByLabelText('maintenance.form.category') as HTMLSelectElement).value).toBe('brakes');
+    expect((within(dialog).getByLabelText('maintenance.form.title') as HTMLInputElement).value).toBe('Van 2 Brakes');
+
+    fireEvent.change(within(dialog).getByLabelText('maintenance.form.cost'), {
+      target: { value: '180' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'maintenance.form.save' }));
+
+    await waitFor(() => expect(addMaintenanceLog).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(addMaintenanceLog).mock.calls[0][0]).toMatchObject({
+      vehicleId: 'v2',
+      category: 'brakes',
+      title: 'Van 2 Brakes',
+      cost: 180,
+    });
+  });
+
+  it('auto-opens MaintenanceSheet ONCE for ?action=new&vehicleId=v2&category=tyres&title=Rotation', async () => {
+    renderPage('/maintenance?action=new&vehicleId=v2&category=tyres&title=Rotation');
+
+    const dialog = await screen.findByRole('dialog');
+    expect((within(dialog).getByLabelText('maintenance.form.vehicle') as HTMLSelectElement).value).toBe('v2');
+    expect((within(dialog).getByLabelText('maintenance.form.category') as HTMLSelectElement).value).toBe('tyres');
+    expect((within(dialog).getByLabelText('maintenance.form.title') as HTMLInputElement).value).toBe('Rotation');
+
+    // Closing the sheet must not re-open it
+    fireEvent.click(within(dialog).getByRole('button', { name: 'maintenance.form.cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('renders actionable empty states for 0 vehicles, 0 records, and 0 filtered matches', async () => {
+    // 1. 0 active vehicles -> Profile link CTA
+    vi.mocked(fetchVehicles).mockResolvedValueOnce([]);
+    const firstRender = renderPage('/maintenance');
+    expect(await screen.findByText('maintenance.emptyState.noVehicles')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'maintenance.emptyState.goToProfile' })).toHaveAttribute(
+      'href',
+      '/profile',
+    );
+    firstRender.unmount();
+
+    // 2. Active vehicles with 0 records -> hides filters card and renders single inline Log Service CTA
+    vi.mocked(fetchVehicles).mockResolvedValue([vehicle('v1')]);
+    vi.mocked(fetchMaintenanceLogs).mockResolvedValue([]);
+    const secondRender = renderPage('/maintenance');
+    const emptyRecordsCard = await screen.findByTestId('maintenance-empty-records');
+    expect(screen.queryByLabelText('maintenance.filters.vehicle')).not.toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'maintenance.logService' })).toHaveLength(1);
+    expect(within(emptyRecordsCard).getByText('maintenance.emptyState.heading')).toBeInTheDocument();
+    fireEvent.click(within(emptyRecordsCard).getByRole('button', { name: 'maintenance.logService' }));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    secondRender.unmount();
+
+    // 3. Records exist but filters match none -> Clear filters resets all filters
+    vi.mocked(fetchMaintenanceLogs).mockResolvedValue([
+      maintLog('m1', { vehicleId: 'v1', category: 'oil_change', title: 'Oil Filter' }),
+    ]);
+    renderPage('/maintenance');
+    await waitFor(() => expect(screen.getByText('Oil Filter')).toBeInTheDocument());
+    fireEvent.change(screen.getByLabelText('maintenance.filters.category'), {
+      target: { value: 'tyres' },
+    });
+    expect(screen.getByText('maintenance.emptyState.noMatches')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'maintenance.filters.clear' }));
+    expect(screen.getByText('Oil Filter')).toBeInTheDocument();
+  });
+
+  it('shows dismissible online confirmation banners after creating and updating a record', async () => {
+    vi.mocked(fetchMaintenanceLogs).mockResolvedValue([
+      maintLog('m1', { title: 'Initial Service', cost: 100 }),
+    ]);
+
+    renderPage('/maintenance');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'maintenance.logService' }));
+    let dialog = screen.getByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText('maintenance.form.title'), {
+      target: { value: 'Wiper Blades' },
+    });
+    fireEvent.change(within(dialog).getByLabelText('maintenance.form.cost'), {
+      target: { value: '40' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'maintenance.form.save' }));
+
+    const savedBanner = await screen.findByRole('status');
+    expect(savedBanner).toHaveTextContent('maintenance.messages.savedSuccess');
+    fireEvent.click(within(savedBanner).getByRole('button', { name: 'maintenance.form.close' }));
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'maintenance.card.edit Initial Service' }));
+    dialog = screen.getByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText('maintenance.form.cost'), {
+      target: { value: '110' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'maintenance.form.save' }));
+
+    const updatedBanner = await screen.findByRole('status');
+    expect(updatedBanner).toHaveTextContent('maintenance.messages.updatedSuccess');
+  });
+
+  it('moves focus into MaintenanceSheet on open, traps Tab/Shift+Tab, and restores focus to trigger on close', async () => {
+    vi.mocked(fetchMaintenanceLogs).mockResolvedValue([
+      maintLog('m1', { title: 'Focus Test Service', cost: 50 }),
+    ]);
+
+    renderPage('/maintenance');
+
+    const openBtn = await screen.findByRole('button', { name: 'maintenance.logService' });
+    openBtn.focus();
+    expect(document.activeElement).toBe(openBtn);
+
+    fireEvent.click(openBtn);
+    const dialog = screen.getByRole('dialog');
+    const panel = dialog.firstElementChild as HTMLElement;
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    expect(document.activeElement).toBe(panel);
+
+    const closeBtn = within(dialog).getByRole('button', { name: 'maintenance.form.close' });
+    const saveBtn = within(dialog).getByRole('button', { name: 'maintenance.form.save' });
+
+    saveBtn.focus();
+    fireEvent.keyDown(window, { key: 'Tab' });
+    expect(document.activeElement).toBe(closeBtn);
+
+    closeBtn.focus();
+    fireEvent.keyDown(window, { key: 'Tab', shiftKey: true });
+    expect(document.activeElement).toBe(saveBtn);
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(document.activeElement).toBe(openBtn);
   });
 });

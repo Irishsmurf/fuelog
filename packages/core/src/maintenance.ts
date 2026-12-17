@@ -40,6 +40,13 @@ export interface MaintenanceReminder {
 export interface MaintenanceReminderOptions {
   dueSoonKm?: number;
   dueSoonDays?: number;
+  /**
+   * How `nextDueDateMs` is compared against `nowMs`:
+   * - `'timestamp'` (default): exact ms comparison (`nextDueDateMs <= nowMs` is overdue).
+   * - `'calendar'`: compares local calendar days so due-today (`daysRemaining === 0`)
+   *   stays `'due_soon'` instead of flipping overdue at midnight `00:00:00`.
+   */
+  dateComparison?: 'timestamp' | 'calendar';
 }
 
 export interface TotalCostOfOwnershipSummary {
@@ -69,6 +76,11 @@ const isFinitePositive = (n: unknown): n is number =>
   typeof n === 'number' && Number.isFinite(n) && n > 0;
 
 const normalizeZero = (n: number): number => (n === 0 ? 0 : n);
+
+const localDayUtcMs = (ms: number): number => {
+  const d = new Date(ms);
+  return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+};
 
 const compareStringsAsc = (a: string, b: string): number =>
   a < b ? -1 : a > b ? 1 : 0;
@@ -140,10 +152,15 @@ const computeUrgencyScore = (
   safeNow: number,
   dueSoonKm: number,
   dueSoonDays: number,
+  calendarDaysRemaining: number | null,
 ): number => {
   const odoRatio = kmRemaining !== null ? kmRemaining / dueSoonKm : null;
   const dateRatio =
-    nextDueDateMs !== null ? (nextDueDateMs - safeNow) / (dueSoonDays * DAY_MS) : null;
+    calendarDaysRemaining !== null
+      ? calendarDaysRemaining / dueSoonDays
+      : nextDueDateMs !== null
+        ? (nextDueDateMs - safeNow) / (dueSoonDays * DAY_MS)
+        : null;
 
   if (odoRatio !== null && dateRatio !== null) return Math.min(odoRatio, dateRatio);
   if (odoRatio !== null) return odoRatio;
@@ -210,6 +227,7 @@ export function evaluateMaintenanceReminders(
     ? options.dueSoonDays
     : DEFAULT_DUE_SOON_DAYS;
   const dueSoonWindowMs = dueSoonDays * DAY_MS;
+  const useCalendarDays = options?.dateComparison === 'calendar';
 
   const ranked: RankedReminder[] = [];
 
@@ -232,14 +250,25 @@ export function evaluateMaintenanceReminders(
         ? normalizeZero(nextDueOdometerKm - latestOdo)
         : null;
 
-    const isDateOverdue = nextDueDateMs !== null && nextDueDateMs <= safeNow;
+    const calendarDaysRemaining =
+      useCalendarDays && nextDueDateMs !== null
+        ? normalizeZero(Math.round((localDayUtcMs(nextDueDateMs) - localDayUtcMs(safeNow)) / DAY_MS))
+        : null;
+
+    const isDateOverdue =
+      nextDueDateMs !== null &&
+      (calendarDaysRemaining !== null
+        ? calendarDaysRemaining < 0
+        : nextDueDateMs <= safeNow);
     const isDateDueSoon =
       nextDueDateMs !== null &&
       !isDateOverdue &&
-      nextDueDateMs - safeNow <= dueSoonWindowMs;
+      (calendarDaysRemaining !== null
+        ? calendarDaysRemaining <= dueSoonDays
+        : nextDueDateMs - safeNow <= dueSoonWindowMs);
     const daysRemaining =
       nextDueDateMs !== null
-        ? normalizeZero(Math.round((nextDueDateMs - safeNow) / DAY_MS))
+        ? (calendarDaysRemaining ?? normalizeZero(Math.round((nextDueDateMs - safeNow) / DAY_MS)))
         : null;
 
     const isOdoOverdue = kmRemaining !== null && kmRemaining <= 0;
@@ -283,6 +312,7 @@ export function evaluateMaintenanceReminders(
         safeNow,
         dueSoonKm,
         dueSoonDays,
+        calendarDaysRemaining,
       ),
     });
   }

@@ -6,7 +6,10 @@
     "profile": "프로필",
     "stations": "주유소",
     "dashboard": "대시보드",
-    "places": "장소"
+    "places": "장소",
+    "service": "정비",
+    "serviceOverdueSr": "기한이 지난 정비 알림",
+    "serviceDueSoonSr": "곧 도래하는 정비 알림"
   },
   "login": {
     "tagline": "정밀한 연료 추적",
@@ -55,7 +58,7 @@
     "loadingVehicles": "차량 로드 중...",
     "noVehicles": {
       "heading": "차량을 찾을 수 없음",
-      "subtext": "연료 기록을 시작하려면 최소 한 대의 차량이 필요합니다.",
+      "subtext": "주유 또는 정비 기록을 시작하려면 최소 한 대의 차량이 필요합니다.",
       "cta": "첫 번째 차량 추가",
       "title": "첫 번째 차량 등록",
       "importLink": "또는 CSV/TSV에서 이전 기록 가져오기",
@@ -149,7 +152,14 @@
       "noMatch": "주유 값을 찾을 수 없습니다 — 예: \"58€ Circle K 34.2L odo 84210\"처럼 입력해 보세요.",
       "voiceError": "지금은 음성 입력을 사용할 수 없습니다. 대신 직접 입력해 주세요."
     },
-    "viewInHistory": "내역에서 보기"
+    "viewInHistory": "내역에서 보기",
+    "serviceTitle": "정비 기록 입력",
+    "viewInService": "정비에서 보기",
+    "mode": {
+      "label": "기록 유형",
+      "fuel": "주유",
+      "service": "정비"
+    }
   },
   "history": {
     "title": "연료 내역",
@@ -635,10 +645,13 @@
       "maintenanceShare": "정비",
       "combinedTotal": "합산 지출",
       "costPerDistance": "{{amount}} / {{unit}}",
-      "openMaintenance": "정비 관리",
-      "urgentBannerOverdue": "기한이 지난 정비 알림이 {{count}}건 있습니다",
-      "urgentBannerDueSoon": "곧 도래하는 정비 알림이 {{count}}건 있습니다",
-      "viewReminders": "알림 보기"
+      "openMaintenance": "정비 보기",
+      "urgentBannerOverdue_one": "기한이 지난 정비 알림 1건",
+      "urgentBannerOverdue_other": "기한이 지난 정비 알림 {{count}}건",
+      "urgentBannerDueSoon_one": "곧 도래하는 정비 알림 1건",
+      "urgentBannerDueSoon_other": "곧 도래하는 정비 알림 {{count}}건",
+      "viewReminders": "알림 보기",
+      "logService": "정비 기록"
     }
   },
   "installPrompt": {
@@ -696,7 +709,7 @@
     "loadError": "장소 데이터를 불러오지 못했습니다. 다시 시도해 주세요."
   },
   "maintenance": {
-    "title": "차량 정비",
+    "title": "서비스 및 정비",
     "subtitle": "정비 내역, 예정된 점검 주기, 총 소유 비용을 관리하세요.",
     "loading": "정비 기록을 불러오는 중...",
     "loadError": "정비 기록을 불러오지 못했습니다. 다시 시도하세요.",
@@ -706,13 +719,16 @@
     "emptyState": {
       "heading": "아직 정비 기록이 없습니다",
       "subtext": "엔진오일 교체, 타이어 위치 교환, 정기검사 등을 기록해 주기와 총 유지비를 관리하세요.",
-      "noVehicles": "정비를 기록하기 전에 프로필에서 차량을 추가하세요."
+      "noVehicles": "정비를 기록하기 전에 프로필에서 차량을 추가하세요.",
+      "noMatches": "현재 필터와 일치하는 정비 기록이 없습니다.",
+      "goToProfile": "프로필에서 차량 추가"
     },
     "filters": {
       "vehicle": "차량",
       "allVehicles": "모든 차량",
       "category": "카테고리",
-      "allCategories": "모든 카테고리"
+      "allCategories": "모든 카테고리",
+      "clear": "필터 초기화"
     },
     "reminders": {
       "title": "정비 알림",
@@ -723,7 +739,8 @@
       "kmOverdue": "{{value}} {{unit}} 초과",
       "daysRemaining": "{{days}}일 후",
       "daysOverdue": "{{days}}일 지남",
-      "dueToday": "오늘 도래"
+      "dueToday": "오늘 도래",
+      "logDone": "완료 기록"
     },
     "tco": {
       "fuel": "연료",
@@ -780,7 +797,12 @@
       "viewReceipt": "영수증 보기",
       "dueAt": "다음 예정: {{target}}",
       "odometerAt": "{{value}} {{unit}}"
-    }
+    },
+    "messages": {
+      "savedSuccess": "정비 기록이 저장되었습니다!",
+      "updatedSuccess": "정비 기록이 업데이트되었습니다!"
+    },
+    "recordsHeading": "정비 기록"
   },
   "purpose": {
     "label": "운행 목적",

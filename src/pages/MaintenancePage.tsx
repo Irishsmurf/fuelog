@@ -1,8 +1,10 @@
-import { JSX, useMemo, useState } from 'react';
+import { JSX, ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useInRouterContext, useSearchParams } from 'react-router-dom';
+import { Link, useInRouterContext, useSearchParams } from 'react-router-dom';
 import {
   CalendarClock,
+  CheckCircle2,
+  ChevronDown,
   Edit3,
   FileSpreadsheet,
   FileText,
@@ -33,6 +35,7 @@ import { formatDate } from '../utils/formatDate';
 import type { Log, MaintenanceCategory, MaintenanceLog, Vehicle } from '../utils/types';
 import ReceiptModal from '../components/ReceiptModal';
 import MaintenanceSheet from '../components/maintenance/MaintenanceSheet';
+import type { ServiceLogPrefill } from '../components/maintenance/ServiceLogForm';
 import TripPurposeBadge from '../components/expenses/TripPurposeBadge';
 import TaxExpenseExportModal from '../components/expenses/TaxExpenseExportModal';
 
@@ -51,6 +54,27 @@ const REMINDER_LABEL_KEYS: Record<MaintenanceReminderStatus, string> = {
   due_soon: 'maintenance.reminders.dueSoon',
   upcoming: 'maintenance.reminders.upcoming',
 };
+
+function SafeLink({
+  to,
+  className,
+  children,
+}: {
+  to: string;
+  className?: string;
+  children: ReactNode;
+}): JSX.Element {
+  const inRouter = useInRouterContext();
+  return inRouter ? (
+    <Link to={to} className={className}>
+      {children}
+    </Link>
+  ) : (
+    <a href={to} className={className}>
+      {children}
+    </a>
+  );
+}
 
 function toValidDate(ts: unknown): Date | null {
   if (!ts || typeof ts !== 'object') return null;
@@ -99,7 +123,32 @@ function normalizeMaintenanceCategory(raw: unknown): MaintenanceCategory {
     : 'other';
 }
 
-function MaintenancePageInner({ initialVehicleId }: { initialVehicleId: string }): JSX.Element {
+function sanitizePrefillCategory(raw: unknown): MaintenanceCategory {
+  return typeof raw === 'string' &&
+    (MAINTENANCE_CATEGORIES as readonly string[]).includes(raw)
+    ? (raw as MaintenanceCategory)
+    : 'service';
+}
+
+function sanitizePrefillTitle(raw: unknown): string {
+  return typeof raw === 'string' ? raw.trim().slice(0, 200) : '';
+}
+
+interface MaintenancePageInnerProps {
+  initialVehicleId: string;
+  hasNewAction: boolean;
+  initialCategory?: string;
+  initialTitle?: string;
+  onConsumeNewAction?: () => void;
+}
+
+function MaintenancePageInner({
+  initialVehicleId,
+  hasNewAction,
+  initialCategory,
+  initialTitle,
+  onConsumeNewAction,
+}: MaintenancePageInnerProps): JSX.Element {
   const { user } = useAuth();
   const { t } = useTranslation();
   const uid = user?.uid;
@@ -116,9 +165,11 @@ function MaintenancePageInner({ initialVehicleId }: { initialVehicleId: string }
   const [isTaxModalOpen, setIsTaxModalOpen] = useState<boolean>(false);
   const [isSheetOpen, setIsSheetOpen] = useState<boolean>(false);
   const [editingLog, setEditingLog] = useState<MaintenanceLog | null>(null);
+  const [sheetPrefill, setSheetPrefill] = useState<ServiceLogPrefill | undefined>(undefined);
   const [receiptModalUrl, setReceiptModalUrl] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [offlineNotice, setOfflineNotice] = useState<string | null>(null);
+  const [statusNotice, setStatusNotice] = useState<string | null>(null);
 
   const since = useMemo(() => new Date(0), []);
   const vehiclesQuery = useVehicles(uid, { includeArchived: true });
@@ -143,6 +194,34 @@ function MaintenancePageInner({ initialVehicleId }: { initialVehicleId: string }
     !vehiclesQuery.isPending && filterVehicleId && !vehicleMap.has(filterVehicleId)
       ? ''
       : filterVehicleId;
+
+  const isDataReady = !uid || (!maintenanceQuery.isPending && !vehiclesQuery.isPending);
+  const [consumedAction, setConsumedAction] = useState<boolean>(false);
+  const [prevHasNewAction, setPrevHasNewAction] = useState<boolean>(hasNewAction);
+  if (hasNewAction !== prevHasNewAction) {
+    setPrevHasNewAction(hasNewAction);
+    if (!hasNewAction) {
+      setConsumedAction(false);
+    }
+  }
+  if (hasNewAction && !consumedAction && isDataReady) {
+    setConsumedAction(true);
+    if (activeVehicles.length > 0) {
+      setEditingLog(null);
+      setSheetPrefill({
+        vehicleId: effectiveVehicleId || undefined,
+        category: sanitizePrefillCategory(initialCategory),
+        title: sanitizePrefillTitle(initialTitle),
+      });
+      setIsSheetOpen(true);
+    }
+  }
+
+  useEffect(() => {
+    if (hasNewAction && consumedAction) {
+      onConsumeNewAction?.();
+    }
+  }, [hasNewAction, consumedAction, onConsumeNewAction]);
 
   const filterVehicleOptions = useMemo(() => {
     if (!effectiveVehicleId || activeVehicles.some((v) => v.id === effectiveVehicleId)) {
@@ -182,6 +261,7 @@ function MaintenancePageInner({ initialVehicleId }: { initialVehicleId: string }
     for (const log of allMaintenanceLogs) {
       const safeVehicleId = typeof log.vehicleId === 'string' ? log.vehicleId.trim() : '';
       if (!safeVehicleId || vehicleMap.get(safeVehicleId)?.isArchived) continue;
+      if (effectiveVehicleId && safeVehicleId !== effectiveVehicleId) continue;
       const timestampMs = getTimestampMs(log.timestamp);
       if (timestampMs === null) continue;
       inputs.push({
@@ -198,8 +278,10 @@ function MaintenancePageInner({ initialVehicleId }: { initialVehicleId: string }
         notes: typeof log.notes === 'string' ? log.notes : undefined,
       });
     }
-    return evaluateMaintenanceReminders(inputs, latestOdometerByVehicle);
-  }, [allMaintenanceLogs, vehicleMap, latestOdometerByVehicle]);
+    return evaluateMaintenanceReminders(inputs, latestOdometerByVehicle, undefined, {
+      dateComparison: 'calendar',
+    });
+  }, [allMaintenanceLogs, vehicleMap, effectiveVehicleId, latestOdometerByVehicle]);
 
   const scopedFuelLogs = useMemo(
     () =>
@@ -251,12 +333,14 @@ function MaintenancePageInner({ initialVehicleId }: { initialVehicleId: string }
 
   const costPerUnitValue = distanceUnit === 'mi' ? tco.costPerMile : tco.costPerKm;
 
-  const openCreateSheet = () => {
+  const openCreateSheet = (prefill?: ServiceLogPrefill) => {
     setEditingLog(null);
+    setSheetPrefill(prefill);
     setIsSheetOpen(true);
   };
 
   const openEditSheet = (log: MaintenanceLog) => {
+    setSheetPrefill(undefined);
     setEditingLog(log);
     setIsSheetOpen(true);
   };
@@ -264,6 +348,7 @@ function MaintenancePageInner({ initialVehicleId }: { initialVehicleId: string }
   const closeSheet = () => {
     setIsSheetOpen(false);
     setEditingLog(null);
+    setSheetPrefill(undefined);
   };
 
   const handleDelete = (log: MaintenanceLog) => {
@@ -322,15 +407,16 @@ function MaintenancePageInner({ initialVehicleId }: { initialVehicleId: string }
             <FileSpreadsheet size={16} aria-hidden="true" />
             <span>{t('taxReport.button')}</span>
           </button>
-          <button
-            type="button"
-            onClick={openCreateSheet}
-            disabled={activeVehicles.length === 0}
-            className="brand-button-primary"
-          >
-            <Plus size={16} aria-hidden="true" />
-            <span>{t('maintenance.logService')}</span>
-          </button>
+          {activeVehicles.length > 0 && allMaintenanceLogs.length > 0 && (
+            <button
+              type="button"
+              onClick={() => openCreateSheet()}
+              className="brand-button-primary"
+            >
+              <Plus size={16} aria-hidden="true" />
+              <span>{t('maintenance.logService')}</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -368,6 +454,23 @@ function MaintenancePageInner({ initialVehicleId }: { initialVehicleId: string }
         </div>
       )}
 
+      {statusNotice && (
+        <div
+          role="status"
+          className="flex items-center justify-between gap-3 rounded-xl border border-green-200 dark:border-green-800/60 bg-green-50 dark:bg-green-900/30 px-4 py-3 text-sm text-green-700 dark:text-green-300"
+        >
+          <span>{statusNotice}</span>
+          <button
+            type="button"
+            onClick={() => setStatusNotice(null)}
+            aria-label={t('maintenance.form.close')}
+            className="p-1 rounded-md text-green-700 dark:text-green-300 hover:bg-green-100 dark:hover:bg-green-900/40 transition-colors shrink-0"
+          >
+            <X size={16} aria-hidden="true" />
+          </button>
+        </div>
+      )}
+
       {fuelLogsQuery.isError && (
         <div
           role="alert"
@@ -377,68 +480,91 @@ function MaintenancePageInner({ initialVehicleId }: { initialVehicleId: string }
         </div>
       )}
 
-      {/* Filters */}
-      <div className="nocturne-card p-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <div>
-          <label htmlFor="maintenance-filter-vehicle" className="nocturne-label">
-            {t('maintenance.filters.vehicle')}
-          </label>
-          <select
-            id="maintenance-filter-vehicle"
-            value={effectiveVehicleId}
-            onChange={(e) => setFilterVehicleId(e.target.value)}
-            className="nocturne-input cursor-pointer"
-          >
-            <option value="">{t('maintenance.filters.allVehicles')}</option>
-            {filterVehicleOptions.map((v) => {
-              const vName = typeof v.name === 'string' && v.name.trim() ? v.name : v.id;
-              const vMake = typeof v.make === 'string' && v.make.trim() ? v.make : '';
-              return (
-                <option key={v.id} value={v.id}>
-                  {vMake ? `${vName} (${vMake})` : vName}
-                </option>
-              );
-            })}
-          </select>
-        </div>
+      {/* Filters (only shown once at least one service record exists) */}
+      {allMaintenanceLogs.length > 0 && (
+        <div className="nocturne-card p-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label htmlFor="maintenance-filter-vehicle" className="nocturne-label">
+              {t('maintenance.filters.vehicle')}
+            </label>
+            <div className="relative">
+              <select
+                id="maintenance-filter-vehicle"
+                value={effectiveVehicleId}
+                onChange={(e) => setFilterVehicleId(e.target.value)}
+                className="nocturne-input appearance-none pr-8 cursor-pointer"
+              >
+                <option value="">{t('maintenance.filters.allVehicles')}</option>
+                {filterVehicleOptions.map((v) => {
+                  const vName = typeof v.name === 'string' && v.name.trim() ? v.name : v.id;
+                  const vMake = typeof v.make === 'string' && v.make.trim() ? v.make : '';
+                  return (
+                    <option key={v.id} value={v.id}>
+                      {vMake ? `${vName} (${vMake})` : vName}
+                    </option>
+                  );
+                })}
+              </select>
+              <ChevronDown
+                size={16}
+                className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-500 dark:text-gray-400"
+                aria-hidden="true"
+              />
+            </div>
+          </div>
 
-        <div>
-          <label htmlFor="maintenance-filter-category" className="nocturne-label">
-            {t('maintenance.filters.category')}
-          </label>
-          <select
-            id="maintenance-filter-category"
-            value={filterCategory}
-            onChange={(e) => setFilterCategory(e.target.value)}
-            className="nocturne-input cursor-pointer"
-          >
-            <option value="">{t('maintenance.filters.allCategories')}</option>
-            {MAINTENANCE_CATEGORIES.map((cat) => (
-              <option key={cat} value={cat}>
-                {t(`maintenance.categories.${cat}`)}
-              </option>
-            ))}
-          </select>
-        </div>
+          <div>
+            <label htmlFor="maintenance-filter-category" className="nocturne-label">
+              {t('maintenance.filters.category')}
+            </label>
+            <div className="relative">
+              <select
+                id="maintenance-filter-category"
+                value={filterCategory}
+                onChange={(e) => setFilterCategory(e.target.value)}
+                className="nocturne-input appearance-none pr-8 cursor-pointer"
+              >
+                <option value="">{t('maintenance.filters.allCategories')}</option>
+                {MAINTENANCE_CATEGORIES.map((cat) => (
+                  <option key={cat} value={cat}>
+                    {t(`maintenance.categories.${cat}`)}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown
+                size={16}
+                className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-500 dark:text-gray-400"
+                aria-hidden="true"
+              />
+            </div>
+          </div>
 
-        <div>
-          <label htmlFor="maintenance-filter-purpose" className="nocturne-label">
-            {t('purpose.label')}
-          </label>
-          <select
-            id="maintenance-filter-purpose"
-            value={filterPurpose}
-            onChange={(e) => setFilterPurpose(e.target.value as PurposeFilter | '')}
-            className="nocturne-input cursor-pointer"
-          >
-            <option value="">{t('purpose.all')}</option>
-            <option value="business">{t('purpose.business')}</option>
-            <option value="commute">{t('purpose.commute')}</option>
-            <option value="personal">{t('purpose.personal')}</option>
-            <option value="untagged">{t('purpose.untagged')}</option>
-          </select>
+          <div>
+            <label htmlFor="maintenance-filter-purpose" className="nocturne-label">
+              {t('purpose.label')}
+            </label>
+            <div className="relative">
+              <select
+                id="maintenance-filter-purpose"
+                value={filterPurpose}
+                onChange={(e) => setFilterPurpose(e.target.value as PurposeFilter | '')}
+                className="nocturne-input appearance-none pr-8 cursor-pointer"
+              >
+                <option value="">{t('purpose.all')}</option>
+                <option value="business">{t('purpose.business')}</option>
+                <option value="commute">{t('purpose.commute')}</option>
+                <option value="personal">{t('purpose.personal')}</option>
+                <option value="untagged">{t('purpose.untagged')}</option>
+              </select>
+              <ChevronDown
+                size={16}
+                className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-500 dark:text-gray-400"
+                aria-hidden="true"
+              />
+            </div>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* TCO Summary Cards */}
       {(scopedFuelLogs.length > 0 || scopedMaintenanceLogs.length > 0) && (
@@ -563,9 +689,31 @@ function MaintenancePageInner({ initialVehicleId }: { initialVehicleId: string }
                     </span>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-700 dark:text-gray-400 fuel-numeral">
-                    {kmText && <span>{kmText}</span>}
-                    {daysText && <span>{daysText}</span>}
+                  <div className="flex items-center justify-between gap-2 pt-1">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-700 dark:text-gray-400 fuel-numeral">
+                      {kmText && <span>{kmText}</span>}
+                      {daysText && <span>{daysText}</span>}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        openCreateSheet({
+                          vehicleId: rem.vehicleId,
+                          category: safeCategory,
+                          title: safeTitle,
+                        })
+                      }
+                      disabled={activeVehicles.length === 0}
+                      aria-label={
+                        safeTitle
+                          ? `${t('maintenance.reminders.logDone')} — ${safeTitle}`
+                          : t('maintenance.reminders.logDone')
+                      }
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium bg-brand-primary/10 text-amber-700 dark:text-brand-primary hover:bg-brand-primary/20 transition-colors shrink-0 disabled:opacity-45"
+                    >
+                      <CheckCircle2 size={13} aria-hidden="true" />
+                      <span>{t('maintenance.reminders.logDone')}</span>
+                    </button>
                   </div>
                 </div>
               );
@@ -574,16 +722,46 @@ function MaintenancePageInner({ initialVehicleId }: { initialVehicleId: string }
         </section>
       )}
 
-      {/* Service Records List / Empty State */}
-      {activeVehicles.length === 0 && filteredLogs.length === 0 ? (
-        <div className="nocturne-card p-8 text-center space-y-2">
+      {/* Service Records List / Empty States */}
+      {allMaintenanceLogs.length > 0 && (
+        <h3 className="text-xs font-medium text-gray-700 dark:text-gray-400 uppercase tracking-wider">
+          {t('maintenance.recordsHeading')}
+        </h3>
+      )}
+      {allMaintenanceLogs.length > 0 && filteredLogs.length === 0 ? (
+        <div className="nocturne-card p-8 text-center space-y-3">
+          <Wrench size={28} className="mx-auto text-gray-400" aria-hidden="true" />
+          <p className="text-gray-700 dark:text-gray-300 font-medium">
+            {t('maintenance.emptyState.noMatches')}
+          </p>
+          <div>
+            <button
+              type="button"
+              onClick={() => {
+                setFilterVehicleId('');
+                setFilterCategory('');
+                setFilterPurpose('');
+              }}
+              className="brand-button-secondary"
+            >
+              {t('maintenance.filters.clear')}
+            </button>
+          </div>
+        </div>
+      ) : activeVehicles.length === 0 && filteredLogs.length === 0 ? (
+        <div className="nocturne-card p-8 text-center space-y-3">
           <Wrench size={28} className="mx-auto text-gray-400" aria-hidden="true" />
           <p className="text-gray-700 dark:text-gray-300 font-medium">
             {t('maintenance.emptyState.noVehicles')}
           </p>
+          <div>
+            <SafeLink to="/profile" className="brand-button-primary">
+              {t('maintenance.emptyState.goToProfile')}
+            </SafeLink>
+          </div>
         </div>
-      ) : filteredLogs.length === 0 ? (
-        <div className="nocturne-card p-8 text-center space-y-2">
+      ) : allMaintenanceLogs.length === 0 && activeVehicles.length > 0 ? (
+        <div className="nocturne-card p-8 text-center space-y-3" data-testid="maintenance-empty-records">
           <Wrench size={28} className="mx-auto text-gray-400" aria-hidden="true" />
           <p className="text-gray-700 dark:text-gray-300 font-medium">
             {t('maintenance.emptyState.heading')}
@@ -591,6 +769,16 @@ function MaintenancePageInner({ initialVehicleId }: { initialVehicleId: string }
           <p className="text-gray-700 dark:text-gray-400 text-sm">
             {t('maintenance.emptyState.subtext')}
           </p>
+          <div className="pt-1">
+            <button
+              type="button"
+              onClick={() => openCreateSheet()}
+              className="brand-button-primary"
+            >
+              <Plus size={16} aria-hidden="true" />
+              <span>{t('maintenance.logService')}</span>
+            </button>
+          </div>
         </div>
       ) : (
         <div className="space-y-3">
@@ -728,6 +916,7 @@ function MaintenancePageInner({ initialVehicleId }: { initialVehicleId: string }
       {isSheetOpen && (
         <MaintenanceSheet
           editingLog={editingLog}
+          prefill={sheetPrefill}
           vehicles={allVehicles}
           initialVehicleId={effectiveVehicleId}
           latestOdometerByVehicle={latestOdometerByVehicle}
@@ -735,12 +924,24 @@ function MaintenancePageInner({ initialVehicleId }: { initialVehicleId: string }
           onClose={closeSheet}
           onAdd={async (record) => {
             const res = await addMutation.mutateAsync(record);
-            setOfflineNotice(res.savedOffline ? t('quickLog.messages.savedOffline') : null);
+            if (res.savedOffline) {
+              setStatusNotice(null);
+              setOfflineNotice(t('quickLog.messages.savedOffline'));
+            } else {
+              setOfflineNotice(null);
+              setStatusNotice(t('maintenance.messages.savedSuccess'));
+            }
             return res;
           }}
           onUpdate={async (id, updates) => {
             const res = await updateMutation.mutateAsync({ id, updates });
-            setOfflineNotice(res.savedOffline ? t('quickLog.messages.savedOffline') : null);
+            if (res.savedOffline) {
+              setStatusNotice(null);
+              setOfflineNotice(t('quickLog.messages.savedOffline'));
+            } else {
+              setOfflineNotice(null);
+              setStatusNotice(t('maintenance.messages.updatedSuccess'));
+            }
             return res;
           }}
         />
@@ -762,17 +963,79 @@ function MaintenancePageInner({ initialVehicleId }: { initialVehicleId: string }
 }
 
 function MaintenancePageRouter(): JSX.Element {
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const initialVehicleId = searchParams.get('vehicleId') ?? '';
-  return <MaintenancePageInner initialVehicleId={initialVehicleId} />;
+  const hasNewAction = searchParams.get('action') === 'new';
+  const initialCategory = searchParams.get('category') ?? undefined;
+  const initialTitle = searchParams.get('title') ?? undefined;
+
+  const handleConsumeNewAction = useCallback(() => {
+    setSearchParams(
+      (prev) => {
+        if (!prev.has('action') && !prev.has('category') && !prev.has('title')) {
+          return prev;
+        }
+        const next = new URLSearchParams(prev);
+        next.delete('action');
+        next.delete('category');
+        next.delete('title');
+        return next;
+      },
+      { replace: true },
+    );
+  }, [setSearchParams]);
+
+  return (
+    <MaintenancePageInner
+      initialVehicleId={initialVehicleId}
+      hasNewAction={hasNewAction}
+      initialCategory={initialCategory}
+      initialTitle={initialTitle}
+      onConsumeNewAction={handleConsumeNewAction}
+    />
+  );
+}
+
+function MaintenancePageStandalone(): JSX.Element {
+  const [initialParams] = useState<URLSearchParams>(() =>
+    typeof window !== 'undefined'
+      ? new URLSearchParams(window.location.search)
+      : new URLSearchParams(),
+  );
+  const initialVehicleId = initialParams.get('vehicleId') ?? '';
+  const hasNewAction = initialParams.get('action') === 'new';
+  const initialCategory = initialParams.get('category') ?? undefined;
+  const initialTitle = initialParams.get('title') ?? undefined;
+
+  const handleConsumeNewAction = useCallback(() => {
+    if (typeof window === 'undefined') return;
+    const url = new URL(window.location.href);
+    if (
+      !url.searchParams.has('action') &&
+      !url.searchParams.has('category') &&
+      !url.searchParams.has('title')
+    ) {
+      return;
+    }
+    url.searchParams.delete('action');
+    url.searchParams.delete('category');
+    url.searchParams.delete('title');
+    window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
+  }, []);
+
+  return (
+    <MaintenancePageInner
+      initialVehicleId={initialVehicleId}
+      hasNewAction={hasNewAction}
+      initialCategory={initialCategory}
+      initialTitle={initialTitle}
+      onConsumeNewAction={handleConsumeNewAction}
+    />
+  );
 }
 
 export default function MaintenancePage(): JSX.Element {
   const inRouter = useInRouterContext();
   if (inRouter) return <MaintenancePageRouter />;
-  const standaloneVehicleId =
-    typeof window !== 'undefined'
-      ? new URLSearchParams(window.location.search).get('vehicleId') ?? ''
-      : '';
-  return <MaintenancePageInner initialVehicleId={standaloneVehicleId} />;
+  return <MaintenancePageStandalone />;
 }

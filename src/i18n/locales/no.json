@@ -6,7 +6,10 @@
     "profile": "Profil",
     "stations": "Stasjoner",
     "dashboard": "Oversikt",
-    "places": "Steder"
+    "places": "Steder",
+    "service": "Service",
+    "serviceOverdueSr": "Forfalte servicepåminnelser",
+    "serviceDueSoonSr": "Servicepåminnelser som forfaller snart"
   },
   "login": {
     "tagline": "Presisjon i drivstoffsporing",
@@ -55,7 +58,7 @@
     "loadingVehicles": "Laster kjøretøy...",
     "noVehicles": {
       "heading": "Ingen kjøretøy funnet",
-      "subtext": "Du trenger minst ett kjøretøy for å begynne å logge drivstoff.",
+      "subtext": "Du trenger minst ett kjøretøy for å begynne å logge drivstoff eller service.",
       "cta": "Legg til ditt første kjøretøy",
       "title": "Registrer ditt første kjøretøy",
       "importLink": "Eller importer tidligere logger fra CSV/TSV",
@@ -149,7 +152,14 @@
       "noMatch": "Fant ingen drivstoffverdier — prøv f.eks. \"58 euro Circle K 34.2L odo 84210\".",
       "voiceError": "Taleinndata er ikke tilgjengelig akkurat nå. Skriv det inn i stedet."
     },
-    "viewInHistory": "Vis i historikk"
+    "viewInHistory": "Vis i historikk",
+    "serviceTitle": "Logg serviceoppføring",
+    "viewInService": "Vis i Service",
+    "mode": {
+      "label": "Oppføringstype",
+      "fuel": "Drivstoff",
+      "service": "Service"
+    }
   },
   "history": {
     "title": "Drivstoffhistorikk",
@@ -635,10 +645,13 @@
       "maintenanceShare": "Vedlikehold",
       "combinedTotal": "Samlet forbruk",
       "costPerDistance": "{{amount}} / {{unit}}",
-      "openMaintenance": "Administrer service",
-      "urgentBannerOverdue": "{{count}} forfalt(e) servicepåminnelse(r) i garasjen din",
-      "urgentBannerDueSoon": "{{count}} servicepåminnelse(r) forfaller snart",
-      "viewReminders": "Se påminnelser"
+      "openMaintenance": "Vis service",
+      "urgentBannerOverdue_one": "1 forfalt servicepåminnelse",
+      "urgentBannerOverdue_other": "{{count}} forfalte servicepåminnelser",
+      "urgentBannerDueSoon_one": "1 servicepåminnelse forfaller snart",
+      "urgentBannerDueSoon_other": "{{count}} servicepåminnelser forfaller snart",
+      "viewReminders": "Se påminnelser",
+      "logService": "Logg service"
     }
   },
   "installPrompt": {
@@ -696,7 +709,7 @@
     "loadError": "Kunne ikke laste stedsdata. Prøv igjen."
   },
   "maintenance": {
-    "title": "Kjøretøyvedlikehold",
+    "title": "Service og vedlikehold",
     "subtitle": "Hold oversikt over service, kommende intervaller og totalkostnader.",
     "loading": "Laster vedlikeholdsoppføringer...",
     "loadError": "Kunne ikke laste vedlikeholdsoppføringer. Prøv igjen.",
@@ -706,13 +719,16 @@
     "emptyState": {
       "heading": "Ingen serviceoppføringer ennå",
       "subtext": "Logg et oljeskift, dekkskift eller en kontroll for å følge intervaller og totalkostnad.",
-      "noVehicles": "Legg til et kjøretøy i Profil før du logger vedlikehold."
+      "noVehicles": "Legg til et kjøretøy i Profil før du logger vedlikehold.",
+      "noMatches": "Ingen serviceoppføringer samsvarer med gjeldende filtre.",
+      "goToProfile": "Legg til kjøretøy i Profil"
     },
     "filters": {
       "vehicle": "Kjøretøy",
       "allVehicles": "Alle kjøretøy",
       "category": "Kategori",
-      "allCategories": "Alle kategorier"
+      "allCategories": "Alle kategorier",
+      "clear": "Nullstill filtre"
     },
     "reminders": {
       "title": "Servicepåminnelser",
@@ -723,7 +739,8 @@
       "kmOverdue": "{{value}} {{unit}} på overtid",
       "daysRemaining": "Om {{days}} d",
       "daysOverdue": "{{days}} d på overtid",
-      "dueToday": "Forfaller i dag"
+      "dueToday": "Forfaller i dag",
+      "logDone": "Logg utført"
     },
     "tco": {
       "fuel": "Drivstoff",
@@ -780,7 +797,12 @@
       "viewReceipt": "Se kvittering",
       "dueAt": "Neste forfall: {{target}}",
       "odometerAt": "{{value}} {{unit}}"
-    }
+    },
+    "messages": {
+      "savedSuccess": "Serviceoppføring lagret!",
+      "updatedSuccess": "Serviceoppføring oppdatert!"
+    },
+    "recordsHeading": "Servicehistorikk"
   },
   "purpose": {
     "label": "Turformål",

@@ -6,7 +6,10 @@
     "profile": "Profile",
     "stations": "Stations",
     "dashboard": "Dashboard",
-    "places": "Places"
+    "places": "Places",
+    "service": "Service",
+    "serviceOverdueSr": "Overdue service reminders",
+    "serviceDueSoonSr": "Service reminders due soon"
   },
   "login": {
     "tagline": "Precision Fuel Tracking",
@@ -55,7 +58,7 @@
     "loadingVehicles": "Loading vehicles...",
     "noVehicles": {
       "heading": "No vehicles found",
-      "subtext": "You need at least one vehicle to start logging fuel.",
+      "subtext": "You need at least one vehicle to start logging fuel or services.",
       "cta": "Add Your First Vehicle",
       "title": "Register your first vehicle",
       "importLink": "Or import past logs from CSV/TSV",
@@ -149,7 +152,14 @@
       "noMatch": "Couldn't find fuel values — try e.g. \"58 euro Circle K 34.2L odo 84210\".",
       "voiceError": "Voice input isn't available right now. Please type instead."
     },
-    "viewInHistory": "View in History"
+    "viewInHistory": "View in History",
+    "serviceTitle": "Log Service Entry",
+    "viewInService": "View in Service",
+    "mode": {
+      "label": "Entry type",
+      "fuel": "Fuel",
+      "service": "Service"
+    }
   },
   "history": {
     "title": "Fuel History",
@@ -635,10 +645,13 @@
       "maintenanceShare": "Maintenance",
       "combinedTotal": "Combined spend",
       "costPerDistance": "{{amount}} / {{unit}}",
-      "openMaintenance": "Manage service",
-      "urgentBannerOverdue": "{{count}} overdue service reminder(s) for your garage",
-      "urgentBannerDueSoon": "{{count}} service reminder(s) due soon",
-      "viewReminders": "View reminders"
+      "openMaintenance": "View service",
+      "urgentBannerOverdue_one": "1 overdue service reminder",
+      "urgentBannerOverdue_other": "{{count}} overdue service reminders",
+      "urgentBannerDueSoon_one": "1 service reminder due soon",
+      "urgentBannerDueSoon_other": "{{count}} service reminders due soon",
+      "viewReminders": "View reminders",
+      "logService": "Log service"
     }
   },
   "map": {
@@ -696,7 +709,7 @@
     "loadError": "Failed to load places data. Please try again."
   },
   "maintenance": {
-    "title": "Vehicle Maintenance",
+    "title": "Service & Maintenance",
     "subtitle": "Track services, upcoming intervals, and total ownership cost.",
     "loading": "Loading maintenance records...",
     "loadError": "Failed to load maintenance records. Please try again.",
@@ -706,13 +719,16 @@
     "emptyState": {
       "heading": "No service records yet",
       "subtext": "Log an oil change, tyre rotation, or inspection to track intervals and TCO.",
-      "noVehicles": "Add a vehicle in Profile before logging maintenance."
+      "noVehicles": "Add a vehicle in Profile before logging maintenance.",
+      "noMatches": "No service records match the current filters.",
+      "goToProfile": "Add a vehicle in Profile"
     },
     "filters": {
       "vehicle": "Vehicle",
       "allVehicles": "All Vehicles",
       "category": "Category",
-      "allCategories": "All Categories"
+      "allCategories": "All Categories",
+      "clear": "Clear filters"
     },
     "reminders": {
       "title": "Service Reminders",
@@ -723,7 +739,8 @@
       "kmOverdue": "{{value}} {{unit}} overdue",
       "daysRemaining": "In {{days}}d",
       "daysOverdue": "{{days}}d overdue",
-      "dueToday": "Due today"
+      "dueToday": "Due today",
+      "logDone": "Log done"
     },
     "tco": {
       "fuel": "Fuel",
@@ -780,7 +797,12 @@
       "viewReceipt": "View receipt",
       "dueAt": "Next due: {{target}}",
       "odometerAt": "{{value}} {{unit}}"
-    }
+    },
+    "messages": {
+      "savedSuccess": "Service record saved!",
+      "updatedSuccess": "Service record updated!"
+    },
+    "recordsHeading": "Service Records"
   },
   "purpose": {
     "label": "Trip purpose",

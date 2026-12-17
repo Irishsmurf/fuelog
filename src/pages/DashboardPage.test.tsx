@@ -578,5 +578,30 @@ describe('DashboardPage', () => {
       'href',
       '/maintenance?vehicleId=v1',
     );
+    expect(screen.getByRole('link', { name: /dashboard\.tco\.logService/ })).toHaveAttribute(
+      'href',
+      '/?type=service&vehicleId=v1',
+    );
+  });
+
+  it('renders TcoAndMaintenanceCard compact bar with Log service link when 0 fuel logs and 0 service logs exist for an active vehicle', async () => {
+    vi.mocked(fetchVehicles).mockResolvedValue([
+      { id: 'v1', name: 'Car 1', make: 'Toyota', userId: 'user-1', isArchived: false } as unknown as Vehicle,
+    ]);
+    vi.mocked(fetchLogsSince).mockResolvedValue([]);
+    vi.mocked(fetchMaintenanceLogs).mockResolvedValue([]);
+
+    renderPage();
+
+    await waitFor(() => expect(screen.getByText('No fuel logs yet')).toBeInTheDocument());
+    expect(screen.getByText('dashboard.tco.sectionTitle')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'dashboard.tco.logService' })).toHaveAttribute(
+      'href',
+      '/?type=service',
+    );
+    expect(screen.getByRole('link', { name: 'dashboard.tco.openMaintenance' })).toHaveAttribute(
+      'href',
+      '/maintenance',
+    );
   });
 });

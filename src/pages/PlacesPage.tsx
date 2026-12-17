@@ -149,7 +149,7 @@ const PlacesPage: React.FC<PlacesPageProps> = ({ initialView = 'map' }) => {
 
   if (isLoading) {
     return (
-      <div className="fixed inset-x-0 top-[61px] sm:top-[65px] bottom-16 sm:bottom-[53px] z-10 flex flex-col justify-center items-center gap-3 bg-gray-50 dark:bg-brand-dark-surface">
+      <div className="fixed inset-x-0 top-[61px] bottom-16 md:bottom-[53px] z-10 flex flex-col justify-center items-center gap-3 bg-gray-50 dark:bg-brand-dark-surface">
         <Loader className="w-8 h-8 animate-spin text-brand-primary" aria-hidden="true" />
         <p className="text-sm text-gray-700 dark:text-gray-300">{t('common.loadingMapData')}</p>
       </div>
@@ -158,7 +158,7 @@ const PlacesPage: React.FC<PlacesPageProps> = ({ initialView = 'map' }) => {
 
   if (locationsQuery.isError || stationsQuery.isError) {
     return (
-      <div className="fixed inset-x-0 top-[61px] sm:top-[65px] bottom-16 sm:bottom-[53px] z-10 flex flex-col justify-center items-center px-4 text-center bg-gray-50 dark:bg-brand-dark-surface text-red-700 dark:text-red-400">
+      <div className="fixed inset-x-0 top-[61px] bottom-16 md:bottom-[53px] z-10 flex flex-col justify-center items-center px-4 text-center bg-gray-50 dark:bg-brand-dark-surface text-red-700 dark:text-red-400">
         <AlertCircle className="w-12 h-12 mb-2" aria-hidden="true" />
         <p>{t('places.loadError')}</p>
       </div>
@@ -166,7 +166,7 @@ const PlacesPage: React.FC<PlacesPageProps> = ({ initialView = 'map' }) => {
   }
 
   return (
-    <div className="fixed inset-x-0 top-[61px] sm:top-[65px] bottom-16 sm:bottom-[53px] z-10 flex flex-col md:flex-row bg-gray-50 dark:bg-brand-dark-surface overflow-hidden">
+    <div className="fixed inset-x-0 top-[61px] bottom-16 md:bottom-[53px] z-10 flex flex-col md:flex-row bg-gray-50 dark:bg-brand-dark-surface overflow-hidden">
       {/* Mobile view switcher bar (<768px) */}
       <div className="md:hidden shrink-0 px-3 py-2 border-b border-gray-200 dark:border-gray-700/60 bg-white/95 dark:bg-gray-800/95 backdrop-blur flex flex-wrap items-center justify-between gap-2 z-20">
         <div
@@ -312,7 +312,7 @@ const PlacesPage: React.FC<PlacesPageProps> = ({ initialView = 'map' }) => {
         <>
           <div
             data-testid="station-detail-backdrop"
-            className="fixed inset-0 bottom-16 sm:bottom-[53px] z-[1090] bg-black/40 md:hidden"
+            className="fixed inset-0 bottom-16 md:bottom-[53px] z-[1090] bg-black/40 md:hidden"
             onClick={() => setSelectedStationId(null)}
             aria-hidden="true"
           />
@@ -320,7 +320,7 @@ const PlacesPage: React.FC<PlacesPageProps> = ({ initialView = 'map' }) => {
             role="dialog"
             aria-label={selectedStation?.name ?? t('nav.stations')}
             data-testid="station-detail-panel"
-            className="fixed inset-x-0 bottom-16 sm:bottom-[53px] z-[1100] max-h-[68vh] md:absolute md:inset-y-3 md:right-3 md:left-auto md:bottom-3 md:max-h-none md:max-w-sm lg:max-w-lg md:w-full md:z-30 nocturne-card rounded-t-2xl md:rounded-xl shadow-2xl border-t md:border flex flex-col overflow-hidden"
+            className="fixed inset-x-0 bottom-16 md:bottom-[53px] z-[1100] max-h-[68vh] md:absolute md:inset-y-3 md:right-3 md:left-auto md:bottom-3 md:max-h-none md:max-w-sm lg:max-w-lg md:w-full md:z-30 nocturne-card rounded-t-2xl md:rounded-xl shadow-2xl border-t md:border flex flex-col overflow-hidden"
           >
             <div className="flex items-center justify-end px-3 py-2 border-b border-gray-200 dark:border-gray-700/60 shrink-0">
               <button

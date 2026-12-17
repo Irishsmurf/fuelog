@@ -1,5 +1,15 @@
 # Changelog
 
+## [2.8.0](https://github.com/Irishsmurf/fuelog/compare/v2.7.0...v2.8.0) (2026-12-17)
+
+
+### Features
+
+* **alerts:** station price-drop push alerts, rules/index & settings UI ([#367](https://github.com/Irishsmurf/fuelog/issues/367)) ([b2058ab](https://github.com/Irishsmurf/fuelog/commit/b2058ab570f045e556e33a9dc6cef51f866db984))
+* **expenses:** add trip purpose UI, filtering, badges, and CSV/PDF tax export ([#366](https://github.com/Irishsmurf/fuelog/issues/366)) ([aced4e7](https://github.com/Irishsmurf/fuelog/commit/aced4e7feaabbff2aadb89e86969a3de2aeecdde))
+* **expenses:** trip purpose domain, rules, tax summary REST API & MCP ([#365](https://github.com/Irishsmurf/fuelog/issues/365)) ([0b92c9e](https://github.com/Irishsmurf/fuelog/commit/0b92c9eac936e71697a7da5c3cf1ad566b45c84e))
+* **quicklog:** natural-language/voice entry & MCP delete_vehicle parity (Wave 2 PR 1/4) ([#364](https://github.com/Irishsmurf/fuelog/issues/364)) ([618ba77](https://github.com/Irishsmurf/fuelog/commit/618ba7743eb33f1be83bacfe476d6d17af6e87fb))
+
 ## [2.7.0](https://github.com/Irishsmurf/fuelog/compare/v2.6.0...v2.7.0) (2026-12-17)
 
 

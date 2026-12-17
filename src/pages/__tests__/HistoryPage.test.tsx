@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import HistoryPage from '../HistoryPage';
 import { fetchLogsPage, fetchAllLogs, updateLog, type LogsPage } from '../../data/logs';
+import { fetchMaintenanceLogs } from '../../data/maintenance';
 import {
   fetchUserStations,
   fetchVehicles,
@@ -53,6 +54,10 @@ vi.mock('../../data/logs', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../data/logs')>();
   return { ...actual, fetchLogsPage: vi.fn(), fetchAllLogs: vi.fn(), updateLog: vi.fn().mockResolvedValue(undefined) };
 });
+vi.mock('../../data/maintenance', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../data/maintenance')>();
+  return { ...actual, fetchMaintenanceLogs: vi.fn() };
+});
 
 const ts = (d: string) =>
   ({ toDate: () => new Date(d), toMillis: () => new Date(d).getTime() }) as unknown as Log['timestamp'];
@@ -93,6 +98,8 @@ describe('HistoryPage (data layer)', () => {
     auth.profile = { homeCurrency: 'EUR' };
     vi.mocked(fetchUserStations).mockResolvedValue([]);
     vi.mocked(fetchVehicles).mockResolvedValue([]);
+    vi.mocked(fetchMaintenanceLogs).mockResolvedValue([]);
+    vi.mocked(fetchAllLogs).mockResolvedValue({ logs: [], truncated: false });
     vi.mocked(fetchStationById).mockResolvedValue(null);
     vi.mocked(getLastOdometerReading).mockResolvedValue(null);
     vi.mocked(getNextOdometerReading).mockResolvedValue(null);
@@ -695,6 +702,81 @@ describe('HistoryPage (data layer)', () => {
       const table = screen.getByRole('table');
       expect(within(table).getByText('Circle K')).toBeInTheDocument();
       expect(within(table).queryByText('Shell')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('trip purpose filtering, badges, editing, and tax report modal', () => {
+    it('passes the purpose filter into LogFilters and renders purpose badges in the table', async () => {
+      vi.mocked(fetchLogsPage).mockResolvedValue({
+        logs: [
+          log('l1', 'Circle K', { purpose: 'business' }),
+          log('l2', 'Shell', { purpose: 'commute' }),
+        ],
+        nextCursor: null,
+        brands: ['Circle K', 'Shell'],
+      });
+
+      renderPage();
+
+      expect(await screen.findByTestId('purpose-badge-business')).toHaveTextContent('purpose.business');
+      expect(screen.getByTestId('purpose-badge-commute')).toHaveTextContent('purpose.commute');
+
+      const purposeSelect = screen.getByLabelText('purpose.label');
+      fireEvent.change(purposeSelect, { target: { value: 'business' } });
+
+      await waitFor(() => {
+        const calls = vi.mocked(fetchLogsPage).mock.calls;
+        expect(calls[calls.length - 1][1]).toMatchObject({ purpose: 'business' });
+      });
+
+      fireEvent.change(purposeSelect, { target: { value: 'untagged' } });
+      await waitFor(() => {
+        const calls = vi.mocked(fetchLogsPage).mock.calls;
+        expect(calls[calls.length - 1][1]).toMatchObject({ purpose: 'untagged' });
+      });
+    });
+
+    it('clears a log purpose to null when cleared in EditLogSheet', async () => {
+      vi.mocked(fetchLogsPage).mockResolvedValue({
+        logs: [log('l-biz', 'Circle K', { purpose: 'business' })],
+        nextCursor: null,
+        brands: ['Circle K'],
+      });
+
+      renderPage();
+
+      fireEvent.click(await screen.findByTitle('history.table.editLog'));
+      const dialog = screen.getByRole('dialog');
+      const businessPill = within(dialog).getByRole('button', { name: 'purpose.business' });
+      expect(businessPill).toHaveAttribute('aria-pressed', 'true');
+
+      fireEvent.click(within(dialog).getByRole('button', { name: 'purpose.clear' }));
+      expect(businessPill).toHaveAttribute('aria-pressed', 'false');
+
+      fireEvent.click(within(dialog).getByRole('button', { name: 'history.edit.save' }));
+      await waitFor(() => expect(updateLog).toHaveBeenCalledTimes(1));
+      expect(vi.mocked(updateLog).mock.calls[0][1]).toMatchObject({ purpose: null });
+    });
+
+    it('opens TaxExpenseExportModal when clicking the Tax Report CTA', async () => {
+      vi.mocked(fetchLogsPage).mockResolvedValue({
+        logs: [log('l1', 'Esso', { purpose: 'business' })],
+        nextCursor: null,
+        brands: ['Esso'],
+      });
+      vi.mocked(fetchAllLogs).mockResolvedValue({
+        logs: [log('l1', 'Esso', { purpose: 'business' })] as never,
+        truncated: false,
+      });
+
+      renderPage();
+
+      fireEvent.click(await screen.findByRole('button', { name: 'taxReport.button' }));
+      const dialog = await screen.findByRole('dialog');
+      expect(dialog).toHaveTextContent('taxReport.title');
+
+      fireEvent.click(within(dialog).getByRole('button', { name: 'taxReport.close' }));
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
   });
 });

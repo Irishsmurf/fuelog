@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { addDoc, updateDoc, deleteDoc, doc, getDocs, where, Timestamp } from 'firebase/firestore';
+import { addDoc, updateDoc, deleteDoc, deleteField, doc, getDocs, where, Timestamp } from 'firebase/firestore';
 import { addLog, deleteLog, fetchLogsSince, updateLog, type NewFuelLog } from '../logs';
 
 vi.mock('../../firebase/config', () => ({ db: {} }));
@@ -13,6 +13,7 @@ vi.mock('firebase/firestore', async (importOriginal) => {
     doc: vi.fn((_db: unknown, col: string, id: string) => ({ path: `${col}/${id}` })),
     where: vi.fn((field: string, op: string, value: unknown) => ({ field, op, value })),
     query: vi.fn((_c: unknown, ...cs: unknown[]) => ({ cs })),
+    deleteField: vi.fn(() => ({ __sentinel: 'deleteField' })),
     getDocs: vi.fn(),
     addDoc: vi.fn(),
     updateDoc: vi.fn(),
@@ -71,6 +72,17 @@ describe('updateLog / deleteLog', () => {
     await updateLog('log1', { cost: 66 });
     expect(doc).toHaveBeenCalledWith({}, 'fuelLogs', 'log1');
     expect(updateDoc).toHaveBeenCalledWith({ path: 'fuelLogs/log1' }, { cost: 66 });
+  });
+
+  it('strips undefined fields and converts purpose: null to deleteField()', async () => {
+    await updateLog('log2', { cost: 72, brand: undefined, purpose: null });
+    const sentinel = vi.mocked(deleteField).mock.results[0].value;
+    expect(updateDoc).toHaveBeenCalledWith(
+      { path: 'fuelLogs/log2' },
+      { cost: 72, purpose: sentinel },
+    );
+    const payload = vi.mocked(updateDoc).mock.calls[0][1] as unknown as Record<string, unknown>;
+    expect('brand' in payload).toBe(false);
   });
 
   it('deletes the log document', async () => {

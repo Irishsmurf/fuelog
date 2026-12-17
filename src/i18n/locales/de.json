@@ -774,5 +774,48 @@
       "dueAt": "Nächste Fälligkeit: {{target}}",
       "odometerAt": "{{value}} {{unit}}"
     }
+  },
+  "purpose": {
+    "label": "Fahrtzweck",
+    "optional": "Optional",
+    "all": "Alle Zwecke",
+    "untagged": "Ohne Zweck",
+    "personal": "Privat",
+    "business": "Geschäftlich",
+    "commute": "Arbeitsweg",
+    "clear": "Zurücksetzen"
+  },
+  "taxReport": {
+    "button": "Steuerbericht",
+    "title": "Steuer- & Ausgabenbericht",
+    "subtitle": "Einheitliche Übersicht deiner Kraftstoff- und Wartungsausgaben – bereit für den CSV- oder PDF-Export.",
+    "close": "Steuerbericht schließen",
+    "yearLabel": "Steuerjahr",
+    "vehicleLabel": "Fahrzeug",
+    "allVehicles": "Alle Fahrzeuge",
+    "purposeLabel": "Fahrtzweck",
+    "summaryTotal": "Gesamtausgaben",
+    "summaryFuel": "Kraftstoff",
+    "summaryMaintenance": "Wartung",
+    "summaryDistance": "Distanz",
+    "summaryEntries": "Einträge",
+    "byPurposeTitle": "Aufschlüsselung nach Fahrtzweck",
+    "mixedCurrencyNotice": "Gemischte Heimwährungen erkannt ({{currencies}}). Die Summen addieren die Einträge direkt wie erfasst.",
+    "downloadCsv": "CSV herunterladen",
+    "downloadPdf": "PDF herunterladen",
+    "exportingPdf": "PDF wird erstellt...",
+    "empty": "Keine Kraftstoff- oder Wartungseinträge entsprechen den ausgewählten Filtern für {{year}}.",
+    "loading": "Ausgabeneinträge werden geladen...",
+    "error": "Ausgabeneinträge konnten nicht geladen werden. Bitte versuche es erneut.",
+    "pdfTitle": "Fuelog Ausgabenbericht ({{year}})",
+    "pdfGenerated": "Erstellt am {{date}}",
+    "colDate": "Datum",
+    "colType": "Typ",
+    "colPurpose": "Zweck",
+    "colVehicle": "Fahrzeug",
+    "colDetails": "Details",
+    "colAmount": "Betrag",
+    "kindFuel": "Kraftstoff",
+    "kindMaintenance": "Wartung"
   }
 }

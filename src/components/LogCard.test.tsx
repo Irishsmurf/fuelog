@@ -31,6 +31,9 @@ vi.mock('react-i18next', () => ({
         'logCard.closeReceipt': 'Close',
         'quickLog.fields.fillType_partial': 'Partial',
         'logCard.missedBadge': 'Missed',
+        'purpose.business': 'Business',
+        'purpose.commute': 'Commute',
+        'purpose.personal': 'Personal',
       };
       if (key === 'logCard.costPerDistance') {
         return `Cost/${String(opts?.unit ?? 'km')}`;
@@ -249,6 +252,17 @@ describe('LogCard', () => {
       />,
     );
     expect(screen.getByText('54.50 USD')).toBeInTheDocument();
+  });
+
+  it('renders a trip purpose badge when purpose is set and omits it when untagged', () => {
+    const { rerender } = render(<LogCard log={mockLog} onEdit={vi.fn()} onDelete={vi.fn()} />);
+    expect(screen.queryByTestId(/purpose-badge-/)).not.toBeInTheDocument();
+
+    rerender(<LogCard log={{ ...mockLog, purpose: 'business' }} onEdit={vi.fn()} onDelete={vi.fn()} />);
+    expect(screen.getByTestId('purpose-badge-business')).toHaveTextContent('Business');
+
+    rerender(<LogCard log={{ ...mockLog, purpose: 'commute' }} onEdit={vi.fn()} onDelete={vi.fn()} />);
+    expect(screen.getByTestId('purpose-badge-commute')).toHaveTextContent('Commute');
   });
 });
 

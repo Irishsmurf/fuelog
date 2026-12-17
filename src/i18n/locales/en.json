@@ -774,5 +774,48 @@
       "dueAt": "Next due: {{target}}",
       "odometerAt": "{{value}} {{unit}}"
     }
+  },
+  "purpose": {
+    "label": "Trip purpose",
+    "optional": "Optional",
+    "all": "All purposes",
+    "untagged": "Untagged",
+    "personal": "Personal",
+    "business": "Business",
+    "commute": "Commute",
+    "clear": "Clear"
+  },
+  "taxReport": {
+    "button": "Tax Report",
+    "title": "Tax & Expense Report",
+    "subtitle": "Unified fuel and maintenance expense breakdown ready for CSV or PDF export.",
+    "close": "Close tax report",
+    "yearLabel": "Tax year",
+    "vehicleLabel": "Vehicle",
+    "allVehicles": "All vehicles",
+    "purposeLabel": "Trip purpose",
+    "summaryTotal": "Total expenses",
+    "summaryFuel": "Fuel",
+    "summaryMaintenance": "Maintenance",
+    "summaryDistance": "Distance",
+    "summaryEntries": "Entries",
+    "byPurposeTitle": "Breakdown by trip purpose",
+    "mixedCurrencyNotice": "Mixed home currencies detected ({{currencies}}). Totals sum entries directly as recorded.",
+    "downloadCsv": "Download CSV",
+    "downloadPdf": "Download PDF",
+    "exportingPdf": "Generating PDF...",
+    "empty": "No fuel or maintenance entries match the selected filters for {{year}}.",
+    "loading": "Loading expense records...",
+    "error": "Could not load expense records. Please try again.",
+    "pdfTitle": "Fuelog Expense Report ({{year}})",
+    "pdfGenerated": "Generated {{date}}",
+    "colDate": "Date",
+    "colType": "Type",
+    "colPurpose": "Purpose",
+    "colVehicle": "Vehicle",
+    "colDetails": "Details",
+    "colAmount": "Amount",
+    "kindFuel": "Fuel",
+    "kindMaintenance": "Maintenance"
   }
 }

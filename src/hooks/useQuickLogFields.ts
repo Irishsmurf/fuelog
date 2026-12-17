@@ -2,7 +2,7 @@
 import { useMemo, useState } from 'react';
 import { calculateDistance } from '../utils/calculations';
 import { toDatetimeLocal } from '../utils/formatDate';
-import type { FillType } from '@fuelog/core';
+import type { FillType, TripPurpose } from '@fuelog/core';
 
 export function useQuickLogFields() {
   const [brand, setBrand] = useState<string>('');
@@ -14,6 +14,7 @@ export function useQuickLogFields() {
   // skipped log makes the distance/fuel pairing approximate.
   const [fillType, setFillType] = useState<FillType>('full');
   const [missedPrevious, setMissedPrevious] = useState<boolean>(false);
+  const [purpose, setPurpose] = useState<TripPurpose | undefined>(undefined);
   // Defaults to "now" but is fully editable so a delayed entry keeps the real
   // fuelling time rather than the submission time.
   const [loggedAt, setLoggedAt] = useState<string>(() => toDatetimeLocal(new Date()));
@@ -28,12 +29,14 @@ export function useQuickLogFields() {
     setBrand(''); setCost(''); setDistanceKm(''); setFuelAmountLiters('');
     setOdometerKm('');
     setFillType('full'); setMissedPrevious(false);
+    setPurpose(undefined);
     setLoggedAt(toDatetimeLocal(new Date()));
   };
 
   return {
     brand, setBrand, cost, setCost, distanceKm, setDistanceKm, odometerKm, setOdometerKm,
     fuelAmountLiters, setFuelAmountLiters, fillType, setFillType, missedPrevious, setMissedPrevious,
+    purpose, setPurpose,
     loggedAt, setLoggedAt, loggedAtDate, reset,
   };
 }

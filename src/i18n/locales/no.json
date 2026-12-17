@@ -774,5 +774,48 @@
       "dueAt": "Neste forfall: {{target}}",
       "odometerAt": "{{value}} {{unit}}"
     }
+  },
+  "purpose": {
+    "label": "Turformål",
+    "optional": "Valgfritt",
+    "all": "Alle formål",
+    "untagged": "Ikke merket",
+    "personal": "Privat",
+    "business": "Forretning",
+    "commute": "Pendling",
+    "clear": "Fjern"
+  },
+  "taxReport": {
+    "button": "Skatterapport",
+    "title": "Skatte- og utgiftsrapport",
+    "subtitle": "Samlet oversikt over drivstoff- og vedlikeholdsutgifter, klar for eksport til CSV eller PDF.",
+    "close": "Lukk skatterapport",
+    "yearLabel": "Skatteår",
+    "vehicleLabel": "Kjøretøy",
+    "allVehicles": "Alle kjøretøy",
+    "purposeLabel": "Turformål",
+    "summaryTotal": "Totale utgifter",
+    "summaryFuel": "Drivstoff",
+    "summaryMaintenance": "Vedlikehold",
+    "summaryDistance": "Distanse",
+    "summaryEntries": "Oppføringer",
+    "byPurposeTitle": "Fordeling etter turformål",
+    "mixedCurrencyNotice": "Blandede hjemmevalutaer oppdaget ({{currencies}}). Summer legger sammen oppføringene direkte slik de er registrert.",
+    "downloadCsv": "Last ned CSV",
+    "downloadPdf": "Last ned PDF",
+    "exportingPdf": "Genererer PDF...",
+    "empty": "Ingen drivstoff- eller vedlikeholdsoppføringer samsvarer med de valgte filtrene for {{year}}.",
+    "loading": "Laster utgiftsoppføringer...",
+    "error": "Kunne ikke laste utgiftsoppføringer. Prøv igjen.",
+    "pdfTitle": "Fuelog utgiftsrapport ({{year}})",
+    "pdfGenerated": "Generert {{date}}",
+    "colDate": "Dato",
+    "colType": "Type",
+    "colPurpose": "Formål",
+    "colVehicle": "Kjøretøy",
+    "colDetails": "Detaljer",
+    "colAmount": "Beløp",
+    "kindFuel": "Drivstoff",
+    "kindMaintenance": "Vedlikehold"
   }
 }

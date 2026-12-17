@@ -14,6 +14,7 @@ import { MapPin, Edit3, Trash2, FileText } from 'lucide-react';
 import { useUnits } from '../hooks/useUnits';
 import { useTranslation } from 'react-i18next';
 import ReceiptModal from './ReceiptModal';
+import TripPurposeBadge from './expenses/TripPurposeBadge';
 
 interface LogCardProps {
   log: Log;
@@ -141,6 +142,7 @@ function LogCard({
               </h4>
               <div className="flex flex-wrap items-center gap-1.5 pt-1">
                 {vehicleName && <span className="nocturne-tag-neutral">{vehicleName}</span>}
+                {log.purpose && <TripPurposeBadge purpose={log.purpose} />}
                 {isPartial && <span className="nocturne-tag">{t('quickLog.fields.fillType_partial')}</span>}
                 {showMissedBadge && <span className="nocturne-tag">{t('logCard.missedBadge')}</span>}
               </div>

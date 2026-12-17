@@ -3,13 +3,32 @@
 // shared by hooks (see logHooks.ts).
 import {
   collection, query, where, orderBy, getDocs, limit, startAfter, Timestamp, getCountFromServer,
-  addDoc, updateDoc, deleteDoc, doc,
+  addDoc, updateDoc, deleteDoc, deleteField, doc,
   type QueryConstraint, type QueryDocumentSnapshot, type DocumentData,
 } from 'firebase/firestore';
-import { buildCanonicalBrandList, normalizeBrandName } from '@fuelog/core';
+import { buildCanonicalBrandList, normalizeBrandName, TRIP_PURPOSES, type TripPurpose } from '@fuelog/core';
 import { db } from '../firebase/config';
 import { fuelLogSchema, withId } from '../firebase/converters';
 import type { FuelLogData, Log } from '../utils/types';
+
+export type PurposeFilter = TripPurpose | 'untagged';
+
+const VALID_TRIP_PURPOSES = new Set<string>(TRIP_PURPOSES);
+
+/** Type guard verifying an unknown value is a canonical `TripPurpose`. */
+export function isValidTripPurpose(value: unknown): value is TripPurpose {
+  return typeof value === 'string' && VALID_TRIP_PURPOSES.has(value);
+}
+
+/** Client-side matcher for trip purpose filtering (`all` / empty matches everything; `untagged` matches absent/invalid values). */
+export function matchesPurposeFilter(
+  purpose: unknown,
+  filter?: PurposeFilter | 'all' | '',
+): boolean {
+  if (!filter || filter === 'all') return true;
+  const normalized: PurposeFilter = isValidTripPurpose(purpose) ? purpose : 'untagged';
+  return normalized === filter;
+}
 
 export interface LogFilters {
   vehicleId?: string;
@@ -19,8 +38,14 @@ export interface LogFilters {
   startDate?: string;
   /** Inclusive local date, YYYY-MM-DD. */
   endDate?: string;
+  /** Inclusive UTC start timestamp in ms (takes precedence over `startDate` when provided). */
+  startTimestampMs?: number;
+  /** Exclusive UTC end timestamp in ms (takes precedence over `endDate` when provided). */
+  endTimestampMs?: number;
   /** Normalized brand match (case- and punctuation-insensitive). Applied client-side (Firestore can't combine it with the other filters without many indexes). */
   brand?: string;
+  /** Trip purpose filter (`personal` | `business` | `commute` | `untagged`). Applied client-side (no composite index exists for `purpose`). */
+  purpose?: PurposeFilter;
 }
 
 export type LogCursor = QueryDocumentSnapshot<DocumentData>;
@@ -50,13 +75,21 @@ const localDayEnd = (ymd: string) => {
   return new Date(y, m - 1, d, 23, 59, 59, 999);
 };
 
-/** Firestore constraints for a user's logs (newest first) under `filters`, excluding client-side brand (and stationId when combined with vehicleId). */
+/** Firestore constraints for a user's logs (newest first) under `filters`, excluding client-side filters (`brand`, `purpose`, and `stationId` when combined with `vehicleId`). */
 export function logQueryConstraints(userId: string, filters: LogFilters): QueryConstraint[] {
   const c: QueryConstraint[] = [where('userId', '==', userId), orderBy('timestamp', 'desc')];
   if (filters.vehicleId) c.push(where('vehicleId', '==', filters.vehicleId));
   if (filters.stationId && !filters.vehicleId) c.push(where('stationId', '==', filters.stationId));
-  if (filters.startDate) c.push(where('timestamp', '>=', Timestamp.fromDate(localDayStart(filters.startDate))));
-  if (filters.endDate) c.push(where('timestamp', '<=', Timestamp.fromDate(localDayEnd(filters.endDate))));
+  if (filters.startTimestampMs !== undefined && Number.isFinite(filters.startTimestampMs)) {
+    c.push(where('timestamp', '>=', Timestamp.fromDate(new Date(filters.startTimestampMs))));
+  } else if (filters.startDate) {
+    c.push(where('timestamp', '>=', Timestamp.fromDate(localDayStart(filters.startDate))));
+  }
+  if (filters.endTimestampMs !== undefined && Number.isFinite(filters.endTimestampMs)) {
+    c.push(where('timestamp', '<', Timestamp.fromDate(new Date(filters.endTimestampMs))));
+  } else if (filters.endDate) {
+    c.push(where('timestamp', '<=', Timestamp.fromDate(localDayEnd(filters.endDate))));
+  }
   return c;
 }
 
@@ -64,10 +97,10 @@ const isRealBrand = (b?: unknown): b is string =>
   typeof b === 'string' && b.trim() !== '' && b.trim().toLowerCase() !== 'unknown';
 
 /**
- * Fetches one page of logs. With client-side filters (brand, or stationId
- * combined with vehicleId) it keeps reading raw pages until it has `pageSize`
- * matches or runs out, so a filter that matches nothing on the first raw page
- * no longer looks like "no more logs".
+ * Fetches one page of logs. With client-side filters (brand, purpose, or
+ * stationId combined with vehicleId) it keeps reading raw pages until it has
+ * `pageSize` matches or runs out, so a filter that matches nothing on the
+ * first raw page no longer looks like "no more logs".
  */
 export async function fetchLogsPage(
   userId: string,
@@ -79,7 +112,8 @@ export async function fetchLogsPage(
   const rawFilterBrand = filters.brand?.trim() ?? '';
   const normalizedFilterBrand = rawFilterBrand ? normalizeBrandName(rawFilterBrand) : '';
   const hasBrandFilter = rawFilterBrand !== '';
-  const needsClientScan = hasBrandFilter || (!!filters.stationId && !!filters.vehicleId);
+  const hasPurposeFilter = filters.purpose !== undefined;
+  const needsClientScan = hasBrandFilter || hasPurposeFilter || (!!filters.stationId && !!filters.vehicleId);
   const logs: Log[] = [];
   const brandCounts: Record<string, number> = {};
   let next: LogCursor | null = cursor;
@@ -104,6 +138,7 @@ export async function fetchLogsPage(
       );
       if (
         brandMatches
+        && matchesPurposeFilter(log.purpose, filters.purpose)
         && (!filters.stationId || log.stationId === filters.stationId)
       ) {
         logs.push(log);
@@ -213,9 +248,21 @@ export async function addLog(log: NewFuelLog): Promise<{ savedOffline: boolean }
   return { savedOffline: false };
 }
 
-/** Updates fields of a log. Never pass `undefined` values: updateDoc rejects them. */
-export async function updateLog(logId: string, updates: Partial<FuelLogData>): Promise<void> {
-  await updateDoc(doc(db, 'fuelLogs', logId), updates);
+export type ClearableLogField = 'purpose';
+
+/** Partial fuel log updates; passing `null` on a clearable field deletes it in Firestore. */
+export type FuelLogUpdate = Partial<Omit<FuelLogData, ClearableLogField>> & {
+  [K in ClearableLogField]?: FuelLogData[K] | null;
+};
+
+/** Updates fields of a log. `undefined` values are omitted and explicit `null` values on optional fields are converted to `deleteField()`. */
+export async function updateLog(logId: string, updates: FuelLogUpdate): Promise<void> {
+  const payload: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(updates)) {
+    if (value === undefined) continue;
+    payload[key] = value === null ? deleteField() : value;
+  }
+  await updateDoc(doc(db, 'fuelLogs', logId), payload);
 }
 
 export async function deleteLog(logId: string): Promise<void> {

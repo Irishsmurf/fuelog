@@ -4,7 +4,7 @@ import { useInfiniteQuery, useQuery, useQueryClient, type InfiniteData } from '@
 import { useTranslation } from 'react-i18next';
 import { Link, useInRouterContext, useSearchParams } from 'react-router-dom';
 import { buildCanonicalBrandList, computeLogEfficiencies, normalizeBrandName } from '@fuelog/core';
-import { ArrowRight, FileText, MapPin, X } from 'lucide-react';
+import { ArrowRight, FileSpreadsheet, FileText, MapPin, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { useUnits } from '../hooks/useUnits';
@@ -15,19 +15,24 @@ import { useVehicles } from '../data/vehicleHooks';
 import {
   fetchLogsPage,
   fetchAllLogs,
+  matchesPurposeFilter,
   DEFAULT_PAGE_SIZE,
+  type FuelLogUpdate,
   type LogFilters,
   type LogsPage,
   type LogCursor,
+  type PurposeFilter,
 } from '../data/logs';
 import * as firestoreService from '../firebase/firestoreService';
 import LogCard from '../components/LogCard';
 import ReceiptModal from '../components/ReceiptModal';
 import EditLogSheet from '../components/history/EditLogSheet';
+import TripPurposeBadge from '../components/expenses/TripPurposeBadge';
+import TaxExpenseExportModal from '../components/expenses/TaxExpenseExportModal';
 import { exportLogsToPDF } from '../utils/pdfExport';
 import { sanitizeUrl } from '../utils/sanitize';
 import { formatDate } from '../utils/formatDate';
-import type { FuelLogData, Log, Station, Vehicle, ViewMode } from '../utils/types';
+import type { Log, Station, Vehicle, ViewMode } from '../utils/types';
 
 const EMPTY_BY_FILTER: Record<string, Record<string, number>> = {};
 
@@ -84,6 +89,8 @@ function HistoryPageInner({
   const [filterStartDate, setFilterStartDate] = useState<string>('');
   const [filterEndDate, setFilterEndDate] = useState<string>('');
   const [filterBrand, setFilterBrand] = useState<string>('');
+  const [filterPurpose, setFilterPurpose] = useState<PurposeFilter | ''>('');
+  const [isTaxModalOpen, setIsTaxModalOpen] = useState<boolean>(false);
 
   const [viewMode, setViewMode] = useState<ViewMode>(() =>
     typeof window !== 'undefined' && window.innerWidth < 768 ? 'cards' : 'table',
@@ -96,8 +103,9 @@ function HistoryPageInner({
       startDate: filterStartDate || undefined,
       endDate: filterEndDate || undefined,
       brand: filterBrand || undefined,
+      purpose: filterPurpose || undefined,
     }),
-    [filterVehicleId, filterStationId, filterStartDate, filterEndDate, filterBrand],
+    [filterVehicleId, filterStationId, filterStartDate, filterEndDate, filterBrand, filterPurpose],
   );
 
   const queryClient = useQueryClient();
@@ -124,8 +132,8 @@ function HistoryPageInner({
     : null;
 
   // Brands accumulate across pages and survive picking a brand; they reset
-  // when the underlying scope (vehicle, station, or date range) changes.
-  const brandScope = `${user?.uid}|${filterVehicleId}|${filterStationId}|${filterStartDate}|${filterEndDate}`;
+  // when the underlying scope (vehicle, station, date range, or purpose) changes.
+  const brandScope = `${user?.uid}|${filterVehicleId}|${filterStationId}|${filterStartDate}|${filterEndDate}|${filterPurpose}`;
   const [brandState, setBrandState] = useState<{
     scope: string;
     byFilterBrand: Record<string, Record<string, number>>;
@@ -452,28 +460,49 @@ function HistoryPageInner({
     }
   };
 
-  const handleSaveEditedLog = async (logId: string, updates: Partial<FuelLogData>) => {
+  const handleSaveEditedLog = async (logId: string, updates: FuelLogUpdate) => {
     await updateLogMutation.mutateAsync({ logId, updates });
     updateCachedLogs((prev) =>
       prev
-        .map((l) => (l.id === logId ? { ...l, ...updates } : l))
-        .filter((l) => !filterVehicleId || l.vehicleId === filterVehicleId),
+        .map((l) => {
+          if (l.id !== logId) return l;
+          const next: Log = { ...l, ...updates } as Log;
+          if (updates.purpose === null) {
+            delete next.purpose;
+          }
+          return next;
+        })
+        .filter(
+          (l) =>
+            (!filterVehicleId || l.vehicleId === filterVehicleId) &&
+            matchesPurposeFilter(l.purpose, filterPurpose),
+        ),
     );
     setEditingLog(null);
   };
 
   return (
     <div className={`space-y-6 ${theme === 'dark' ? 'dark' : ''}`}>
-      <h2 className="text-2xl sm:text-3xl font-medium tracking-tight text-gray-900 dark:text-gray-100">
-        {t('history.pageTitle')}
-      </h2>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-2xl sm:text-3xl font-medium tracking-tight text-gray-900 dark:text-gray-100">
+          {t('history.pageTitle')}
+        </h2>
+        <button
+          type="button"
+          onClick={() => setIsTaxModalOpen(true)}
+          className="brand-button-secondary shrink-0"
+        >
+          <FileSpreadsheet size={16} aria-hidden="true" />
+          <span>{t('taxReport.button')}</span>
+        </button>
+      </div>
 
       {/* Filter Controls Section */}
       <div className="nocturne-card p-4">
         <h3 className="text-md font-medium text-gray-700 dark:text-gray-300 mb-3">
           {t('history.filters.heading')}
         </h3>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 items-end">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4 items-end">
           <div>
             <label
               htmlFor="filterVehicle"
@@ -550,6 +579,26 @@ function HistoryPageInner({
                   {brand}
                 </option>
               ))}
+            </select>
+          </div>
+          <div>
+            <label
+              htmlFor="filterPurpose"
+              className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
+            >
+              {t('purpose.label')}
+            </label>
+            <select
+              id="filterPurpose"
+              value={filterPurpose}
+              onChange={(e) => setFilterPurpose(e.target.value as PurposeFilter | '')}
+              className="nocturne-input cursor-pointer"
+            >
+              <option value="">{t('purpose.all')}</option>
+              <option value="business">{t('purpose.business')}</option>
+              <option value="commute">{t('purpose.commute')}</option>
+              <option value="personal">{t('purpose.personal')}</option>
+              <option value="untagged">{t('purpose.untagged')}</option>
             </select>
           </div>
           <div className="flex justify-end">
@@ -809,7 +858,10 @@ function HistoryPageInner({
                           {vehicleMap[log.vehicleId || ''] || '-'}
                         </td>
                         <td className="px-3 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-gray-200">
-                          {stations.find((s) => s.id === log.stationId)?.name || log.brand}
+                          <div className="flex items-center gap-1.5">
+                            <span>{stations.find((s) => s.id === log.stationId)?.name || log.brand}</span>
+                            {log.purpose && <TripPurposeBadge purpose={log.purpose} />}
+                          </div>
                         </td>
                         <td className="px-3 py-3 whitespace-nowrap text-sm text-gray-700 dark:text-gray-300 text-right font-mono tracking-tighter">
                           <div className="flex flex-col items-end">
@@ -984,6 +1036,14 @@ function HistoryPageInner({
 
       {receiptModalUrl && (
         <ReceiptModal url={receiptModalUrl} onClose={() => setReceiptModalUrl(null)} />
+      )}
+
+      {isTaxModalOpen && (
+        <TaxExpenseExportModal
+          onClose={() => setIsTaxModalOpen(false)}
+          initialVehicleId={filterVehicleId}
+          initialPurpose={filterPurpose || 'all'}
+        />
       )}
     </div>
   );

@@ -774,5 +774,48 @@
       "dueAt": "Prochaine échéance : {{target}}",
       "odometerAt": "{{value}} {{unit}}"
     }
+  },
+  "purpose": {
+    "label": "Motif du trajet",
+    "optional": "Optionnel",
+    "all": "Tous les motifs",
+    "untagged": "Non étiqueté",
+    "personal": "Personnel",
+    "business": "Professionnel",
+    "commute": "Domicile-travail",
+    "clear": "Effacer"
+  },
+  "taxReport": {
+    "button": "Rapport fiscal",
+    "title": "Rapport fiscal et de dépenses",
+    "subtitle": "Détail unifié des dépenses de carburant et d'entretien prêt pour l'export CSV ou PDF.",
+    "close": "Fermer le rapport fiscal",
+    "yearLabel": "Année fiscale",
+    "vehicleLabel": "Véhicule",
+    "allVehicles": "Tous les véhicules",
+    "purposeLabel": "Motif du trajet",
+    "summaryTotal": "Dépenses totales",
+    "summaryFuel": "Carburant",
+    "summaryMaintenance": "Entretien",
+    "summaryDistance": "Distance",
+    "summaryEntries": "Entrées",
+    "byPurposeTitle": "Répartition par motif de trajet",
+    "mixedCurrencyNotice": "Plusieurs devises locales détectées ({{currencies}}). Les totaux additionnent directement les montants enregistrés.",
+    "downloadCsv": "Télécharger le CSV",
+    "downloadPdf": "Télécharger le PDF",
+    "exportingPdf": "Génération du PDF...",
+    "empty": "Aucune entrée de carburant ou d'entretien ne correspond aux filtres sélectionnés pour {{year}}.",
+    "loading": "Chargement des relevés de dépenses...",
+    "error": "Impossible de charger les relevés de dépenses. Veuillez réessayer.",
+    "pdfTitle": "Rapport de dépenses Fuelog ({{year}})",
+    "pdfGenerated": "Généré le {{date}}",
+    "colDate": "Date",
+    "colType": "Type",
+    "colPurpose": "Motif",
+    "colVehicle": "Véhicule",
+    "colDetails": "Détails",
+    "colAmount": "Montant",
+    "kindFuel": "Carburant",
+    "kindMaintenance": "Entretien"
   }
 }

@@ -9,6 +9,7 @@ import { useUnits } from '../../hooks/useUnits';
 import type { QuickLogFields } from '../../hooks/useQuickLogFields';
 import type { ExchangeRateState } from '../../hooks/useExchangeRate';
 import OdometerHint from './OdometerHint';
+import TripPurposePills from '../expenses/TripPurposePills';
 
 interface Props {
   fields: QuickLogFields;
@@ -152,6 +153,13 @@ export default function FuelDetailsSection({
           {t('quickLog.fields.missedPrevious')}
         </label>
       </div>
+
+      <TripPurposePills
+        value={f.purpose}
+        onChange={f.setPurpose}
+        disabled={isSaving}
+        showOptionalHint
+      />
 
       {f.odometerKm && (
         <div className="mt-2">

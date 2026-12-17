@@ -150,6 +150,10 @@ function QuickLogPageInner({ initialVehicleId }: { initialVehicleId: string }): 
       fields.setFillType(parsed.fillType);
       applied += 1;
     }
+    if (parsed.purpose != null) {
+      fields.setPurpose(parsed.purpose);
+      applied += 1;
+    }
     return applied;
   };
 

@@ -774,5 +774,48 @@
       "dueAt": "Seuraava huolto: {{target}}",
       "odometerAt": "{{value}} {{unit}}"
     }
+  },
+  "purpose": {
+    "label": "Matkan tarkoitus",
+    "optional": "Valinnainen",
+    "all": "Kaikki tarkoitukset",
+    "untagged": "Merkitsemätön",
+    "personal": "Henkilökohtainen",
+    "business": "Työajo",
+    "commute": "Työmatka",
+    "clear": "Tyhjennä"
+  },
+  "taxReport": {
+    "button": "Veroraportti",
+    "title": "Vero- ja kuluraportti",
+    "subtitle": "Yhdistetty polttoaine- ja huoltokulujen erittely valmiina CSV- tai PDF-vientiin.",
+    "close": "Sulje veroraportti",
+    "yearLabel": "Verovuosi",
+    "vehicleLabel": "Ajoneuvo",
+    "allVehicles": "Kaikki ajoneuvot",
+    "purposeLabel": "Matkan tarkoitus",
+    "summaryTotal": "Kulut yhteensä",
+    "summaryFuel": "Polttoaine",
+    "summaryMaintenance": "Huolto",
+    "summaryDistance": "Matka",
+    "summaryEntries": "Merkinnät",
+    "byPurposeTitle": "Erittely matkan tarkoituksen mukaan",
+    "mixedCurrencyNotice": "Eri kotivaluuttoja havaittu ({{currencies}}). Summat lasketaan suoraan kirjatuista merkinnöistä.",
+    "downloadCsv": "Lataa CSV",
+    "downloadPdf": "Lataa PDF",
+    "exportingPdf": "Luodaan PDF-tiedostoa...",
+    "empty": "Valituilla suodattimilla ei löytynyt polttoaine- tai huoltomerkintöjä vuodelle {{year}}.",
+    "loading": "Ladataan kulumerkintöjä...",
+    "error": "Kulumerkintöjen lataaminen epäonnistui. Yritä uudelleen.",
+    "pdfTitle": "Fuelog-kuluraportti ({{year}})",
+    "pdfGenerated": "Luotu {{date}}",
+    "colDate": "Päivämäärä",
+    "colType": "Tyyppi",
+    "colPurpose": "Tarkoitus",
+    "colVehicle": "Ajoneuvo",
+    "colDetails": "Tiedot",
+    "colAmount": "Summa",
+    "kindFuel": "Polttoaine",
+    "kindMaintenance": "Huolto"
   }
 }

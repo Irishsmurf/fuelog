@@ -774,5 +774,48 @@
       "dueAt": "Próximo vencimiento: {{target}}",
       "odometerAt": "{{value}} {{unit}}"
     }
+  },
+  "purpose": {
+    "label": "Motivo del viaje",
+    "optional": "Opcional",
+    "all": "Todos los motivos",
+    "untagged": "Sin etiqueta",
+    "personal": "Personal",
+    "business": "Negocios",
+    "commute": "Trayecto laboral",
+    "clear": "Limpiar"
+  },
+  "taxReport": {
+    "button": "Informe fiscal",
+    "title": "Informe fiscal y de gastos",
+    "subtitle": "Desglose unificado de gastos de combustible y mantenimiento listo para exportar a CSV o PDF.",
+    "close": "Cerrar informe fiscal",
+    "yearLabel": "Año fiscal",
+    "vehicleLabel": "Vehículo",
+    "allVehicles": "Todos los vehículos",
+    "purposeLabel": "Motivo del viaje",
+    "summaryTotal": "Gastos totales",
+    "summaryFuel": "Combustible",
+    "summaryMaintenance": "Mantenimiento",
+    "summaryDistance": "Distancia",
+    "summaryEntries": "Entradas",
+    "byPurposeTitle": "Desglose por motivo del viaje",
+    "mixedCurrencyNotice": "Se detectaron distintas divisas locales ({{currencies}}). Los totales suman las entradas directamente tal como se registraron.",
+    "downloadCsv": "Descargar CSV",
+    "downloadPdf": "Descargar PDF",
+    "exportingPdf": "Generando PDF...",
+    "empty": "Ningún registro de combustible o mantenimiento coincide con los filtros seleccionados para {{year}}.",
+    "loading": "Cargando registros de gastos...",
+    "error": "No se pudieron cargar los registros de gastos. Inténtalo de nuevo.",
+    "pdfTitle": "Informe de gastos de Fuelog ({{year}})",
+    "pdfGenerated": "Generado el {{date}}",
+    "colDate": "Fecha",
+    "colType": "Tipo",
+    "colPurpose": "Motivo",
+    "colVehicle": "Vehículo",
+    "colDetails": "Detalles",
+    "colAmount": "Importe",
+    "kindFuel": "Combustible",
+    "kindMaintenance": "Mantenimiento"
   }
 }

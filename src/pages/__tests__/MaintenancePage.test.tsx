@@ -11,7 +11,7 @@ import {
   fetchMaintenanceLogs,
   updateMaintenanceLog,
 } from '../../data/maintenance';
-import { fetchLogsSince } from '../../data/logs';
+import { fetchLogsSince, fetchAllLogs } from '../../data/logs';
 import { fetchVehicles } from '../../data/vehicles';
 import { deleteReceipt, uploadReceipt } from '../../firebase/storageService';
 import type { Log, MaintenanceLog, Vehicle } from '../../utils/types';
@@ -58,7 +58,7 @@ vi.mock('../../data/vehicles', async (importOriginal) => {
 
 vi.mock('../../data/logs', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../data/logs')>();
-  return { ...actual, fetchLogsSince: vi.fn() };
+  return { ...actual, fetchLogsSince: vi.fn(), fetchAllLogs: vi.fn() };
 });
 
 vi.mock('../../data/maintenance', async (importOriginal) => {
@@ -133,6 +133,7 @@ describe('MaintenancePage', () => {
     auth.profile = { homeCurrency: 'EUR', distanceUnit: 'km' };
     vi.mocked(fetchVehicles).mockResolvedValue([vehicle('v1'), vehicle('v2', { name: 'Van v2' })]);
     vi.mocked(fetchLogsSince).mockResolvedValue([]);
+    vi.mocked(fetchAllLogs).mockResolvedValue({ logs: [], truncated: false });
     vi.mocked(fetchMaintenanceLogs).mockResolvedValue([]);
     vi.mocked(addMaintenanceLog).mockResolvedValue({ id: 'm-created', savedOffline: false });
     vi.mocked(updateMaintenanceLog).mockResolvedValue({ savedOffline: false });
@@ -677,5 +678,66 @@ describe('MaintenancePage', () => {
       expect(deleteReceipt).toHaveBeenCalledWith('https://example.com/old-receipt.jpg'),
     );
     errSpy.mockRestore();
+  });
+
+  it('creates, updates, clears, filters, and renders trip purpose badges on maintenance records, and opens Tax Report modal', async () => {
+    vi.mocked(fetchMaintenanceLogs).mockResolvedValue([
+      maintLog('m-biz', { title: 'Business Tyres', purpose: 'business' }),
+      maintLog('m-untagged', { title: 'Untagged Wash' }),
+    ]);
+
+    renderPage('/maintenance');
+
+    await waitFor(() => expect(screen.getByText('Business Tyres')).toBeInTheDocument());
+    expect(screen.getByTestId('purpose-badge-business')).toHaveTextContent('purpose.business');
+    expect(screen.getByText('Untagged Wash')).toBeInTheDocument();
+
+    // Filter by purpose
+    const purposeSelect = screen.getByLabelText('purpose.label');
+    fireEvent.change(purposeSelect, { target: { value: 'business' } });
+    expect(screen.getByText('Business Tyres')).toBeInTheDocument();
+    expect(screen.queryByText('Untagged Wash')).not.toBeInTheDocument();
+
+    fireEvent.change(purposeSelect, { target: { value: 'untagged' } });
+    expect(screen.queryByText('Business Tyres')).not.toBeInTheDocument();
+    expect(screen.getByText('Untagged Wash')).toBeInTheDocument();
+
+    fireEvent.change(purposeSelect, { target: { value: '' } });
+    expect(screen.getByText('Business Tyres')).toBeInTheDocument();
+
+    // Edit record and clear purpose -> purpose: null
+    fireEvent.click(screen.getByRole('button', { name: 'maintenance.card.edit Business Tyres' }));
+    let dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByRole('button', { name: 'purpose.business' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'purpose.clear' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'maintenance.form.save' }));
+
+    await waitFor(() => expect(updateMaintenanceLog).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(updateMaintenanceLog).mock.calls[0][1]).toMatchObject({ purpose: null });
+
+    // Create record with purpose: 'commute'
+    fireEvent.click(screen.getByRole('button', { name: 'maintenance.logService' }));
+    dialog = screen.getByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText('maintenance.form.title'), {
+      target: { value: 'Commute Service' },
+    });
+    fireEvent.change(within(dialog).getByLabelText('maintenance.form.cost'), {
+      target: { value: '90' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'purpose.commute' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'maintenance.form.save' }));
+
+    await waitFor(() => expect(addMaintenanceLog).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(addMaintenanceLog).mock.calls[0][0]).toMatchObject({
+      title: 'Commute Service',
+      purpose: 'commute',
+    });
+
+    // Open Tax Report modal
+    fireEvent.click(screen.getByRole('button', { name: 'taxReport.button' }));
+    const taxDialog = await screen.findByRole('dialog');
+    expect(taxDialog).toHaveTextContent('taxReport.title');
+    fireEvent.click(within(taxDialog).getByRole('button', { name: 'taxReport.close' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 });

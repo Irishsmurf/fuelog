@@ -2,7 +2,7 @@ import { JSX, FormEvent, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Timestamp } from 'firebase/firestore';
 import { X } from 'lucide-react';
-import { KM_PER_MILE, MAINTENANCE_CATEGORIES, type DistanceUnit } from '@fuelog/core';
+import { KM_PER_MILE, MAINTENANCE_CATEGORIES, TRIP_PURPOSES, type DistanceUnit, type TripPurpose } from '@fuelog/core';
 import { pickDefaultVehicle } from '../../data/vehicles';
 import type { MaintenanceLogUpdate, NewMaintenanceLog } from '../../data/maintenance';
 import { deleteReceipt, uploadReceipt } from '../../firebase/storageService';
@@ -10,6 +10,7 @@ import { useUnits } from '../../hooks/useUnits';
 import { toDatetimeLocal } from '../../utils/formatDate';
 import type { MaintenanceCategory, MaintenanceLog, Vehicle } from '../../utils/types';
 import ImageUpload from '../ImageUpload';
+import TripPurposePills from '../expenses/TripPurposePills';
 
 const FIRESTORE_MIN_MS = -62135596800000;
 const FIRESTORE_MAX_MS = 253402300799999;
@@ -197,6 +198,12 @@ export default function MaintenanceSheet({
     const validNextDueDate = toValidDate(editingLog?.nextDueDate);
     return validNextDueDate ? toYmdLocal(validNextDueDate) : '';
   });
+  const [purpose, setPurpose] = useState<TripPurpose | undefined>(() =>
+    typeof editingLog?.purpose === 'string' &&
+    (TRIP_PURPOSES as readonly string[]).includes(editingLog.purpose)
+      ? (editingLog.purpose as TripPurpose)
+      : undefined,
+  );
   const [receiptFile, setReceiptFile] = useState<File | null>(null);
   const [isSaving, setIsSaving] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
@@ -333,6 +340,11 @@ export default function MaintenanceSheet({
         if (uploadedReceiptUrl) {
           updates.receiptUrl = uploadedReceiptUrl;
         }
+        if (purpose !== undefined) {
+          updates.purpose = purpose;
+        } else if (editingLog.purpose !== undefined) {
+          updates.purpose = null;
+        }
         await onUpdate(editingLog.id, updates);
 
         const previousReceiptUrl =
@@ -361,6 +373,7 @@ export default function MaintenanceSheet({
           ...(parsedNextDate ? { nextDueDate: Timestamp.fromDate(parsedNextDate) } : {}),
           ...(trimmedProvider ? { provider: trimmedProvider } : {}),
           ...(trimmedNotes ? { notes: trimmedNotes } : {}),
+          ...(purpose ? { purpose } : {}),
           ...(uploadedReceiptUrl ? { receiptUrl: uploadedReceiptUrl } : {}),
         };
         await onAdd(record);
@@ -565,6 +578,13 @@ export default function MaintenanceSheet({
                 className="nocturne-input"
               />
             </div>
+
+            <TripPurposePills
+              value={purpose}
+              onChange={setPurpose}
+              disabled={isSaving}
+              showOptionalHint
+            />
 
             <div>
               <label htmlFor="maintenance-notes" className="nocturne-label">

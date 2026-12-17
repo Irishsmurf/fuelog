@@ -32,7 +32,7 @@ export type NewMaintenanceLog = Omit<
   schemaVersion?: MaintenanceLogData['schemaVersion'];
 };
 
-type ClearableMaintenanceField =
+export type ClearableMaintenanceField =
   | 'odometerKm'
   | 'nextDueOdometerKm'
   | 'nextDueDate'
@@ -43,7 +43,8 @@ type ClearableMaintenanceField =
   | 'currency'
   | 'homeCurrency'
   | 'originalCost'
-  | 'exchangeRate';
+  | 'exchangeRate'
+  | 'purpose';
 
 /** Partial maintenance log updates; passing `null` clears an optional field in Firestore. */
 export type MaintenanceLogUpdate = Partial<

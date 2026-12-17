@@ -774,5 +774,48 @@
       "dueAt": "次回予定：{{target}}",
       "odometerAt": "{{value}} {{unit}}"
     }
+  },
+  "purpose": {
+    "label": "走行目的",
+    "optional": "任意",
+    "all": "すべての目的",
+    "untagged": "タグなし",
+    "personal": "私用",
+    "business": "業務",
+    "commute": "通勤",
+    "clear": "クリア"
+  },
+  "taxReport": {
+    "button": "税務レポート",
+    "title": "税務・経費レポート",
+    "subtitle": "CSVまたはPDF形式でエクスポートできる、燃料費とメンテナンス費の統合内訳です。",
+    "close": "税務レポートを閉じる",
+    "yearLabel": "税務年度",
+    "vehicleLabel": "車両",
+    "allVehicles": "すべての車両",
+    "purposeLabel": "走行目的",
+    "summaryTotal": "経費合計",
+    "summaryFuel": "燃料",
+    "summaryMaintenance": "メンテナンス",
+    "summaryDistance": "走行距離",
+    "summaryEntries": "件数",
+    "byPurposeTitle": "走行目的別の内訳",
+    "mixedCurrencyNotice": "複数のホーム通貨が検出されました（{{currencies}}）。合計は記録された金額をそのまま合算しています。",
+    "downloadCsv": "CSVをダウンロード",
+    "downloadPdf": "PDFをダウンロード",
+    "exportingPdf": "PDFを生成中...",
+    "empty": "{{year}}年の選択したフィルターに一致する燃料またはメンテナンス記録がありません。",
+    "loading": "経費記録を読み込み中...",
+    "error": "経費記録を読み込めませんでした。もう一度お試しください。",
+    "pdfTitle": "Fuelog 経費レポート ({{year}})",
+    "pdfGenerated": "作成日: {{date}}",
+    "colDate": "日付",
+    "colType": "種別",
+    "colPurpose": "目的",
+    "colVehicle": "車両",
+    "colDetails": "詳細",
+    "colAmount": "金額",
+    "kindFuel": "燃料",
+    "kindMaintenance": "メンテナンス"
   }
 }

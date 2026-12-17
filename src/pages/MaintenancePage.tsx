@@ -4,6 +4,7 @@ import { useInRouterContext, useSearchParams } from 'react-router-dom';
 import {
   CalendarClock,
   Edit3,
+  FileSpreadsheet,
   FileText,
   Plus,
   Trash2,
@@ -19,6 +20,7 @@ import {
 } from '@fuelog/core';
 import { useAuth } from '../context/AuthContext';
 import { useLogsSince } from '../data/logHooks';
+import { matchesPurposeFilter, type PurposeFilter } from '../data/logs';
 import {
   useAddMaintenanceLog,
   useDeleteMaintenanceLog,
@@ -31,6 +33,8 @@ import { formatDate } from '../utils/formatDate';
 import type { Log, MaintenanceCategory, MaintenanceLog, Vehicle } from '../utils/types';
 import ReceiptModal from '../components/ReceiptModal';
 import MaintenanceSheet from '../components/maintenance/MaintenanceSheet';
+import TripPurposeBadge from '../components/expenses/TripPurposeBadge';
+import TaxExpenseExportModal from '../components/expenses/TaxExpenseExportModal';
 
 const NO_VEHICLES: Vehicle[] = [];
 const NO_FUEL_LOGS: Log[] = [];
@@ -108,6 +112,8 @@ function MaintenancePageInner({ initialVehicleId }: { initialVehicleId: string }
     setFilterVehicleId(initialVehicleId);
   }
   const [filterCategory, setFilterCategory] = useState<string>('');
+  const [filterPurpose, setFilterPurpose] = useState<PurposeFilter | ''>('');
+  const [isTaxModalOpen, setIsTaxModalOpen] = useState<boolean>(false);
   const [isSheetOpen, setIsSheetOpen] = useState<boolean>(false);
   const [editingLog, setEditingLog] = useState<MaintenanceLog | null>(null);
   const [receiptModalUrl, setReceiptModalUrl] = useState<string | null>(null);
@@ -231,12 +237,16 @@ function MaintenancePageInner({ initialVehicleId }: { initialVehicleId: string }
 
   const filteredLogs = useMemo(
     () =>
-      filterCategory
-        ? scopedMaintenanceLogs.filter(
-            (log) => normalizeMaintenanceCategory(log.category) === filterCategory,
-          )
-        : scopedMaintenanceLogs,
-    [scopedMaintenanceLogs, filterCategory],
+      scopedMaintenanceLogs.filter((log) => {
+        if (filterCategory && normalizeMaintenanceCategory(log.category) !== filterCategory) {
+          return false;
+        }
+        if (filterPurpose && !matchesPurposeFilter(log.purpose, filterPurpose)) {
+          return false;
+        }
+        return true;
+      }),
+    [scopedMaintenanceLogs, filterCategory, filterPurpose],
   );
 
   const costPerUnitValue = distanceUnit === 'mi' ? tco.costPerMile : tco.costPerKm;
@@ -303,15 +313,25 @@ function MaintenancePageInner({ initialVehicleId }: { initialVehicleId: string }
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={openCreateSheet}
-          disabled={activeVehicles.length === 0}
-          className="brand-button-primary shrink-0"
-        >
-          <Plus size={16} aria-hidden="true" />
-          <span>{t('maintenance.logService')}</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => setIsTaxModalOpen(true)}
+            className="brand-button-secondary"
+          >
+            <FileSpreadsheet size={16} aria-hidden="true" />
+            <span>{t('taxReport.button')}</span>
+          </button>
+          <button
+            type="button"
+            onClick={openCreateSheet}
+            disabled={activeVehicles.length === 0}
+            className="brand-button-primary"
+          >
+            <Plus size={16} aria-hidden="true" />
+            <span>{t('maintenance.logService')}</span>
+          </button>
+        </div>
       </div>
 
       {deleteError && (
@@ -358,7 +378,7 @@ function MaintenancePageInner({ initialVehicleId }: { initialVehicleId: string }
       )}
 
       {/* Filters */}
-      <div className="nocturne-card p-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <div className="nocturne-card p-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div>
           <label htmlFor="maintenance-filter-vehicle" className="nocturne-label">
             {t('maintenance.filters.vehicle')}
@@ -398,6 +418,24 @@ function MaintenancePageInner({ initialVehicleId }: { initialVehicleId: string }
                 {t(`maintenance.categories.${cat}`)}
               </option>
             ))}
+          </select>
+        </div>
+
+        <div>
+          <label htmlFor="maintenance-filter-purpose" className="nocturne-label">
+            {t('purpose.label')}
+          </label>
+          <select
+            id="maintenance-filter-purpose"
+            value={filterPurpose}
+            onChange={(e) => setFilterPurpose(e.target.value as PurposeFilter | '')}
+            className="nocturne-input cursor-pointer"
+          >
+            <option value="">{t('purpose.all')}</option>
+            <option value="business">{t('purpose.business')}</option>
+            <option value="commute">{t('purpose.commute')}</option>
+            <option value="personal">{t('purpose.personal')}</option>
+            <option value="untagged">{t('purpose.untagged')}</option>
           </select>
         </div>
       </div>
@@ -598,6 +636,7 @@ function MaintenancePageInner({ initialVehicleId }: { initialVehicleId: string }
                       {vehicleName && (
                         <span className="nocturne-tag-neutral">{vehicleName}</span>
                       )}
+                      {log.purpose && <TripPurposeBadge purpose={log.purpose} />}
                     </div>
                     <h4 className="text-base font-semibold text-gray-900 dark:text-gray-100 truncate">
                       {safeTitle}
@@ -709,6 +748,14 @@ function MaintenancePageInner({ initialVehicleId }: { initialVehicleId: string }
 
       {receiptModalUrl && (
         <ReceiptModal url={receiptModalUrl} onClose={() => setReceiptModalUrl(null)} />
+      )}
+
+      {isTaxModalOpen && (
+        <TaxExpenseExportModal
+          onClose={() => setIsTaxModalOpen(false)}
+          initialVehicleId={effectiveVehicleId}
+          initialPurpose={filterPurpose || 'all'}
+        />
       )}
     </div>
   );

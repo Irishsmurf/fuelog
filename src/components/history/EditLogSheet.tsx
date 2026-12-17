@@ -3,16 +3,18 @@ import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Timestamp } from 'firebase/firestore';
 import { X } from 'lucide-react';
-import { validateOdometerReading, type OdometerEntry } from '@fuelog/core';
+import { TRIP_PURPOSES, validateOdometerReading, type OdometerEntry, type TripPurpose } from '@fuelog/core';
 import { calculateDistance } from '../../utils/calculations';
 import { formatDate, toDatetimeLocal } from '../../utils/formatDate';
 import { logKeys } from '../../data/keys';
+import type { FuelLogUpdate } from '../../data/logs';
 import * as firestoreService from '../../firebase/firestoreService';
 import { uploadReceipt } from '../../firebase/storageService';
 import ImageUpload from '../ImageUpload';
 import LocationPicker, { PickerCoords } from '../LocationPicker';
 import OdometerHint from '../quicklog/OdometerHint';
-import type { EditFormData, FuelLogData, Log, Vehicle } from '../../utils/types';
+import TripPurposePills from '../expenses/TripPurposePills';
+import type { EditFormData, Log, Vehicle } from '../../utils/types';
 
 export interface EditLogSheetProps {
   editingLog: Log;
@@ -21,10 +23,15 @@ export interface EditLogSheetProps {
   userId: string | undefined;
   homeCurrency: string;
   onClose: () => void;
-  onSave: (logId: string, updates: Partial<FuelLogData>) => Promise<void>;
+  onSave: (logId: string, updates: FuelLogUpdate) => Promise<void>;
 }
 
 function initialFormState(log: Log): EditFormData {
+  const validPurpose =
+    typeof log.purpose === 'string' &&
+    (TRIP_PURPOSES as readonly string[]).includes(log.purpose)
+      ? (log.purpose as TripPurpose)
+      : undefined;
   return {
     brand: log.brand || '',
     cost: log.cost?.toString() || '',
@@ -37,6 +44,7 @@ function initialFormState(log: Log): EditFormData {
     loggedAt: log.timestamp ? toDatetimeLocal(log.timestamp.toDate()) : '',
     fillType: log.fillType ?? 'full',
     missedPrevious: log.missedPrevious ?? false,
+    purpose: validPurpose,
   };
 }
 
@@ -267,7 +275,7 @@ export default function EditLogSheet({
     setIsUpdating(true);
     setModalError(null);
     try {
-      const updatedData: Partial<FuelLogData> = {
+      const updatedData: FuelLogUpdate = {
         brand: brand.trim() || 'Unknown',
         cost: parsedCost,
         distanceKm: parsedDistanceKm,
@@ -290,6 +298,11 @@ export default function EditLogSheet({
       }
       if (editingLog.missedPrevious !== undefined || formData.missedPrevious) {
         updatedData.missedPrevious = !!formData.missedPrevious;
+      }
+      if (formData.purpose !== undefined) {
+        updatedData.purpose = formData.purpose;
+      } else if (editingLog.purpose !== undefined) {
+        updatedData.purpose = null;
       }
       if (editReceiptFile && userId) {
         updatedData.receiptUrl = await uploadReceipt(editReceiptFile, userId);
@@ -516,6 +529,13 @@ export default function EditLogSheet({
                 {t('quickLog.fields.missedPrevious')}
               </label>
             </div>
+
+            <TripPurposePills
+              value={formData.purpose}
+              onChange={(purpose) => setFormData((prev) => ({ ...prev, purpose }))}
+              disabled={isUpdating}
+              showOptionalHint
+            />
 
             <div>
               <span className="nocturne-label">{t('history.edit.location')}</span>

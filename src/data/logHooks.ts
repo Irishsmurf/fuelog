@@ -4,8 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getLastOdometerReading } from '../firebase/firestoreService';
 import * as firestoreService from '../firebase/firestoreService';
 import { logKeys } from './keys';
-import { addLog, deleteLog, fetchLastBrand, fetchLogsSince, fetchRecentBrands, updateLog, type NewFuelLog } from './logs';
-import type { FuelLogData } from '../utils/types';
+import { addLog, deleteLog, fetchLastBrand, fetchLogsSince, fetchRecentBrands, updateLog, type FuelLogUpdate, type NewFuelLog } from './logs';
 
 /** Distinct recent brands, for the brand autocomplete. */
 export function useRecentBrands(userId: string | undefined) {
@@ -93,7 +92,7 @@ export function useAddLog(userId: string | undefined) {
 export function useUpdateLog(userId: string | undefined) {
   const invalidate = useInvalidateLogs(userId);
   return useMutation({
-    mutationFn: ({ logId, updates }: { logId: string; updates: Partial<FuelLogData> }) => updateLog(logId, updates),
+    mutationFn: ({ logId, updates }: { logId: string; updates: FuelLogUpdate }) => updateLog(logId, updates),
     onSuccess: invalidate,
   });
 }

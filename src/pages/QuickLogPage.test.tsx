@@ -990,6 +990,8 @@ describe('QuickLogPage', () => {
               setFillType: vi.fn(),
               missedPrevious: false,
               setMissedPrevious: vi.fn(),
+              purpose: undefined,
+              setPurpose: vi.fn(),
               loggedAt: '2026-12-01T10:00',
               setLoggedAt: vi.fn(),
               loggedAtDate: new Date('2026-12-01T10:00'),
@@ -1296,16 +1298,22 @@ describe('QuickLogPage', () => {
     expect(addLog).not.toHaveBeenCalled();
   });
 
-  it('applies QuickParseBar on Enter without submitting the form and skips unsupported currency or un-wired purpose', async () => {
+  it('applies QuickParseBar on Enter without submitting the form, wires purpose, and skips unsupported currency', async () => {
     renderPage();
 
     const parseInput = await screen.findByLabelText('quickLog.quickParse.label');
 
-    // Purpose alone is not wired before PR 3 -> applied count 0 -> noMatch
+    // Purpose alone is wired -> applied count 1 and selects purpose pill
     fireEvent.change(parseInput, { target: { value: 'business' } });
     fireEvent.keyDown(parseInput, { key: 'Enter', code: 'Enter' });
-    expect(screen.getByRole('status')).toHaveTextContent('quickLog.quickParse.noMatch');
+    expect(screen.getByRole('status')).toHaveTextContent('quickLog.quickParse.applied:1');
+    expect(screen.getByRole('button', { name: 'purpose.business' })).toHaveAttribute('aria-pressed', 'true');
     expect(addLog).not.toHaveBeenCalled();
+
+    // Unrecognized text -> applied count 0 -> noMatch
+    fireEvent.change(parseInput, { target: { value: 'just drove around' } });
+    fireEvent.keyDown(parseInput, { key: 'Enter', code: 'Enter' });
+    expect(screen.getByRole('status')).toHaveTextContent('quickLog.quickParse.noMatch');
 
     // Unsupported currency SEK is excluded from applied count and does not overwrite EUR; partial fill & distance are applied.
     fireEvent.change(parseInput, { target: { value: 'Top-up 500 SEK 25L dist 300km' } });
@@ -1318,6 +1326,55 @@ describe('QuickLogPage', () => {
     expect(screen.getByRole('radio', { name: 'quickLog.fields.fillType_partial' })).toBeChecked();
     expect(screen.getByRole('status')).toHaveTextContent('quickLog.quickParse.applied:4');
     expect(addLog).not.toHaveBeenCalled();
+  });
+
+  it('allows toggling and clearing trip purpose pills and resets purpose after submit', async () => {
+    renderPage();
+    await waitFor(() => expect(screen.getByLabelText('quickLog.fields.totalCost')).toBeInTheDocument());
+
+    const businessPill = screen.getByRole('button', { name: 'purpose.business' });
+    const commutePill = screen.getByRole('button', { name: 'purpose.commute' });
+    expect(businessPill).toHaveAttribute('aria-pressed', 'false');
+
+    // Select business, then toggle off by clicking again
+    fireEvent.click(businessPill);
+    expect(businessPill).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(businessPill);
+    expect(businessPill).toHaveAttribute('aria-pressed', 'false');
+
+    // Select commute, submit, verify payload & reset
+    fireEvent.click(commutePill);
+    expect(commutePill).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.change(screen.getByLabelText('quickLog.fields.totalCost'), { target: { value: '50' } });
+    fireEvent.change(screen.getByLabelText('quickLog.fields.distance'), { target: { value: '400' } });
+    fireEvent.change(screen.getByLabelText('quickLog.fields.fuel'), { target: { value: '30' } });
+    fireEvent.click(screen.getByRole('button', { name: /quickLog.submit.save/ }));
+
+    await waitFor(() => expect(addLog).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(addLog).mock.calls[0][0]).toMatchObject({ purpose: 'commute' });
+    await waitFor(() => expect(commutePill).toHaveAttribute('aria-pressed', 'false'));
+
+    // Submitting without purpose omits the purpose property entirely
+    fireEvent.change(screen.getByLabelText('quickLog.fields.totalCost'), { target: { value: '40' } });
+    fireEvent.change(screen.getByLabelText('quickLog.fields.distance'), { target: { value: '300' } });
+    fireEvent.change(screen.getByLabelText('quickLog.fields.fuel'), { target: { value: '25' } });
+    fireEvent.click(screen.getByRole('button', { name: /quickLog.submit.save/ }));
+
+    await waitFor(() => expect(addLog).toHaveBeenCalledTimes(2));
+    expect('purpose' in vi.mocked(addLog).mock.calls[1][0]).toBe(false);
+  });
+
+  it('parses "Spent 58 euro business 34L" via QuickParseBar and selects the business purpose pill', async () => {
+    renderPage();
+
+    const parseInput = await screen.findByLabelText('quickLog.quickParse.label');
+    fireEvent.change(parseInput, { target: { value: 'Spent 58 euro business 34L' } });
+    fireEvent.click(screen.getByRole('button', { name: 'quickLog.quickParse.apply' }));
+
+    expect((document.getElementById('cost') as HTMLInputElement).value).toBe('58');
+    expect((document.getElementById('fuelAmount') as HTMLInputElement).value).toBe('34');
+    expect(screen.getByRole('button', { name: 'purpose.business' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('status')).toHaveTextContent('quickLog.quickParse.applied:4');
   });
 
   it('preserves explicit QuickParseBar trip distance when prior odometer reading exists', async () => {

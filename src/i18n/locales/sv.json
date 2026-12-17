@@ -774,5 +774,48 @@
       "dueAt": "Nästa gång: {{target}}",
       "odometerAt": "{{value}} {{unit}}"
     }
+  },
+  "purpose": {
+    "label": "Resesyfte",
+    "optional": "Valfritt",
+    "all": "Alla syften",
+    "untagged": "Omärkt",
+    "personal": "Privat",
+    "business": "Tjänst",
+    "commute": "Pendling",
+    "clear": "Rensa"
+  },
+  "taxReport": {
+    "button": "Skatterapport",
+    "title": "Skatte- & utgiftsrapport",
+    "subtitle": "Samlad uppdelning av bränsle- och underhållsutgifter redo för export till CSV eller PDF.",
+    "close": "Stäng skatterapport",
+    "yearLabel": "Skatteår",
+    "vehicleLabel": "Fordon",
+    "allVehicles": "Alla fordon",
+    "purposeLabel": "Resesyfte",
+    "summaryTotal": "Totala utgifter",
+    "summaryFuel": "Bränsle",
+    "summaryMaintenance": "Underhåll",
+    "summaryDistance": "Sträcka",
+    "summaryEntries": "Poster",
+    "byPurposeTitle": "Uppdelning per resesyfte",
+    "mixedCurrencyNotice": "Blandade hemvalutor upptäcktes ({{currencies}}). Summorna summerar posterna direkt som de registrerats.",
+    "downloadCsv": "Ladda ner CSV",
+    "downloadPdf": "Ladda ner PDF",
+    "exportingPdf": "Skapar PDF...",
+    "empty": "Inga bränsle- eller underhållsposter matchar de valda filtren för {{year}}.",
+    "loading": "Läser in utgiftsposter...",
+    "error": "Det gick inte att läsa in utgiftsposter. Försök igen.",
+    "pdfTitle": "Fuelog utgiftsrapport ({{year}})",
+    "pdfGenerated": "Skapad {{date}}",
+    "colDate": "Datum",
+    "colType": "Typ",
+    "colPurpose": "Syfte",
+    "colVehicle": "Fordon",
+    "colDetails": "Detaljer",
+    "colAmount": "Belopp",
+    "kindFuel": "Bränsle",
+    "kindMaintenance": "Underhåll"
   }
 }

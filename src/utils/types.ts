@@ -12,7 +12,7 @@ interface ApiToken {
 }
 
 import type { z } from 'zod';
-import type { VehicleFuelType, MaintenanceCategory } from '@fuelog/core';
+import type { VehicleFuelType, MaintenanceCategory, TripPurpose } from '@fuelog/core';
 import type { fuelLogSchema, maintenanceLogSchema, vehicleSchema, stationSchema } from '../firebase/converters';
 
 // Persisted document types are derived from the shared @fuelog/core schemas
@@ -60,6 +60,7 @@ interface EditFormData {
     loggedAt?: string;  // datetime-local string for editing the fuelling date/time
     fillType?: 'full' | 'partial';
     missedPrevious?: boolean;
+    purpose?: TripPurpose;
 }
 // Type for view mode state
 type ViewMode = 'table' | 'cards';
@@ -79,4 +80,5 @@ export type {
     MaintenanceCategory,
     MaintenanceLogData,
     MaintenanceLog,
+    TripPurpose,
 };

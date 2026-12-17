@@ -236,6 +236,7 @@ describe('maintenance data layer', () => {
         odometerKm: null,
         nextDueOdometerKm: null,
         nextDueDate: null,
+        purpose: null,
       });
 
       expect(res).toEqual({ savedOffline: false });
@@ -250,6 +251,7 @@ describe('maintenance data layer', () => {
           odometerKm: sentinel,
           nextDueOdometerKm: sentinel,
           nextDueDate: sentinel,
+          purpose: sentinel,
         },
       );
       const payload = vi.mocked(updateDoc).mock.calls[0][1] as unknown as Record<string, unknown>;

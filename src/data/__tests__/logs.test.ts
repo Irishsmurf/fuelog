@@ -126,6 +126,32 @@ describe('fetchLogsPage', () => {
     expect(next.logs).toEqual([]);
     expect(next.nextCursor).toBeNull();
   });
+
+  it('filters by purpose client-side without adding a Firestore where("purpose", ...) constraint', async () => {
+    makeLogs(30, () => 'Esso', i => ({
+      purpose: i % 10 === 0 ? 'business' : i % 10 === 1 ? 'commute' : i % 10 === 2 ? 'personal' : undefined,
+    }));
+
+    const businessPage = await fetchLogsPage('u1', { purpose: 'business' }, null, 3);
+    expect(businessPage.logs.map(l => l.id)).toEqual(['log0', 'log10', 'log20']);
+    expect(vi.mocked(where)).not.toHaveBeenCalledWith('purpose', expect.anything(), expect.anything());
+
+    const untaggedPage = await fetchLogsPage('u1', { purpose: 'untagged' }, null, 5);
+    expect(untaggedPage.logs.map(l => l.id)).toEqual(['log3', 'log4', 'log5', 'log6', 'log7']);
+  });
+
+  it('uses UTC millisecond bounds in logQueryConstraints when startTimestampMs and endTimestampMs are given', () => {
+    const startMs = Date.UTC(2026, 0, 1);
+    const endMs = Date.UTC(2027, 0, 1);
+    logQueryConstraints('u1', { startTimestampMs: startMs, endTimestampMs: endMs, purpose: 'business' });
+
+    const whereCalls = vi.mocked(where).mock.calls;
+    expect(whereCalls.some(c => c[0] === 'purpose')).toBe(false);
+    const gteCall = whereCalls.find(c => c[0] === 'timestamp' && c[1] === '>=');
+    const ltCall = whereCalls.find(c => c[0] === 'timestamp' && c[1] === '<');
+    expect((gteCall?.[2] as { toDate: () => Date }).toDate().getTime()).toBe(startMs);
+    expect((ltCall?.[2] as { toDate: () => Date }).toDate().getTime()).toBe(endMs);
+  });
 });
 
 describe('fetchAllLogs (exports)', () => {
@@ -137,6 +163,14 @@ describe('fetchAllLogs (exports)', () => {
     expect(logs).toHaveLength(265);
     expect(truncated).toBe(false);
     expect(vi.mocked(getDocs).mock.calls.length).toBeGreaterThan(1);
+  });
+
+  it('filters all matching logs by purpose across pages', async () => {
+    makeLogs(45, () => 'Esso', i => ({ purpose: i % 3 === 0 ? 'commute' : 'personal' }));
+    const { logs, truncated } = await fetchAllLogs('u1', { purpose: 'commute' });
+    expect(logs).toHaveLength(15);
+    expect(logs.every(l => l.purpose === 'commute')).toBe(true);
+    expect(truncated).toBe(false);
   });
 
   it('caps very large exports and says so', async () => {

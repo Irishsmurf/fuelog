@@ -188,6 +188,7 @@ export function useQuickLogSubmit(o: Options) {
         exchangeRate: rate.exchangeRate,
         fillType: fields.fillType,
         missedPrevious: fields.missedPrevious,
+        ...(fields.purpose ? { purpose: fields.purpose } : {}),
         source: 'app',
         schemaVersion: CURRENT_SCHEMA_VERSION,
       };

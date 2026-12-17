@@ -774,5 +774,48 @@
       "dueAt": "Dlite arís: {{target}}",
       "odometerAt": "{{value}} {{unit}}"
     }
+  },
+  "purpose": {
+    "label": "Cuspóir an turais",
+    "optional": "Roghnach",
+    "all": "Gach cuspóir",
+    "untagged": "Gan chlib",
+    "personal": "Pearsanta",
+    "business": "Gnó",
+    "commute": "Comaitéireacht",
+    "clear": "Glan"
+  },
+  "taxReport": {
+    "button": "Tuairisc Chánach",
+    "title": "Tuairisc Chánach & Caiteachais",
+    "subtitle": "Miondealú aontaithe ar chaiteachas breosla agus cothabhála réidh le heaspórtáil mar CSV nó PDF.",
+    "close": "Dún an tuairisc chánach",
+    "yearLabel": "Bliain chánach",
+    "vehicleLabel": "Feithicil",
+    "allVehicles": "Gach feithicil",
+    "purposeLabel": "Cuspóir an turais",
+    "summaryTotal": "Caiteachas iomlán",
+    "summaryFuel": "Breosla",
+    "summaryMaintenance": "Cothabháil",
+    "summaryDistance": "Fad",
+    "summaryEntries": "Iontrálacha",
+    "byPurposeTitle": "Miondealú de réir chuspóir an turais",
+    "mixedCurrencyNotice": "Braitheadh airgeadraí baile measctha ({{currencies}}). Suimítear na hiontrálacha go díreach sna hiomláin mar a taifeadadh iad.",
+    "downloadCsv": "Íoslódáil CSV",
+    "downloadPdf": "Íoslódáil PDF",
+    "exportingPdf": "Ag giniúint PDF...",
+    "empty": "Ní mheaitseálann aon iontráil breosla ná cothabhála na scagairí roghnaithe do {{year}}.",
+    "loading": "Ag lódáil taifead caiteachais...",
+    "error": "Níorbh fhéidir taifid chaiteachais a lódáil. Bain triail eile as.",
+    "pdfTitle": "Tuairisc Chaiteachais Fuelog ({{year}})",
+    "pdfGenerated": "Ginte {{date}}",
+    "colDate": "Dáta",
+    "colType": "Cineál",
+    "colPurpose": "Cuspóir",
+    "colVehicle": "Feithicil",
+    "colDetails": "Sonraí",
+    "colAmount": "Méid",
+    "kindFuel": "Breosla",
+    "kindMaintenance": "Cothabháil"
   }
 }

@@ -405,7 +405,14 @@
       "weeklyDigestDesc": "Fógra brúite gach Luan le do achoimre breosla seachtainiúil.",
       "disable": "Díchumasaigh",
       "enable": "Cumasaigh",
-      "permissionDenied": "Tá fógraí coiscthe don suíomh seo i socruithe do bhrabhsálaí. Cumasaigh iad i gceadanna suímh do bhrabhsálaí, ansin bain triail eile as."
+      "permissionDenied": "Tá fógraí coiscthe don suíomh seo i socruithe do bhrabhsálaí. Cumasaigh iad i gceadanna suímh do bhrabhsálaí, ansin bain triail eile as.",
+      "priceDropTitle": "Foláirimh um thitim praghais ag stáisiúin",
+      "priceDropDescription": "Faigh fógra brúite nuair a thiteann stáisiún a úsáideann tú faoi bhun a phraghais airmheánaigh 90 lá.",
+      "priceDropEnabled": "Foláirimh um thitim praghais cumasaithe",
+      "priceDropDisabled": "Foláirimh um thitim praghais díchumasaithe",
+      "priceDropThresholdLabel": "Tairseach foláirimh",
+      "priceDropThresholdOption": "Titim {{pct}}%",
+      "priceDropSaveError": "Níorbh fhéidir socruithe na bhfoláireamh um thitim praghais a shábháil. Bain triail eile as."
     }
   },
   "receipt": {

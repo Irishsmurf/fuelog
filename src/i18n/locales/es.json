@@ -405,7 +405,14 @@
       "weeklyDigestDesc": "Notificación push cada lunes con tu resumen semanal de combustible.",
       "disable": "Desactivar",
       "enable": "Activar",
-      "permissionDenied": "Las notificaciones están bloqueadas para este sitio en la configuración de tu navegador. Habilítalas en los permisos del sitio de tu navegador e inténtalo de nuevo."
+      "permissionDenied": "Las notificaciones están bloqueadas para este sitio en la configuración de tu navegador. Habilítalas en los permisos del sitio de tu navegador e inténtalo de nuevo.",
+      "priceDropTitle": "Alertas de bajada de precio en gasolineras",
+      "priceDropDescription": "Recibe una notificación push cuando una gasolinera que usas baje por debajo de su precio mediano de 90 días.",
+      "priceDropEnabled": "Alertas de bajada de precio activadas",
+      "priceDropDisabled": "Alertas de bajada de precio desactivadas",
+      "priceDropThresholdLabel": "Umbral de alerta",
+      "priceDropThresholdOption": "Bajada del {{pct}}%",
+      "priceDropSaveError": "No se pudieron guardar los ajustes de alertas de bajada de precio. Inténtalo de nuevo."
     }
   },
   "receipt": {

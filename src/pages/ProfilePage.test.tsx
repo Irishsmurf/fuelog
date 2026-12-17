@@ -1,4 +1,4 @@
-import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent, within } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { addVehicle, deleteVehicle, fetchVehicles, setDefaultVehicle, toggleArchiveVehicle } from '../data/vehicles';
@@ -9,8 +9,9 @@ import ProfilePage from './ProfilePage';
 import { MemoryRouter } from 'react-router-dom';
 
 const mockT = (key: string, opts?: Record<string, unknown>) => {
-  if (opts && 'defaultValue' in opts) return opts.defaultValue as string;
-  return key;
+  const template = opts && 'defaultValue' in opts ? String(opts.defaultValue) : key;
+  if (!opts) return template;
+  return template.replace(/\{\{(\w+)\}\}/g, (_match, name) => String(opts[name] ?? ''));
 };
 
 vi.mock('react-i18next', () => ({
@@ -24,6 +25,9 @@ let mockProfile: {
   monthlyBudget?: number;
   efficiencyUnit?: EfficiencyUnit;
   distanceUnit?: DistanceUnit;
+  notificationsEnabled?: boolean;
+  priceDropAlertsEnabled?: boolean;
+  priceDropThresholdPct?: number;
 } = { homeCurrency: 'EUR' };
 
 vi.mock('../context/AuthContext', () => ({
@@ -43,9 +47,24 @@ vi.mock('../context/ThemeContext', () => ({
   }),
 }));
 
-let mockFCMState = { isEnabled: false, isLoading: false, permissionDenied: false };
+const mockEnableFCM = vi.fn();
+const mockDisableFCM = vi.fn();
+const mockEnsurePushToken = vi.fn();
+const mockCleanupUnusedToken = vi.fn();
+let mockFCMState: {
+  isEnabled: boolean;
+  isLoading: boolean;
+  permissionDenied: boolean;
+  tokenError?: boolean;
+} = { isEnabled: false, isLoading: false, permissionDenied: false, tokenError: false };
 vi.mock('../hooks/useFCMToken', () => ({
-  useFCMToken: () => ({ ...mockFCMState, enable: vi.fn(), disable: vi.fn() }),
+  useFCMToken: () => ({
+    ...mockFCMState,
+    enable: mockEnableFCM,
+    disable: mockDisableFCM,
+    ensurePushToken: mockEnsurePushToken,
+    cleanupUnusedToken: mockCleanupUnusedToken,
+  }),
 }));
 
 vi.mock('../components/ApiTokenManager', () => ({ default: () => <div /> }));
@@ -74,7 +93,12 @@ beforeEach(() => {
   vi.clearAllMocks();
   mockProfile = { homeCurrency: 'EUR' };
   mockThemePreference = 'system';
-  mockFCMState = { isEnabled: false, isLoading: false, permissionDenied: false };
+  mockFCMState = { isEnabled: false, isLoading: false, permissionDenied: false, tokenError: false };
+  mockEnableFCM.mockResolvedValue(undefined);
+  mockDisableFCM.mockResolvedValue(undefined);
+  mockEnsurePushToken.mockResolvedValue(true);
+  mockCleanupUnusedToken.mockResolvedValue(undefined);
+  mockUpdateProfile.mockResolvedValue(undefined);
   vi.mocked(fetchVehicles).mockResolvedValue([]);
 });
 
@@ -283,5 +307,211 @@ describe('ProfilePage appearance control', () => {
 
     fireEvent.click(darkBtn);
     expect(mockSetThemePreference).toHaveBeenCalledWith('dark');
+  });
+});
+
+describe('ProfilePage notifications & price-drop alerts', () => {
+  it('enables price-drop alerts by ensuring push token and saving default 5% threshold', async () => {
+    renderPage();
+
+    const priceDropRegion = await screen.findByRole('region', { name: 'Station price-drop alerts' });
+    expect(within(priceDropRegion).getByText('Price-drop alerts disabled')).toBeInTheDocument();
+
+    const toggleBtn = within(priceDropRegion).getByRole('button', { name: 'Enable' });
+    expect(toggleBtn).toHaveAttribute('aria-pressed', 'false');
+
+    fireEvent.click(toggleBtn);
+
+    await waitFor(() => {
+      expect(mockEnsurePushToken).toHaveBeenCalledTimes(1);
+      expect(mockUpdateProfile).toHaveBeenCalledWith({
+        priceDropAlertsEnabled: true,
+        priceDropThresholdPct: 5,
+      });
+    });
+  });
+
+  it('disables price-drop alerts and passes weekly digest state to cleanupUnusedToken', async () => {
+    mockProfile = {
+      homeCurrency: 'EUR',
+      priceDropAlertsEnabled: true,
+      priceDropThresholdPct: 10,
+    };
+    mockFCMState = { isEnabled: true, isLoading: false, permissionDenied: false };
+    renderPage();
+
+    const priceDropRegion = await screen.findByRole('region', { name: 'Station price-drop alerts' });
+    expect(within(priceDropRegion).getByText('Price-drop alerts enabled')).toBeInTheDocument();
+
+    const toggleBtn = within(priceDropRegion).getByRole('button', { name: 'Disable' });
+    expect(toggleBtn).toHaveAttribute('aria-pressed', 'true');
+
+    fireEvent.click(toggleBtn);
+
+    await waitFor(() => {
+      expect(mockUpdateProfile).toHaveBeenCalledWith({ priceDropAlertsEnabled: false });
+      expect(mockCleanupUnusedToken).toHaveBeenCalledWith(true);
+    });
+  });
+
+  it('cleans up token when disabling price-drop alerts and weekly digest is off', async () => {
+    mockProfile = {
+      homeCurrency: 'EUR',
+      notificationsEnabled: false,
+      priceDropAlertsEnabled: true,
+      priceDropThresholdPct: 3,
+    };
+    mockFCMState = { isEnabled: false, isLoading: false, permissionDenied: false };
+    renderPage();
+
+    const priceDropRegion = await screen.findByRole('region', { name: 'Station price-drop alerts' });
+    fireEvent.click(within(priceDropRegion).getByRole('button', { name: 'Disable' }));
+
+    await waitFor(() => {
+      expect(mockUpdateProfile).toHaveBeenCalledWith({ priceDropAlertsEnabled: false });
+      expect(mockCleanupUnusedToken).toHaveBeenCalledWith(false);
+    });
+  });
+
+  it('aborts enabling price-drop alerts without updating profile when push permission is denied', async () => {
+    mockEnsurePushToken.mockResolvedValue(false);
+    mockFCMState = { isEnabled: false, isLoading: false, permissionDenied: true };
+    renderPage();
+
+    const priceDropRegion = await screen.findByRole('region', { name: 'Station price-drop alerts' });
+    fireEvent.click(within(priceDropRegion).getByRole('button', { name: 'Enable' }));
+
+    await waitFor(() => expect(mockEnsurePushToken).toHaveBeenCalledTimes(1));
+    expect(mockUpdateProfile).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert')).toHaveTextContent(/Notifications are blocked for this site/);
+  });
+
+  it('renders 3% / 5% / 10% threshold options and updates profile on click', async () => {
+    mockProfile = { homeCurrency: 'EUR', priceDropAlertsEnabled: true, priceDropThresholdPct: 10 };
+    renderPage();
+
+    const group = await screen.findByRole('group', { name: 'Alert threshold' });
+    const btn3 = within(group).getByRole('button', { name: '3% drop' });
+    const btn5 = within(group).getByRole('button', { name: '5% drop' });
+    const btn10 = within(group).getByRole('button', { name: '10% drop' });
+
+    expect(btn3).toHaveAttribute('aria-pressed', 'false');
+    expect(btn5).toHaveAttribute('aria-pressed', 'false');
+    expect(btn10).toHaveAttribute('aria-pressed', 'true');
+
+    fireEvent.click(btn3);
+    await waitFor(() => expect(mockUpdateProfile).toHaveBeenCalledWith({ priceDropThresholdPct: 3 }));
+
+    fireEvent.click(btn5);
+    await waitFor(() => expect(mockUpdateProfile).toHaveBeenCalledWith({ priceDropThresholdPct: 5 }));
+
+    fireEvent.click(btn10);
+    await waitFor(() => expect(mockUpdateProfile).toHaveBeenCalledWith({ priceDropThresholdPct: 10 }));
+  });
+
+  it('shows priceDropSaveError alert when saving price-drop toggle or threshold fails', async () => {
+    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    mockUpdateProfile.mockRejectedValue(new Error('network error'));
+    renderPage();
+
+    const priceDropRegion = await screen.findByRole('region', { name: 'Station price-drop alerts' });
+    fireEvent.click(within(priceDropRegion).getByRole('button', { name: 'Enable' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Could not save price-drop alert settings. Please try again.');
+    expect(mockCleanupUnusedToken).toHaveBeenCalledWith(false);
+
+    mockUpdateProfile.mockResolvedValueOnce(undefined);
+    const group = within(priceDropRegion).getByRole('group', { name: 'Alert threshold' });
+    fireEvent.click(within(group).getByRole('button', { name: '3% drop' }));
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+
+    mockUpdateProfile.mockRejectedValueOnce(new Error('write failed'));
+    fireEvent.click(within(group).getByRole('button', { name: '10% drop' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Could not save price-drop alert settings. Please try again.',
+    );
+
+    consoleSpy.mockRestore();
+  });
+
+  it('preserves weekly digest toggle behavior and aria attributes alongside price-drop alerts', async () => {
+    mockProfile = { homeCurrency: 'EUR', priceDropAlertsEnabled: true };
+    mockFCMState = { isEnabled: false, isLoading: false, permissionDenied: false, tokenError: false };
+    renderPage();
+
+    const weeklyRegion = await screen.findByRole('region', { name: 'Weekly fuel digest' });
+    const enableBtn = within(weeklyRegion).getByRole('button', { name: 'Enable' });
+    expect(enableBtn).toHaveAttribute('aria-pressed', 'false');
+    const describedBy = enableBtn.getAttribute('aria-describedby');
+    expect(describedBy).toBeTruthy();
+    const descIds = describedBy!.split(/\s+/);
+    expect(descIds.length).toBe(2);
+    expect(document.getElementById(descIds[0])).toHaveTextContent('Weekly fuel digest');
+    expect(document.getElementById(descIds[1])).toHaveTextContent('Push notification every Monday with your weekly fuel summary.');
+
+    fireEvent.click(enableBtn);
+    expect(mockEnableFCM).toHaveBeenCalledTimes(1);
+
+    mockFCMState = { isEnabled: true, isLoading: false, permissionDenied: false, tokenError: false };
+    renderPage();
+    const weeklyRegions = screen.getAllByRole('region', { name: 'Weekly fuel digest' });
+    const disableBtn = within(weeklyRegions[1]).getByRole('button', { name: 'Disable' });
+    expect(disableBtn).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(disableBtn);
+    expect(mockDisableFCM).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows save error alert on non-permission ensurePushToken failure and when tokenError is true', async () => {
+    mockEnsurePushToken.mockResolvedValue(false);
+    mockFCMState = { isEnabled: false, isLoading: false, permissionDenied: false, tokenError: false };
+    renderPage();
+
+    const priceDropRegion = await screen.findByRole('region', { name: 'Station price-drop alerts' });
+    fireEvent.click(within(priceDropRegion).getByRole('button', { name: 'Enable' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Could not save price-drop alert settings. Please try again.',
+    );
+    expect(mockUpdateProfile).not.toHaveBeenCalled();
+
+    // Also renders when hook exposes tokenError: true while permissionDenied is false
+    mockFCMState = { isEnabled: false, isLoading: false, permissionDenied: false, tokenError: true };
+    renderPage();
+    expect(screen.getAllByRole('alert')[1]).toHaveTextContent(
+      'Could not save price-drop alert settings. Please try again.',
+    );
+  });
+
+  it('cleans up newly acquired token when updateProfile rejects after ensurePushToken succeeds', async () => {
+    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      mockEnsurePushToken.mockResolvedValue(true);
+      mockUpdateProfile.mockRejectedValueOnce(new Error('save failed'));
+      mockFCMState = { isEnabled: false, isLoading: false, permissionDenied: false, tokenError: false };
+      renderPage();
+
+      const priceDropRegion = await screen.findByRole('region', { name: 'Station price-drop alerts' });
+      fireEvent.click(within(priceDropRegion).getByRole('button', { name: 'Enable' }));
+
+      await waitFor(() => expect(mockCleanupUnusedToken).toHaveBeenCalledWith(false));
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        'Could not save price-drop alert settings. Please try again.',
+      );
+    } finally {
+      consoleSpy.mockRestore();
+    }
+  });
+
+  it('disables price-drop controls while FCM token state is loading', async () => {
+    mockFCMState = { isEnabled: false, isLoading: true, permissionDenied: false };
+    renderPage();
+
+    const priceDropRegion = await screen.findByRole('region', { name: 'Station price-drop alerts' });
+    expect(within(priceDropRegion).getByRole('button', { name: 'Enable' })).toBeDisabled();
+    const group = within(priceDropRegion).getByRole('group', { name: 'Alert threshold' });
+    expect(within(group).getByRole('button', { name: '3% drop' })).toBeDisabled();
+    expect(within(group).getByRole('button', { name: '5% drop' })).toBeDisabled();
+    expect(within(group).getByRole('button', { name: '10% drop' })).toBeDisabled();
   });
 });

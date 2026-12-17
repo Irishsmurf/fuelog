@@ -405,7 +405,14 @@
       "weeklyDigestDesc": "Push-ilmoitus joka maanantai viikoittaisella polttoaineyhteenvedollasi.",
       "disable": "Poista käytöstä",
       "enable": "Ota käyttöön",
-      "permissionDenied": "Ilmoitukset on estetty tälle sivustolle selaimesi asetuksissa. Ota ne käyttöön selaimesi sivustoluvissa ja yritä uudelleen."
+      "permissionDenied": "Ilmoitukset on estetty tälle sivustolle selaimesi asetuksissa. Ota ne käyttöön selaimesi sivustoluvissa ja yritä uudelleen.",
+      "priceDropTitle": "Asemien hinnanlaskuhälytykset",
+      "priceDropDescription": "Saat push-ilmoituksen, kun käyttämäsi aseman hinta laskee alle 90 päivän mediaanihinnan.",
+      "priceDropEnabled": "Hinnanlaskuhälytykset käytössä",
+      "priceDropDisabled": "Hinnanlaskuhälytykset pois käytöstä",
+      "priceDropThresholdLabel": "Hälytysraja",
+      "priceDropThresholdOption": "{{pct}}% lasku",
+      "priceDropSaveError": "Hinnanlaskuhälytysten asetuksia ei voitu tallentaa. Yritä uudelleen."
     }
   },
   "receipt": {

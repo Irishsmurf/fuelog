@@ -79,7 +79,9 @@ service cloud.firestore {
 
     function validUserProfileFields(d) {
       return (!d.keys().hasAny(['efficiencyUnit']) || d.efficiencyUnit in ['L/100km', 'mpg_uk', 'mpg_us', 'km/L'])
-        && (!d.keys().hasAny(['distanceUnit']) || d.distanceUnit in ['km', 'mi']);
+        && (!d.keys().hasAny(['distanceUnit']) || d.distanceUnit in ['km', 'mi'])
+        && (!d.keys().hasAny(['priceDropAlertsEnabled']) || d.priceDropAlertsEnabled is bool)
+        && (!d.keys().hasAny(['priceDropThresholdPct']) || (d.priceDropThresholdPct is number && d.priceDropThresholdPct >= 1 && d.priceDropThresholdPct <= 50));
     }
 
     // Fuel logs: users can only read/write their own entries
@@ -179,6 +181,12 @@ service cloud.firestore {
     // Cloud Function via the Admin SDK (which bypasses these rules). No client
     // access needed or allowed.
     match /budgetAlerts/{alertId} {
+      allow read, write: if false;
+    }
+
+    // Price-drop alert cooldown records: written only by updateStationStats
+    // Cloud Function via the Admin SDK. No client access needed or allowed.
+    match /priceDropAlerts/{alertId} {
       allow read, write: if false;
     }
 

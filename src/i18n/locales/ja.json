@@ -405,7 +405,14 @@
       "weeklyDigestDesc": "毎週月曜日に週間燃料サマリーをプッシュ通知でお届けします。",
       "disable": "無効にする",
       "enable": "有効にする",
-      "permissionDenied": "このサイトの通知はブラウザの設定でブロックされています。ブラウザのサイト権限で通知を有効にしてから、再度お試しください。"
+      "permissionDenied": "このサイトの通知はブラウザの設定でブロックされています。ブラウザのサイト権限で通知を有効にしてから、再度お試しください。",
+      "priceDropTitle": "ガソリンスタンドの値下げアラート",
+      "priceDropDescription": "利用しているスタンドが90日間の中央値価格を下回ったときにプッシュ通知を受け取れます。",
+      "priceDropEnabled": "値下げアラートが有効になりました",
+      "priceDropDisabled": "値下げアラートが無効になりました",
+      "priceDropThresholdLabel": "アラートしきい値",
+      "priceDropThresholdOption": "{{pct}}% 値下がり",
+      "priceDropSaveError": "値下げアラートの設定を保存できませんでした。もう一度お試しください。"
     }
   },
   "receipt": {

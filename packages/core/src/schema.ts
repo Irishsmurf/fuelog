@@ -141,6 +141,9 @@ export const stationSchema = z.object({
   })).optional(),
 });
 
+export const PRICE_DROP_THRESHOLDS = [3, 5, 10] as const;
+export type PriceDropThreshold = (typeof PRICE_DROP_THRESHOLDS)[number];
+
 export const userProfileSchema = z.object({
   homeCurrency: z.string().default('EUR'),
   efficiencyUnit: z.enum(EFFICIENCY_UNITS).optional(),
@@ -148,6 +151,8 @@ export const userProfileSchema = z.object({
   tester_group: z.boolean().default(false),
   monthlyBudget: finite.optional(),
   notificationsEnabled: z.boolean().optional(),
+  priceDropAlertsEnabled: z.boolean().optional(),
+  priceDropThresholdPct: finite.min(1).max(50).optional(),
   hasSeenImportOnboarding: z.boolean().optional(),
 });
 

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { MAINTENANCE_CATEGORIES } from '../packages/core/src/index.js';
 
 /**
  * Request-body schemas for the REST API. Unknown keys are stripped, so only
@@ -9,9 +10,22 @@ import { z } from 'zod';
 const nonNegative = z.number().finite().nonnegative();
 const positive = z.number().finite().positive();
 
+/** Firestore Timestamp bounds (years 0001-01-01T00:00:00.000Z .. 9999-12-31T23:59:59.999Z). */
+export const FIRESTORE_MIN_MS = -62135596800000;
+export const FIRESTORE_MAX_MS = 253402300799999;
+
+/** Parses an ISO date string and enforces Firestore Timestamp bounds, or returns `null`. */
+export function parseIsoDateMs(iso: string): number | null {
+  const ms = Date.parse(iso);
+  if (Number.isNaN(ms) || ms < FIRESTORE_MIN_MS || ms > FIRESTORE_MAX_MS) {
+    return null;
+  }
+  return ms;
+}
+
 export const isoDateString = z
   .string()
-  .refine((s) => !Number.isNaN(Date.parse(s)), { message: 'Invalid date' });
+  .refine((s) => parseIsoDateMs(s) !== null, { message: 'Invalid date' });
 
 export const MAX_LIST_LIMIT = 500;
 export const DEFAULT_LIST_LIMIT = 100;
@@ -52,6 +66,26 @@ export const vehicleUpdateSchema = vehicleCreateSchema.partial().extend({
   isArchived: z.boolean().optional(),
 });
 
+export const maintenanceCategory = z.enum(MAINTENANCE_CATEGORIES);
+
+export const maintenanceCreateSchema = z.object({
+  vehicleId: z.string().trim().min(1).max(128),
+  category: maintenanceCategory,
+  title: z.string().trim().min(1).max(200),
+  cost: nonNegative,
+  timestamp: isoDateString.optional(),
+  currency: z.string().regex(/^[A-Z]{3}$/, 'Expected a 3-letter ISO currency code').optional(),
+  originalCost: nonNegative.optional(),
+  exchangeRate: positive.optional(),
+  odometerKm: nonNegative.optional(),
+  nextDueOdometerKm: nonNegative.optional(),
+  nextDueDate: isoDateString.optional(),
+  provider: z.string().trim().max(200).optional(),
+  notes: z.string().trim().max(2000).optional(),
+});
+
+export const maintenanceUpdateSchema = maintenanceCreateSchema.partial();
+
 /** Formats zod issues into a compact, client-readable message. */
 export function formatIssues(error: z.ZodError): string {
   return error.issues
@@ -62,6 +96,6 @@ export function formatIssues(error: z.ZodError): string {
 /** Parses the `limit` query param, clamped to [1, MAX_LIST_LIMIT]. */
 export function parseLimit(raw: string | null): number {
   const n = Number(raw);
-  if (!raw || !Number.isFinite(n) || n <= 0) return DEFAULT_LIST_LIMIT;
+  if (!raw || !Number.isFinite(n) || n < 1) return DEFAULT_LIST_LIMIT;
   return Math.min(Math.floor(n), MAX_LIST_LIMIT);
 }

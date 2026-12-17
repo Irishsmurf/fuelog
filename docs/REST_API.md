@@ -1,6 +1,6 @@
 # Fuelog REST API
 
-The Fuelog REST API allows you to interact with your fuel logs, vehicles, and analytics programmatically. It is a serverless API hosted on Vercel at `/api/rest`.
+The Fuelog REST API allows you to interact with your fuel logs, vehicles, maintenance logs, analytics, and driver insights programmatically. It is a serverless API hosted on Vercel at `/api/rest`.
 
 ## Authentication
 
@@ -12,7 +12,7 @@ When making a request, include the token in the `Authorization` header:
 Authorization: Bearer <your_token_here>
 ```
 
-Tokens are scoped: `read:logs`, `write:logs`, `read:vehicles`, `write:vehicles`. Reading logs, analytics, or insights requires `read:logs`; reading vehicles requires `read:vehicles`; creating, updating or deleting requires the matching `write:*` scope. A token without the required scope receives `403 Forbidden`.
+Tokens are scoped: `read:logs`, `write:logs`, `read:vehicles`, `write:vehicles`. Reading logs, analytics, or insights requires `read:logs`; reading vehicles, maintenance logs, or maintenance reminders requires `read:vehicles`; creating, updating or deleting requires the matching `write:*` scope. A token without the required scope receives `403 Forbidden`.
 
 
 ## Base URL
@@ -236,7 +236,7 @@ Update details for an existing vehicle.
     ```
 
 ### Delete Vehicle
-Delete a vehicle from your account. The API does not check for logs that reference the vehicle; those logs keep the stale `vehicleId`. (The app refuses to delete a vehicle with logs and suggests archiving instead, e.g. `PUT` with `{"isArchived": true}`.)
+Delete a vehicle from your account. Returns `409 Conflict` if the vehicle still has any fuel or maintenance logs; archive it instead via `PUT` with `{"isArchived": true}`.
 
 *   **URL:** `/api/rest?type=vehicles&id=<vehicle_id>`
 *   **Method:** `DELETE`
@@ -383,10 +383,180 @@ Get end-of-month spend forecast, sustained fuel-efficiency anomaly alerts, next 
 
 ---
 
+## Maintenance (`type=maintenance`)
+
+Manage vehicle maintenance, service, and ownership cost logs.
+
+### Get Maintenance Logs
+Retrieve a list of your maintenance logs, ordered by newest first.
+
+*   **URL:** `/api/rest?type=maintenance`
+*   **Method:** `GET`
+*   **Example (cURL):**
+    ```bash
+    curl -X GET "https://<your-fuelog-app-domain>/api/rest?type=maintenance&vehicleId=veh_456&limit=20" \
+      -H "Authorization: Bearer <your_token_here>"
+    ```
+*   **Query Parameters:**
+    *   `vehicleId` (optional): Filter maintenance logs to a specific vehicle.
+    *   `limit` (optional): The maximum number of records to return. Defaults to 100, capped at 500.
+*   **Required Scope:** `read:vehicles`
+*   **Response:**
+    ```json
+    {
+      "maintenance": [
+        {
+          "id": "maint_123",
+          "userId": "user_id_123",
+          "vehicleId": "veh_456",
+          "category": "oil_change",
+          "title": "Annual Oil & Filter Service",
+          "cost": 95.00,
+          "homeCurrency": "EUR",
+          "odometerKm": 52000,
+          "nextDueOdometerKm": 62000,
+          "nextDueDate": "2027-06-15T00:00:00.000Z",
+          "provider": "Main Street Garage",
+          "notes": "5W-30 synthetic",
+          "timestamp": "2026-06-15T10:00:00.000Z"
+        }
+      ]
+    }
+    ```
+
+### Create Maintenance Log
+Create a new vehicle maintenance log entry. The referenced `vehicleId` must belong to the authenticated user.
+
+*   **URL:** `/api/rest?type=maintenance`
+*   **Method:** `POST`
+*   **Example (cURL):**
+    ```bash
+    curl -X POST "https://<your-fuelog-app-domain>/api/rest?type=maintenance" \
+      -H "Authorization: Bearer <your_token_here>" \
+      -H "Content-Type: application/json" \
+      -d '{
+        "vehicleId": "veh_456",
+        "category": "oil_change",
+        "title": "Annual Oil & Filter Service",
+        "cost": 95.00,
+        "odometerKm": 52000,
+        "nextDueOdometerKm": 62000,
+        "nextDueDate": "2027-06-15T00:00:00Z",
+        "provider": "Main Street Garage"
+      }'
+    ```
+*   **Required Scope:** `write:vehicles`
+*   **Request Body:**
+    *   `vehicleId` (string, required): ID of an owned vehicle (1–128 characters).
+    *   `category` (string, required): One of `oil_change`, `tyres`, `brakes`, `service`, `inspection`, `battery`, `insurance`, `tax`, `repair`, `other`.
+    *   `title` (string, required): Short title (1–200 characters).
+    *   `cost` (number, required, ≥ 0): Total cost **in your home currency**.
+    *   `timestamp` (string, optional): ISO 8601 date of the maintenance event. Defaults to current time.
+    *   `currency` (string, optional): 3-letter ISO code of the currency paid (e.g., `"GBP"`).
+    *   `originalCost` (number, optional, ≥ 0): Cost in `currency`.
+    *   `exchangeRate` (number, optional, > 0): Units of home currency per 1 unit of `currency`.
+    *   `odometerKm` (number, optional, ≥ 0): Odometer reading at service.
+    *   `nextDueOdometerKm` (number, optional, ≥ 0): Target odometer reading for next service reminder.
+    *   `nextDueDate` (string, optional): ISO 8601 date for next service reminder.
+    *   `provider` (string, optional, ≤ 200 characters): Garage or provider name.
+    *   `notes` (string, optional, ≤ 2000 characters): Additional notes.
+*   **Response:** `201 Created`
+    ```json
+    {
+      "id": "new_maintenance_id"
+    }
+    ```
+
+### Update Maintenance Log
+Update an existing maintenance log entry.
+
+*   **URL:** `/api/rest?type=maintenance&id=<maintenance_id>`
+*   **Method:** `PUT`
+*   **Example (cURL):**
+    ```bash
+    curl -X PUT "https://<your-fuelog-app-domain>/api/rest?type=maintenance&id=maint_123" \
+      -H "Authorization: Bearer <your_token_here>" \
+      -H "Content-Type: application/json" \
+      -d '{
+        "cost": 105.00,
+        "nextDueOdometerKm": 65000
+      }'
+    ```
+*   **Required Scope:** `write:vehicles`
+*   **Request Body:** Any subset of the Create Maintenance Log fields. Empty bodies or unknown-only payloads return `400`. Reassigning `vehicleId` verifies ownership of the target vehicle.
+*   **Response:** `200 OK`
+    ```json
+    {
+      "success": true
+    }
+    ```
+
+### Delete Maintenance Log
+Delete a specific maintenance log entry.
+
+*   **URL:** `/api/rest?type=maintenance&id=<maintenance_id>`
+*   **Method:** `DELETE`
+*   **Example (cURL):**
+    ```bash
+    curl -X DELETE "https://<your-fuelog-app-domain>/api/rest?type=maintenance&id=maint_123" \
+      -H "Authorization: Bearer <your_token_here>"
+    ```
+*   **Required Scope:** `write:vehicles`
+*   **Response:** `200 OK`
+    ```json
+    {
+      "success": true
+    }
+    ```
+
+---
+
+## Maintenance Reminders (`type=maintenance_reminders`)
+
+Evaluate upcoming, due-soon, and overdue maintenance reminders from your latest maintenance logs per `(vehicleId, category)` and the latest recorded odometer per vehicle across fuel and maintenance logs.
+
+### Get Maintenance Reminders
+Retrieve evaluated maintenance reminders sorted by urgency (`overdue`, `due_soon`, `upcoming`).
+
+*   **URL:** `/api/rest?type=maintenance_reminders`
+*   **Method:** `GET`
+*   **Example (cURL):**
+    ```bash
+    curl -X GET "https://<your-fuelog-app-domain>/api/rest?type=maintenance_reminders&vehicleId=veh_456" \
+      -H "Authorization: Bearer <your_token_here>"
+    ```
+*   **Query Parameters:**
+    *   `vehicleId` (optional): Filter reminders to a specific vehicle.
+*   **Required Scope:** `read:vehicles`
+*   **Response:**
+    ```json
+    {
+      "reminders": [
+        {
+          "recordId": "maint_123",
+          "vehicleId": "veh_456",
+          "category": "oil_change",
+          "title": "Annual Oil & Filter Service",
+          "status": "due_soon",
+          "lastServiceMs": 1781517600000,
+          "nextDueOdometerKm": 62000,
+          "kmRemaining": 500,
+          "nextDueDateMs": 1813017600000,
+          "daysRemaining": 45,
+          "triggerReason": "odometer"
+        }
+      ],
+      "count": 1
+    }
+    ```
+
+---
+
 ## Error Codes
 
-*   `400 Bad Request`: Missing required parameters, invalid JSON payload, unsupported `type`, or a body that fails validation (wrong types, out-of-range values, invalid dates). The `error` message names the offending fields. Only documented fields are written; anything else in the body (e.g. `userId`, `stationId`) is ignored.
+*   `400 Bad Request`: Missing required parameters, invalid JSON payload, unsupported `type`, invalid document ID, unowned `vehicleId`, or a body that fails validation (wrong types, out-of-range values, invalid dates). The `error` message names the offending fields. Only documented fields are written; anything else in the body (e.g. `userId`, `stationId`) is ignored.
 *   `401 Unauthorized`: Missing or invalid `Authorization` header. Token might be revoked.
 *   `403 Forbidden`: Token does not have the required scope for the action.
-*   `404 Not Found`: The requested log or vehicle does not exist, or does not belong to the user.
+*   `404 Not Found`: The requested log, maintenance record, or vehicle does not exist, or does not belong to the user.
+*   `409 Conflict`: The vehicle still has fuel or maintenance logs and cannot be deleted (archive it instead).
 *   `500 Internal Server Error`: An unexpected error occurred on the server.

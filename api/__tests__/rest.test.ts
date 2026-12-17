@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { IncomingMessage, ServerResponse } from 'http';
 import handler from '../rest';
+import { DEFAULT_LIST_LIMIT, parseLimit } from '../_schemas';
 import { validateToken } from '../../src/mcp/auth.js';
 
 // Mock dependencies
@@ -256,14 +257,19 @@ describe('REST API input validation', () => {
       profile?: Record<string, unknown> | null;
       vehicles?: Record<string, Record<string, unknown>>;
       logs?: Record<string, Record<string, unknown>>;
+      maintenanceLogs?: Record<string, Record<string, unknown>>;
       stations?: Record<string, Record<string, unknown>>;
       useGetAll?: boolean;
     }) {
       const addedLogs: Record<string, unknown>[] = [];
+      const addedMaintenance: Record<string, unknown>[] = [];
       const updatedDocs: { path: string; data: Record<string, unknown> }[] = [];
+      const deletedDocs: string[] = [];
       const batchUpdates: { path: string; data: Record<string, unknown> }[] = [];
       const batchCommit = vi.fn(async () => {});
       const getAllCalls: string[][] = [];
+      const limitCalls: Array<{ col: string; limit: number | undefined }> = [];
+      const queryCalls: Array<{ col: string; filters: [string, string, unknown][] }> = [];
       let stationDocGetCalls = 0;
 
       const makeStationSnap = (id: string) => {
@@ -272,8 +278,8 @@ describe('REST API input validation', () => {
       };
 
       const makeDocRef = (col: string, id: string) => {
-        if (col === 'stations' && id.includes('/')) {
-          throw new Error(`Invalid station doc id: ${id}`);
+        if ((col === 'stations' || col === 'vehicles' || col === 'maintenanceLogs') && id.includes('/')) {
+          throw new Error(`Invalid doc id for ${col}: ${id}`);
         }
         return {
           id,
@@ -292,6 +298,10 @@ describe('REST API input validation', () => {
               const d = opts.logs?.[id];
               return d ? { exists: true, id, data: () => d } : { exists: false, id, data: () => undefined };
             }
+            if (col === 'maintenanceLogs') {
+              const d = opts.maintenanceLogs?.[id];
+              return d ? { exists: true, id, data: () => d } : { exists: false, id, data: () => undefined };
+            }
             if (col === 'stations') {
               stationDocGetCalls += 1;
               return makeStationSnap(id);
@@ -301,34 +311,52 @@ describe('REST API input validation', () => {
           update: vi.fn(async (data: Record<string, unknown>) => {
             updatedDocs.push({ path: `${col}/${id}`, data });
           }),
+          delete: vi.fn(async () => {
+            deletedDocs.push(`${col}/${id}`);
+          }),
         };
       };
 
-      const makeQuery = (col: string, filters: [string, string, unknown][] = []) => ({
-        where: (field: string, op: string, val: unknown) => makeQuery(col, [...filters, [field, op, val]]),
-        orderBy: () => makeQuery(col, filters),
-        limit: () => makeQuery(col, filters),
-        get: async () => {
-          const source =
-            col === 'vehicles' ? (opts.vehicles ?? {})
-              : col === 'fuelLogs' ? (opts.logs ?? {})
+      const filterSource = (col: string, filters: [string, string, unknown][]) => {
+        const source =
+          col === 'vehicles' ? (opts.vehicles ?? {})
+            : col === 'fuelLogs' ? (opts.logs ?? {})
+              : col === 'maintenanceLogs' ? (opts.maintenanceLogs ?? {})
                 : col === 'stations' ? (opts.stations ?? {})
                   : {};
-          const docs = Object.entries(source)
-            .filter(([, d]) => filters.every(([f, op, v]) => {
-              if (op === '==') return d[f] === v;
-              if (op === '>=') {
-                const lhs = (d[f] as { toMillis?: () => number } | undefined)?.toMillis?.();
-                const rhs = (v as { toMillis?: () => number } | undefined)?.toMillis?.();
-                if (typeof lhs === 'number' && typeof rhs === 'number') return lhs >= rhs;
-              }
-              return true;
-            }))
-            .map(([id, d]) => ({
-              id,
-              ref: makeDocRef(col, id),
-              data: () => d,
-            }));
+        return Object.entries(source)
+          .filter(([, d]) => filters.every(([f, op, v]) => {
+            if (op === '==') return d[f] === v;
+            if (op === '>=') {
+              const lhs = (d[f] as { toMillis?: () => number } | undefined)?.toMillis?.();
+              const rhs = (v as { toMillis?: () => number } | undefined)?.toMillis?.();
+              if (typeof lhs === 'number' && typeof rhs === 'number') return lhs >= rhs;
+            }
+            return true;
+          }));
+      };
+
+      const makeQuery = (col: string, filters: [string, string, unknown][] = [], limitVal?: number) => ({
+        where: (field: string, op: string, val: unknown) => makeQuery(col, [...filters, [field, op, val]], limitVal),
+        orderBy: () => makeQuery(col, filters, limitVal),
+        limit: (n?: number) => {
+          limitCalls.push({ col, limit: n });
+          return makeQuery(col, filters, n);
+        },
+        count: () => ({
+          get: async () => ({
+            data: () => ({ count: filterSource(col, filters).length }),
+          }),
+        }),
+        get: async () => {
+          queryCalls.push({ col, filters });
+          const filtered = filterSource(col, filters);
+          const bounded = typeof limitVal === 'number' ? filtered.slice(0, limitVal) : filtered;
+          const docs = bounded.map(([id, d]) => ({
+            id,
+            ref: makeDocRef(col, id),
+            data: () => d,
+          }));
           return { docs };
         },
       });
@@ -337,6 +365,10 @@ describe('REST API input validation', () => {
         collection: (col: string) => ({
           doc: (id: string) => makeDocRef(col, id),
           add: vi.fn(async (data: Record<string, unknown>) => {
+            if (col === 'maintenanceLogs') {
+              addedMaintenance.push(data);
+              return { id: `new-maint-${addedMaintenance.length}` };
+            }
             addedLogs.push(data);
             return { id: `new-${addedLogs.length}` };
           }),
@@ -361,10 +393,14 @@ describe('REST API input validation', () => {
       return {
         db,
         addedLogs,
+        addedMaintenance,
         updatedDocs,
+        deletedDocs,
         batchUpdates,
         batchCommit,
         getAllCalls,
+        limitCalls,
+        queryCalls,
         getStationDocGetCalls: () => stationDocGetCalls,
       };
     }
@@ -670,6 +706,459 @@ describe('REST API input validation', () => {
         key: 'station:s1',
         label: 'Circle K M50',
         stationId: 's1',
+      });
+    });
+
+    describe('maintenance and maintenance_reminders', () => {
+      const scopesOnly = async (granted: string[]) => {
+        const { hasScope } = await import('../../src/mcp/auth.js');
+        vi.mocked(hasScope).mockImplementation((_id, scope) => granted.includes(scope));
+      };
+
+      it('enforces read:vehicles and write:vehicles scopes (403)', async () => {
+        await scopesOnly(['read:logs', 'write:logs']);
+        for (const [method, url] of [
+          ['GET', '/api/rest?type=maintenance'],
+          ['GET', '/api/rest?type=maintenance_reminders'],
+        ] as const) {
+          const res = makeRes();
+          await handler(makeReq(method, url), res);
+          expect(res.writeHead).toHaveBeenCalledWith(403, expect.anything());
+        }
+
+        await scopesOnly(['read:vehicles']);
+        for (const [method, url, body] of [
+          ['POST', '/api/rest?type=maintenance', { vehicleId: 'v1', category: 'oil_change', title: 'Oil', cost: 50 }],
+          ['PUT', '/api/rest?type=maintenance&id=m1', { cost: 60 }],
+          ['DELETE', '/api/rest?type=maintenance&id=m1', undefined],
+        ] as const) {
+          const res = makeRes();
+          await handler(makeReq(method, url, body), res);
+          expect(res.writeHead).toHaveBeenCalledWith(403, expect.anything());
+        }
+      });
+
+      it('rejects unowned, missing, or slash-containing vehicleId on POST (400)', async () => {
+        await scopesOnly(['read:vehicles', 'write:vehicles']);
+        const { getAdminDb } = await import('../../src/mcp/firebase-admin.js');
+        const { db, addedMaintenance } = setupFakeDb({
+          vehicles: {
+            v1: { userId: 'user123', name: 'Corolla' },
+            foreign: { userId: 'victim', name: 'Civic' },
+          },
+        });
+        vi.mocked(getAdminDb).mockReturnValue(db as never);
+
+        for (const badVehicleId of ['missing', 'foreign', 'vehicles/v1']) {
+          const res = makeRes();
+          await handler(
+            makeReq('POST', '/api/rest?type=maintenance', {
+              vehicleId: badVehicleId,
+              category: 'oil_change',
+              title: 'Oil change',
+              cost: 80,
+            }),
+            res,
+          );
+          expect(res.writeHead).toHaveBeenCalledWith(400, expect.anything());
+          expect(res.end).toHaveBeenCalledWith(expect.stringContaining('Invalid vehicleId'));
+        }
+        expect(addedMaintenance).toHaveLength(0);
+      });
+
+      it('creates, lists, updates, and deletes maintenance logs while enforcing ownership and validation', async () => {
+        await scopesOnly(['read:vehicles', 'write:vehicles']);
+        const { getAdminDb } = await import('../../src/mcp/firebase-admin.js');
+        const ts = (iso: string) => ({ toMillis: () => new Date(iso).getTime(), toDate: () => new Date(iso) });
+        const { db, addedMaintenance, updatedDocs, deletedDocs } = setupFakeDb({
+          profile: { homeCurrency: 'GBP' },
+          vehicles: {
+            v1: { userId: 'user123', name: 'Corolla' },
+            v2: { userId: 'user123', name: 'Van' },
+            foreignVeh: { userId: 'victim', name: 'Other' },
+          },
+          maintenanceLogs: {
+            m1: {
+              userId: 'user123',
+              vehicleId: 'v1',
+              category: 'oil_change',
+              title: 'Oil service',
+              cost: 90,
+              odometerKm: 50000,
+              nextDueOdometerKm: 60000,
+              nextDueDate: ts('2027-01-01T00:00:00Z'),
+              timestamp: ts('2026-06-01T10:00:00Z'),
+            },
+            m2: {
+              userId: 'user123',
+              vehicleId: 'v2',
+              category: 'tyres',
+              title: 'Front tyres',
+              cost: 240,
+              timestamp: ts('2026-05-01T10:00:00Z'),
+            },
+            foreignLog: {
+              userId: 'victim',
+              vehicleId: 'foreignVeh',
+              category: 'service',
+              title: 'Foreign',
+              cost: 100,
+              timestamp: ts('2026-05-01T10:00:00Z'),
+            },
+          },
+        });
+        vi.mocked(getAdminDb).mockReturnValue(db as never);
+
+        // POST valid maintenance log with optional nextDueDate & cost=0
+        const postRes = makeRes();
+        await handler(
+          makeReq('POST', '/api/rest?type=maintenance', {
+            vehicleId: 'v1',
+            category: 'inspection',
+            title: 'NCT Check',
+            cost: 0,
+            odometerKm: 51000,
+            nextDueOdometerKm: 70000,
+            nextDueDate: '2027-06-01T00:00:00Z',
+            provider: 'NCT Centre',
+            userId: 'victim',
+          }),
+          postRes,
+        );
+        expect(postRes.writeHead).toHaveBeenCalledWith(201, expect.anything());
+        expect(JSON.parse(vi.mocked(postRes.end).mock.calls[0][0] as string)).toEqual({ id: 'new-maint-1' });
+        expect(addedMaintenance).toHaveLength(1);
+        expect(addedMaintenance[0]).toMatchObject({
+          userId: 'user123',
+          vehicleId: 'v1',
+          category: 'inspection',
+          title: 'NCT Check',
+          cost: 0,
+          homeCurrency: 'GBP',
+          odometerKm: 51000,
+          nextDueOdometerKm: 70000,
+          provider: 'NCT Centre',
+          source: 'api',
+          schemaVersion: 2,
+        });
+        expect((addedMaintenance[0].timestamp as { toDate: () => Date }).toDate()).toBeInstanceOf(Date);
+        expect((addedMaintenance[0].nextDueDate as { toDate: () => Date }).toDate().toISOString()).toBe('2027-06-01T00:00:00.000Z');
+
+        // GET all and filtered by vehicleId + limit
+        const getRes = makeRes();
+        await handler(makeReq('GET', '/api/rest?type=maintenance&vehicleId=v1&limit=5'), getRes);
+        expect(getRes.writeHead).toHaveBeenCalledWith(200, expect.anything());
+        const getBody = JSON.parse(vi.mocked(getRes.end).mock.calls[0][0] as string);
+        expect(getBody.maintenance).toHaveLength(1);
+        expect(getBody.maintenance[0]).toMatchObject({
+          id: 'm1',
+          vehicleId: 'v1',
+          timestamp: '2026-06-01T10:00:00.000Z',
+          nextDueDate: '2027-01-01T00:00:00.000Z',
+        });
+
+        // PUT updates valid fields including Timestamp conversion & rejects bad id / empty / foreign vehicle / wrong owner
+        const putRes = makeRes();
+        await handler(
+          makeReq('PUT', '/api/rest?type=maintenance&id=m1', {
+            cost: 95,
+            nextDueDate: '2027-02-01T00:00:00Z',
+            userId: 'victim',
+          }),
+          putRes,
+        );
+        expect(putRes.writeHead).toHaveBeenCalledWith(200, expect.anything());
+        expect(updatedDocs).toHaveLength(1);
+        expect(updatedDocs[0].path).toBe('maintenanceLogs/m1');
+        expect(updatedDocs[0].data.cost).toBe(95);
+        expect(updatedDocs[0].data).not.toHaveProperty('userId');
+        expect((updatedDocs[0].data.nextDueDate as { toDate: () => Date }).toDate().toISOString()).toBe('2027-02-01T00:00:00.000Z');
+
+        const putEmpty = makeRes();
+        await handler(makeReq('PUT', '/api/rest?type=maintenance&id=m1', { userId: 'victim' }), putEmpty);
+        expect(putEmpty.writeHead).toHaveBeenCalledWith(400, expect.anything());
+
+        const putBadId = makeRes();
+        await handler(makeReq('PUT', '/api/rest?type=maintenance&id=bad/id', { cost: 10 }), putBadId);
+        expect(putBadId.writeHead).toHaveBeenCalledWith(400, expect.anything());
+
+        const putForeignVehicle = makeRes();
+        await handler(makeReq('PUT', '/api/rest?type=maintenance&id=m1', { vehicleId: 'foreignVeh' }), putForeignVehicle);
+        expect(putForeignVehicle.writeHead).toHaveBeenCalledWith(400, expect.anything());
+
+        const putForeignDoc = makeRes();
+        await handler(makeReq('PUT', '/api/rest?type=maintenance&id=foreignLog', { cost: 10 }), putForeignDoc);
+        expect(putForeignDoc.writeHead).toHaveBeenCalledWith(404, expect.anything());
+
+        const putMissingDoc = makeRes();
+        await handler(makeReq('PUT', '/api/rest?type=maintenance&id=nope', { cost: 10 }), putMissingDoc);
+        expect(putMissingDoc.writeHead).toHaveBeenCalledWith(404, expect.anything());
+
+        // DELETE own doc, 404 on wrong-owner/missing, 400 on invalid id
+        const delForeign = makeRes();
+        await handler(makeReq('DELETE', '/api/rest?type=maintenance&id=foreignLog'), delForeign);
+        expect(delForeign.writeHead).toHaveBeenCalledWith(404, expect.anything());
+
+        const delMissing = makeRes();
+        await handler(makeReq('DELETE', '/api/rest?type=maintenance&id=nope'), delMissing);
+        expect(delMissing.writeHead).toHaveBeenCalledWith(404, expect.anything());
+
+        const delBadId = makeRes();
+        await handler(makeReq('DELETE', '/api/rest?type=maintenance&id=bad/id'), delBadId);
+        expect(delBadId.writeHead).toHaveBeenCalledWith(400, expect.anything());
+
+        const delOk = makeRes();
+        await handler(makeReq('DELETE', '/api/rest?type=maintenance&id=m1'), delOk);
+        expect(delOk.writeHead).toHaveBeenCalledWith(200, expect.anything());
+        expect(deletedDocs).toEqual(['maintenanceLogs/m1']);
+      });
+
+      it('evaluates maintenance_reminders across fuelLogs and maintenanceLogs odometers and filters by vehicleId', async () => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(new Date('2026-12-15T12:00:00Z'));
+
+        await scopesOnly(['read:vehicles']);
+        const { getAdminDb } = await import('../../src/mcp/firebase-admin.js');
+        const ts = (iso: string) => ({ toMillis: () => new Date(iso).getTime(), toDate: () => new Date(iso) });
+        const { db } = setupFakeDb({
+          logs: {
+            f1: { userId: 'user123', vehicleId: 'v1', odometerKm: 60500, timestamp: ts('2026-12-10T10:00:00Z') },
+          },
+          maintenanceLogs: {
+            mOverdue: {
+              userId: 'user123',
+              vehicleId: 'v1',
+              category: 'oil_change',
+              title: 'Oil & Filter',
+              cost: 90,
+              odometerKm: 50000,
+              nextDueOdometerKm: 60000,
+              timestamp: ts('2026-06-01T10:00:00Z'),
+            },
+            mDueSoon: {
+              userId: 'user123',
+              vehicleId: 'v2',
+              category: 'inspection',
+              title: 'NCT Inspection',
+              cost: 55,
+              nextDueDate: ts('2026-12-25T12:00:00Z'),
+              timestamp: ts('2026-01-01T10:00:00Z'),
+            },
+            mUpcoming: {
+              userId: 'user123',
+              vehicleId: 'v1',
+              category: 'tyres',
+              title: 'Tyre Rotation',
+              cost: 40,
+              odometerKm: 60100,
+              nextDueOdometerKm: 65000,
+              timestamp: ts('2026-12-01T10:00:00Z'),
+            },
+          },
+        });
+        vi.mocked(getAdminDb).mockReturnValue(db as never);
+
+        const resAll = makeRes();
+        await handler(makeReq('GET', '/api/rest?type=maintenance_reminders'), resAll);
+        expect(resAll.writeHead).toHaveBeenCalledWith(200, expect.anything());
+        const allBody = JSON.parse(vi.mocked(resAll.end).mock.calls[0][0] as string);
+        expect(allBody.count).toBe(3);
+        expect(allBody.reminders.map((r: { recordId: string; status: string; kmRemaining: number | null; daysRemaining: number | null }) => ({
+          recordId: r.recordId,
+          status: r.status,
+          kmRemaining: r.kmRemaining,
+          daysRemaining: r.daysRemaining,
+        }))).toEqual([
+          { recordId: 'mOverdue', status: 'overdue', kmRemaining: -500, daysRemaining: null },
+          { recordId: 'mDueSoon', status: 'due_soon', kmRemaining: null, daysRemaining: 10 },
+          { recordId: 'mUpcoming', status: 'upcoming', kmRemaining: 4500, daysRemaining: null },
+        ]);
+
+        const resVeh = makeRes();
+        await handler(makeReq('GET', '/api/rest?type=maintenance_reminders&vehicleId=v2'), resVeh);
+        expect(resVeh.writeHead).toHaveBeenCalledWith(200, expect.anything());
+        const vehBody = JSON.parse(vi.mocked(resVeh.end).mock.calls[0][0] as string);
+        expect(vehBody.count).toBe(1);
+        expect(vehBody.reminders[0].recordId).toBe('mDueSoon');
+      });
+
+      it('bounds fractional limit=0.5 to DEFAULT_LIST_LIMIT (100) rather than 0', async () => {
+        expect(parseLimit('0.5')).toBe(DEFAULT_LIST_LIMIT);
+
+        await scopesOnly(['read:vehicles']);
+        const { getAdminDb } = await import('../../src/mcp/firebase-admin.js');
+        const ts = (iso: string) => ({ toMillis: () => new Date(iso).getTime(), toDate: () => new Date(iso) });
+        const { db, limitCalls } = setupFakeDb({
+          maintenanceLogs: {
+            m1: { userId: 'user123', vehicleId: 'v1', category: 'oil_change', title: 'Oil', cost: 80, timestamp: ts('2026-06-01T10:00:00Z') },
+          },
+        });
+        vi.mocked(getAdminDb).mockReturnValue(db as never);
+
+        const res = makeRes();
+        await handler(makeReq('GET', '/api/rest?type=maintenance&limit=0.5'), res);
+        expect(res.writeHead).toHaveBeenCalledWith(200, expect.anything());
+        expect(limitCalls).toEqual([{ col: 'maintenanceLogs', limit: DEFAULT_LIST_LIMIT }]);
+        const body = JSON.parse(vi.mocked(res.end).mock.calls[0][0] as string);
+        expect(body.maintenance).toHaveLength(1);
+      });
+
+      it('rejects out-of-range Firestore Timestamp dates with 400 and accepts boundary dates', async () => {
+        await scopesOnly(['read:logs', 'write:logs', 'write:vehicles']);
+        const { getAdminDb } = await import('../../src/mcp/firebase-admin.js');
+        const { db, addedMaintenance, addedLogs } = setupFakeDb({
+          profile: { homeCurrency: 'EUR' },
+          vehicles: { v1: { userId: 'user123', name: 'Corolla' } },
+        });
+        vi.mocked(getAdminDb).mockReturnValue(db as never);
+
+        for (const badDate of [
+          '10000-01-01T00:00:00Z',
+          '+010000-01-01T00:00:00Z',
+          '10000-01-01',
+          '0000-12-31T23:59:59Z',
+        ]) {
+          const resMaint = makeRes();
+          await handler(
+            makeReq('POST', '/api/rest?type=maintenance', {
+              vehicleId: 'v1',
+              category: 'oil_change',
+              title: 'Oil',
+              cost: 50,
+              nextDueDate: badDate,
+            }),
+            resMaint,
+          );
+          expect(resMaint.writeHead).toHaveBeenCalledWith(400, expect.anything());
+
+          const resLog = makeRes();
+          await handler(
+            makeReq('POST', '/api/rest?type=logs', {
+              brand: 'Shell',
+              cost: 50,
+              distanceKm: 400,
+              fuelAmountLiters: 30,
+              timestamp: badDate,
+            }),
+            resLog,
+          );
+          expect(resLog.writeHead).toHaveBeenCalledWith(400, expect.anything());
+
+          const resAnalytics = makeRes();
+          await handler(makeReq('GET', `/api/rest?type=analytics&startDate=${encodeURIComponent(badDate)}`), resAnalytics);
+          expect(resAnalytics.writeHead).toHaveBeenCalledWith(400, expect.anything());
+        }
+        expect(addedMaintenance).toHaveLength(0);
+        expect(addedLogs).toHaveLength(0);
+
+        const resBoundary = makeRes();
+        await handler(
+          makeReq('POST', '/api/rest?type=maintenance', {
+            vehicleId: 'v1',
+            category: 'oil_change',
+            title: 'Boundary service',
+            cost: 50,
+            timestamp: '0001-01-01T00:00:00Z',
+            nextDueDate: '9999-12-31T23:59:59.999Z',
+          }),
+          resBoundary,
+        );
+        expect(resBoundary.writeHead).toHaveBeenCalledWith(201, expect.anything());
+      });
+
+      it('rejects whitespace-padded and __reserved__ doc IDs with 400', async () => {
+        await scopesOnly(['write:vehicles']);
+        const { getAdminDb } = await import('../../src/mcp/firebase-admin.js');
+        const { db, updatedDocs, deletedDocs, addedMaintenance } = setupFakeDb({
+          vehicles: { v1: { userId: 'user123' } },
+          maintenanceLogs: { m1: { userId: 'user123', vehicleId: 'v1' } },
+        });
+        vi.mocked(getAdminDb).mockReturnValue(db as never);
+
+        for (const badId of [' m1 ', '__name__', '__reserved__', '.', '..']) {
+          const encoded = encodeURIComponent(badId);
+          const putRes = makeRes();
+          await handler(makeReq('PUT', `/api/rest?type=maintenance&id=${encoded}`, { cost: 10 }), putRes);
+          expect(putRes.writeHead).toHaveBeenCalledWith(400, expect.anything());
+
+          const delRes = makeRes();
+          await handler(makeReq('DELETE', `/api/rest?type=maintenance&id=${encoded}`), delRes);
+          expect(delRes.writeHead).toHaveBeenCalledWith(400, expect.anything());
+        }
+
+        const postRes = makeRes();
+        await handler(
+          makeReq('POST', '/api/rest?type=maintenance', {
+            vehicleId: ' __reserved__ ',
+            category: 'oil_change',
+            title: 'Oil',
+            cost: 40,
+          }),
+          postRes,
+        );
+        expect(postRes.writeHead).toHaveBeenCalledWith(400, expect.anything());
+        expect(updatedDocs).toHaveLength(0);
+        expect(deletedDocs).toHaveLength(0);
+        expect(addedMaintenance).toHaveLength(0);
+      });
+
+      it('returns 409 when deleting a vehicle that has maintenanceLogs and 200 when clean', async () => {
+        await scopesOnly(['write:vehicles']);
+        const { getAdminDb } = await import('../../src/mcp/firebase-admin.js');
+        const { db, deletedDocs } = setupFakeDb({
+          vehicles: {
+            vMaintOnly: { userId: 'user123', name: 'MaintCar' },
+            vClean: { userId: 'user123', name: 'CleanCar' },
+          },
+          maintenanceLogs: {
+            m1: { userId: 'user123', vehicleId: 'vMaintOnly', cost: 100 },
+          },
+        });
+        vi.mocked(getAdminDb).mockReturnValue(db as never);
+
+        const resBlocked = makeRes();
+        await handler(makeReq('DELETE', '/api/rest?type=vehicles&id=vMaintOnly'), resBlocked);
+        expect(resBlocked.writeHead).toHaveBeenCalledWith(409, expect.anything());
+        expect(resBlocked.end).toHaveBeenCalledWith(expect.stringContaining('1 maintenance log'));
+        expect(deletedDocs).toHaveLength(0);
+
+        const resOk = makeRes();
+        await handler(makeReq('DELETE', '/api/rest?type=vehicles&id=vClean'), resOk);
+        expect(resOk.writeHead).toHaveBeenCalledWith(200, expect.anything());
+        expect(deletedDocs).toEqual(['vehicles/vClean']);
+      });
+
+      it('reads maintenanceLogs only once and scopes fuelLogs by vehicleId on maintenance_reminders', async () => {
+        await scopesOnly(['read:vehicles']);
+        const { getAdminDb } = await import('../../src/mcp/firebase-admin.js');
+        const ts = (iso: string) => ({ toMillis: () => new Date(iso).getTime(), toDate: () => new Date(iso) });
+        const { db, queryCalls } = setupFakeDb({
+          logs: {
+            f1: { userId: 'user123', vehicleId: 'v1', odometerKm: 55000, timestamp: ts('2026-12-01T10:00:00Z') },
+          },
+          maintenanceLogs: {
+            m1: {
+              userId: 'user123',
+              vehicleId: 'v1',
+              category: 'oil_change',
+              title: 'Oil',
+              cost: 80,
+              nextDueOdometerKm: 60000,
+              timestamp: ts('2026-10-01T10:00:00Z'),
+            },
+          },
+        });
+        vi.mocked(getAdminDb).mockReturnValue(db as never);
+
+        const res = makeRes();
+        await handler(makeReq('GET', '/api/rest?type=maintenance_reminders&vehicleId=v1'), res);
+        expect(res.writeHead).toHaveBeenCalledWith(200, expect.anything());
+
+        const maintCalls = queryCalls.filter((c) => c.col === 'maintenanceLogs');
+        const fuelCalls = queryCalls.filter((c) => c.col === 'fuelLogs');
+        expect(maintCalls).toHaveLength(1);
+        expect(fuelCalls).toHaveLength(1);
+        expect(fuelCalls[0].filters).toContainEqual(['vehicleId', '==', 'v1']);
       });
     });
   });

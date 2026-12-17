@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.9.0](https://github.com/Irishsmurf/fuelog/compare/v2.8.0...v2.9.0) (2026-12-17)
+
+
+### Features
+
+* **maintenance:** add upkeep/accessories categories, location and provider URL ([31073c7](https://github.com/Irishsmurf/fuelog/commit/31073c7225133a41b5a6a287fe9d838fd5fae386))
+* **service:** unify Fuel/Service logging and promote Service to primary nav ([512358e](https://github.com/Irishsmurf/fuelog/commit/512358ea7b6d1a3a4f23b0d7ec003b2585c46161))
+* **tco:** replace cost-per-distance with yearly, quarterly and monthly ownership costs ([3df0450](https://github.com/Irishsmurf/fuelog/commit/3df045030f63b3fd58214470323760a893ef8d4b))
+
 ## [2.8.0](https://github.com/Irishsmurf/fuelog/compare/v2.7.0...v2.8.0) (2026-12-17)
 
 

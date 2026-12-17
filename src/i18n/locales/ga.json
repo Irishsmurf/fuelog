@@ -88,7 +88,8 @@
       "fillType": "Líonadh",
       "fillType_full": "Umar lán",
       "fillType_partial": "Páirteach",
-      "missedPrevious": "Níor logáil mé líonadh roimh an gceann seo"
+      "missedPrevious": "Níor logáil mé líonadh roimh an gceann seo",
+      "repeatLast": "Athdhéan an ceann deireanach: {{brand}}"
     },
     "sanityPreview": {
       "unitPrice": "{{symbol}}{{price}}/L",
@@ -133,6 +134,9 @@
       "none": "Gan suíomh fós – socraigh ar an léarscáil é.",
       "autoOnSave": "Aimsítear GPS go huathoibríoch ar shábháil",
       "detectNow": "Aimsigh anois"
+    },
+    "ai": {
+      "mismatchWarning": "Tabhair faoi deara: ní hionann lítear × praghas aonaid ({{computed}}) agus an t-iomlán ({{total}}). Seiceáil na huimhreacha arís le do thoil."
     },
     "viewInHistory": "Féach sa Stair"
   },
@@ -315,6 +319,13 @@
   },
   "profile": {
     "appPreferences": "Roghanna an Aip",
+    "appearance": {
+      "label": "Cuma",
+      "desc": "Roghnaigh téama geal, dorcha, nó lean téama do ghléis.",
+      "system": "Córas",
+      "light": "Geal",
+      "dark": "Dorcha"
+    },
     "homeCurrency": "Airgeadra Baile",
     "homeCurrencyDesc": "Socraigh d'airgeadra príomhúil do gach iontráil breosla agus anailísíocht achoimre.",
     "monthlyBudget": "Buiséad Míosúil",
@@ -399,7 +410,9 @@
     "extractionFailed": "Theip ar shonraí a eastóscadh ón admháil.",
     "autoFilled": "Réimsí uathlíonta ón admháil!",
     "date": "Dáta",
-    "location": "Suíomh"
+    "location": "Suíomh",
+    "currency": "Airgeadra",
+    "unitPrice": "Praghas Aonaid"
   },
   "import": {
     "title": "Iompórtáil Logaí Breosla",

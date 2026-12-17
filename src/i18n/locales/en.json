@@ -88,7 +88,8 @@
       "fillType": "Fill",
       "fillType_full": "Full tank",
       "fillType_partial": "Partial",
-      "missedPrevious": "I missed logging a fill-up before this one"
+      "missedPrevious": "I missed logging a fill-up before this one",
+      "repeatLast": "Repeat last: {{brand}}"
     },
     "sanityPreview": {
       "unitPrice": "{{symbol}}{{price}}/L",
@@ -133,6 +134,9 @@
       "none": "No location yet — adjust on map to set one.",
       "autoOnSave": "GPS auto-detected on save",
       "detectNow": "Detect now"
+    },
+    "ai": {
+      "mismatchWarning": "Heads up: litres × unit price ({{computed}}) differs from total ({{total}}). Please double-check the numbers."
     },
     "viewInHistory": "View in History"
   },
@@ -315,6 +319,13 @@
   },
   "profile": {
     "appPreferences": "App Preferences",
+    "appearance": {
+      "label": "Appearance",
+      "desc": "Choose light, dark, or follow your device theme.",
+      "system": "System",
+      "light": "Light",
+      "dark": "Dark"
+    },
     "homeCurrency": "Home Currency",
     "homeCurrencyDesc": "Set your primary currency for all fuel logs and summary analytics.",
     "monthlyBudget": "Monthly Budget",
@@ -399,7 +410,9 @@
     "extractionFailed": "Failed to extract data from receipt.",
     "autoFilled": "Fields auto-filled from receipt!",
     "date": "Date",
-    "location": "Location"
+    "location": "Location",
+    "currency": "Currency",
+    "unitPrice": "Unit Price"
   },
   "import": {
     "title": "Import Fuel Logs",

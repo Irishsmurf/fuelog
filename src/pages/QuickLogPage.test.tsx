@@ -2,7 +2,7 @@ import { render, renderHook, screen, waitFor, fireEvent, act } from '@testing-li
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { addDoc } from 'firebase/firestore';
-import { addLog, fetchRecentBrands } from '../data/logs';
+import { addLog, fetchLastBrand, fetchRecentBrands } from '../data/logs';
 import { addVehicle } from '../data/vehicles';
 import { fetchExchangeRate } from '../utils/currencyApi';
 import { getLastOdometerReading, getNextOdometerReading, getOrCreateStation, fetchVehicles } from '../firebase/firestoreService';
@@ -29,6 +29,12 @@ const mockT = (key: string, opts?: Record<string, unknown>) => {
   }
   if (key === 'quickLog.sanityPreview.efficiency' && opts) {
     return `${opts.value ?? ''} ${opts.unit ?? ''}`;
+  }
+  if (key === 'quickLog.ai.mismatchWarning' && opts) {
+    return `quickLog.ai.mismatchWarning:${opts.computed ?? ''}:${opts.total ?? ''}`;
+  }
+  if (key === 'quickLog.fields.repeatLast' && opts) {
+    return `quickLog.fields.repeatLast:${opts.brand ?? ''}`;
   }
   const template = opts && 'defaultValue' in opts ? (opts.defaultValue as string) : key;
   if (!opts) return template;
@@ -59,6 +65,7 @@ vi.mock('../data/logs', async (importOriginal) => {
     ...actual,
     addLog: vi.fn(),
     fetchRecentBrands: vi.fn().mockResolvedValue([]),
+    fetchLastBrand: vi.fn().mockResolvedValue(null),
   };
 });
 
@@ -127,6 +134,7 @@ describe('QuickLogPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(addLog).mockResolvedValue({ savedOffline: false });
+    vi.mocked(fetchLastBrand).mockResolvedValue(null);
     vi.mocked(addVehicle).mockResolvedValue();
     vi.mocked(getLastOdometerReading).mockResolvedValue(null);
     vi.mocked(getNextOdometerReading).mockResolvedValue(null);
@@ -1107,5 +1115,105 @@ describe('QuickLogPage', () => {
     } finally {
       window.history.replaceState({}, '', originalUrl);
     }
+  });
+
+  it('shows 1-tap Repeat Last brand pill with canonical spelling, fills brand on click, and hides once typed', async () => {
+    vi.mocked(fetchRecentBrands).mockResolvedValue(['Circle K', 'Shell']);
+    vi.mocked(fetchLastBrand).mockResolvedValue('circle-k');
+
+    renderPage();
+
+    const pill = await screen.findByRole('button', { name: 'quickLog.fields.repeatLast:Circle K' });
+    expect(pill).toBeInTheDocument();
+
+    fireEvent.click(pill);
+
+    const brandInput = screen.getByLabelText(/quickLog\.fields\.fillingStation/) as HTMLInputElement;
+    expect(brandInput.value).toBe('Circle K');
+    expect(screen.queryByRole('button', { name: /quickLog\.fields\.repeatLast/ })).not.toBeInTheDocument();
+
+    fireEvent.change(brandInput, { target: { value: '' } });
+    expect(await screen.findByRole('button', { name: 'quickLog.fields.repeatLast:Circle K' })).toBeInTheDocument();
+
+    fireEvent.change(brandInput, { target: { value: 'Maxol' } });
+    expect(screen.queryByRole('button', { name: /quickLog\.fields\.repeatLast/ })).not.toBeInTheDocument();
+  });
+
+  it('shows an amber cross-check warning when receipt total and litres * unitPrice differ by >5%', async () => {
+    vi.mocked(extractDataFromReceipt).mockResolvedValue({
+      cost: 60,
+      fuelAmountLiters: 25,
+      brand: 'Shell',
+      purchaseDate: null,
+      purchaseTime: null,
+      address: null,
+      currency: 'EUR',
+      unitPrice: 1.8,
+    });
+
+    renderPage();
+    await waitFor(() => expect(screen.getByLabelText('quickLog.fields.totalCost')).toBeInTheDocument());
+
+    const file = new File(['mock'], 'receipt.jpg', { type: 'image/jpeg' });
+    fireEvent.change(document.querySelector('input[type="file"]') as HTMLInputElement, { target: { files: [file] } });
+    fireEvent.click(await screen.findByRole('button', { name: 'receipt.autoFillWithAI' }));
+
+    const warning = await screen.findByRole('status');
+    expect(warning).toHaveTextContent('quickLog.ai.mismatchWarning:45.00:60.00');
+  });
+
+  it('does not show cross-check warning when receipt total matches litres * unitPrice within 5%', async () => {
+    vi.mocked(extractDataFromReceipt).mockResolvedValue({
+      cost: 50,
+      fuelAmountLiters: 28,
+      brand: 'Shell',
+      purchaseDate: null,
+      purchaseTime: null,
+      address: null,
+      currency: 'EUR',
+      unitPrice: 1.79,
+    });
+
+    renderPage();
+    await waitFor(() => expect(screen.getByLabelText('quickLog.fields.totalCost')).toBeInTheDocument());
+
+    const file = new File(['mock'], 'receipt.jpg', { type: 'image/jpeg' });
+    fireEvent.change(document.querySelector('input[type="file"]') as HTMLInputElement, { target: { files: [file] } });
+    fireEvent.click(await screen.findByRole('button', { name: 'receipt.autoFillWithAI' }));
+
+    await screen.findByRole('button', { name: 'receipt.useValues' });
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  it('auto-selects currency and fetches exchange rate when confirming a foreign-currency receipt', async () => {
+    vi.mocked(fetchExchangeRate).mockResolvedValue(0.92);
+    vi.mocked(extractDataFromReceipt).mockResolvedValue({
+      cost: 45,
+      fuelAmountLiters: 30,
+      brand: 'Shell',
+      purchaseDate: '2026-06-20',
+      purchaseTime: '14:30',
+      address: null,
+      currency: 'usd',
+      unitPrice: 1.5,
+    });
+
+    renderPage();
+    await waitFor(() => expect(screen.getByLabelText('quickLog.fields.currency')).toBeInTheDocument());
+
+    const file = new File(['mock'], 'receipt.jpg', { type: 'image/jpeg' });
+    fireEvent.change(document.querySelector('input[type="file"]') as HTMLInputElement, { target: { files: [file] } });
+    fireEvent.click(await screen.findByRole('button', { name: 'receipt.autoFillWithAI' }));
+
+    const currencyRow = (await screen.findByText(/receipt\.currency/)).closest('li');
+    expect(currencyRow).toHaveTextContent('receipt.currency: usd');
+    expect(screen.getByText(/receipt\.unitPrice/).closest('li')).toHaveTextContent('receipt.unitPrice: 1.5');
+
+    fireEvent.click(screen.getByRole('button', { name: 'receipt.useValues' }));
+
+    const currencySelect = screen.getByLabelText('quickLog.fields.currency') as HTMLSelectElement;
+    expect(currencySelect.value).toBe('USD');
+    await waitFor(() => expect(fetchExchangeRate).toHaveBeenCalledWith(expect.any(Date), 'USD', 'EUR'));
+    await waitFor(() => expect((screen.getByLabelText(/quickLog.fields.exchangeRate/) as HTMLInputElement).value).toBe('0.92'));
   });
 });

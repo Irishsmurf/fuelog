@@ -88,7 +88,8 @@
       "fillType": "Fylling",
       "fillType_full": "Full tank",
       "fillType_partial": "Delvis",
-      "missedPrevious": "Jeg glemte å loggføre en fylling før denne"
+      "missedPrevious": "Jeg glemte å loggføre en fylling før denne",
+      "repeatLast": "Gjenta forrige: {{brand}}"
     },
     "sanityPreview": {
       "unitPrice": "{{symbol}}{{price}}/L",
@@ -133,6 +134,9 @@
       "none": "Ingen plassering ennå – angi den på kartet.",
       "autoOnSave": "GPS oppdages automatisk ved lagring",
       "detectNow": "Finn nå"
+    },
+    "ai": {
+      "mismatchWarning": "Obs: liter × enhetspris ({{computed}}) avviker fra totalen ({{total}}). Vennligst dobbeltsjekk tallene."
     },
     "viewInHistory": "Vis i historikk"
   },
@@ -315,6 +319,13 @@
   },
   "profile": {
     "appPreferences": "App-innstillinger",
+    "appearance": {
+      "label": "Utseende",
+      "desc": "Velg lyst, mørkt, eller følg enhetens tema.",
+      "system": "System",
+      "light": "Lyst",
+      "dark": "Mørkt"
+    },
     "homeCurrency": "Hjemmevaluta",
     "homeCurrencyDesc": "Sett din primære valuta for alle drivstofflogger og sammendragsanalyse.",
     "monthlyBudget": "Månedsbudsjett",
@@ -399,7 +410,9 @@
     "extractionFailed": "Kunne ikke hente data fra kvittering.",
     "autoFilled": "Felt fylt ut automatisk fra kvittering!",
     "date": "Dato",
-    "location": "Sted"
+    "location": "Sted",
+    "currency": "Valuta",
+    "unitPrice": "Enhetspris"
   },
   "import": {
     "title": "Importer drivstofflogger",

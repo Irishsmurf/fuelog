@@ -88,7 +88,8 @@
       "fillType": "Tankkaus",
       "fillType_full": "Täysi tankki",
       "fillType_partial": "Osittainen",
-      "missedPrevious": "Unohdin kirjata tätä edeltävän tankkauksen"
+      "missedPrevious": "Unohdin kirjata tätä edeltävän tankkauksen",
+      "repeatLast": "Toista viimeisin: {{brand}}"
     },
     "sanityPreview": {
       "unitPrice": "{{symbol}}{{price}}/L",
@@ -133,6 +134,9 @@
       "none": "Ei sijaintia vielä – aseta se kartalla.",
       "autoOnSave": "GPS tunnistetaan automaattisesti tallennettaessa",
       "detectNow": "Tunnista nyt"
+    },
+    "ai": {
+      "mismatchWarning": "Huomio: litrat × yksikköhinta ({{computed}}) eroaa loppusummasta ({{total}}). Tarkista luvut."
     },
     "viewInHistory": "Näytä historiassa"
   },
@@ -315,6 +319,13 @@
   },
   "profile": {
     "appPreferences": "Sovelluksen asetukset",
+    "appearance": {
+      "label": "Ulkoasu",
+      "desc": "Valitse vaalea, tumma tai laitteen teeman mukainen tila.",
+      "system": "Järjestelmä",
+      "light": "Vaalea",
+      "dark": "Tumma"
+    },
     "homeCurrency": "Kotivaluutta",
     "homeCurrencyDesc": "Aseta ensisijainen valuuttasi kaikille lokeille ja yhteenvedoille.",
     "monthlyBudget": "Kuukausibudjetti",
@@ -399,7 +410,9 @@
     "extractionFailed": "Tietojen haku kuitista epäonnistui.",
     "autoFilled": "Kentät täytetty kuitista!",
     "date": "Päivämäärä",
-    "location": "Sijainti"
+    "location": "Sijainti",
+    "currency": "Valuutta",
+    "unitPrice": "Yksikköhinta"
   },
   "import": {
     "title": "Tuo tankkauslokeja",

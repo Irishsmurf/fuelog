@@ -1,5 +1,5 @@
 import React from 'react';
-import { Sparkles } from 'lucide-react';
+import { AlertTriangle, Sparkles } from 'lucide-react';
 import ImageUpload from './ImageUpload';
 import { ReceiptData } from '../utils/gemini';
 import { useTranslation } from 'react-i18next';
@@ -26,6 +26,17 @@ const ReceiptAISection: React.FC<ReceiptAISectionProps> = ({
   handleCancelExtraction,
 }) => {
   const { t } = useTranslation();
+
+  const cost = extractedData?.cost;
+  const fuelAmountLiters = extractedData?.fuelAmountLiters;
+  const unitPrice = extractedData?.unitPrice;
+  const expectedTotal =
+    typeof cost === 'number' && Number.isFinite(cost) && cost > 0 &&
+    typeof fuelAmountLiters === 'number' && Number.isFinite(fuelAmountLiters) && fuelAmountLiters > 0 &&
+    typeof unitPrice === 'number' && Number.isFinite(unitPrice) && unitPrice > 0
+      ? fuelAmountLiters * unitPrice
+      : null;
+  const hasMismatch = expectedTotal !== null && Math.abs(cost! - expectedTotal) / cost! > 0.05;
 
   return (
     <div className="border-[1.5px] border-dashed border-gray-300 dark:border-gray-700 bg-brand-primary/[0.04] p-3.5 sm:p-4 rounded-xl space-y-3">
@@ -70,7 +81,27 @@ const ReceiptAISection: React.FC<ReceiptAISectionProps> = ({
                 <li><span className="font-medium">{t('receipt.brand')}:</span> {extractedData.brand !== null ? extractedData.brand : t('receipt.notFound')}</li>
                 <li><span className="font-medium">{t('receipt.date', { defaultValue: 'Date' })}:</span> {extractedData.purchaseDate !== null ? `${extractedData.purchaseDate}${extractedData.purchaseTime ? ` ${extractedData.purchaseTime}` : ''}` : t('receipt.notFound')}</li>
                 <li><span className="font-medium">{t('receipt.location', { defaultValue: 'Location' })}:</span> {extractedData.address !== null ? extractedData.address : t('receipt.notFound')}</li>
+                {extractedData.currency != null && (
+                  <li><span className="font-medium">{t('receipt.currency')}:</span> {extractedData.currency}</li>
+                )}
+                {extractedData.unitPrice != null && (
+                  <li><span className="font-medium">{t('receipt.unitPrice')}:</span> {extractedData.unitPrice}</li>
+                )}
               </ul>
+              {hasMismatch && expectedTotal !== null && (
+                <div
+                  role="status"
+                  className="mb-3 flex items-start gap-2 rounded-lg border px-3 py-2 text-xs font-medium bg-amber-100/80 text-amber-800 border-amber-300 dark:bg-amber-950/50 dark:text-amber-200 dark:border-amber-700/60"
+                >
+                  <AlertTriangle size={15} className="shrink-0 mt-0.5" aria-hidden="true" />
+                  <span>
+                    {t('quickLog.ai.mismatchWarning', {
+                      computed: expectedTotal.toFixed(2),
+                      total: extractedData.cost!.toFixed(2),
+                    })}
+                  </span>
+                </div>
+              )}
               <div className="flex gap-2">
                 <button
                   type="button"

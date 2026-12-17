@@ -13,6 +13,7 @@ export const logKeys = {
   userStations: (uid: string | undefined, logCount: number, stationIdsKey: string) =>
     ['logs', uid, 'userStations', logCount, stationIdsKey] as const,
   recentBrands: (uid: string | undefined) => ['logs', uid, 'recentBrands'] as const,
+  lastBrand: (uid: string | undefined) => ['logs', uid, 'lastBrand'] as const,
   lastOdometer: (uid: string | undefined, vehicleId: string, beforeMs: number) =>
     ['logs', uid, 'lastOdometer', vehicleId, beforeMs] as const,
   nextOdometer: (uid: string | undefined, vehicleId: string, afterMs: number) =>

@@ -120,6 +120,29 @@ describe('gemini utility', () => {
     }));
   });
 
+  it('passes through optional currency and unitPrice fields from the extraction API', async () => {
+    const payload = {
+      cost: 50,
+      fuelAmountLiters: 25,
+      brand: 'Shell',
+      purchaseDate: '2026-10-01',
+      purchaseTime: '09:15',
+      address: '1 Main St',
+      currency: 'GBP',
+      unitPrice: 1.99,
+    };
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: () => Promise.resolve(payload),
+    }) as unknown as typeof fetch;
+
+    const gemini = await import('./gemini');
+    const mockFile = new File(['mock content'], 'test.png', { type: 'image/png' });
+    const result = await gemini.extractDataFromReceipt(mockFile);
+
+    expect(result).toEqual(payload);
+  });
+
   it('throws when the API returns an error', async () => {
     globalThis.fetch = vi.fn().mockResolvedValue({
       ok: false,

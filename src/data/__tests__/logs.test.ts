@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { getDocs, startAfter, where, limit } from 'firebase/firestore';
-import { fetchLogsPage, fetchAllLogs, fetchRecentBrands, logQueryConstraints, MAX_EXPORT_LOGS } from '../logs';
+import { fetchLogsPage, fetchAllLogs, fetchLastBrand, fetchRecentBrands, logQueryConstraints, MAX_EXPORT_LOGS } from '../logs';
 
 vi.mock('../../firebase/config', () => ({ db: {} }));
 vi.mock('@sentry/react', () => ({ captureMessage: vi.fn() }));
@@ -161,5 +161,28 @@ describe('fetchRecentBrands', () => {
     makeLogs(7, i => ['CIRCLE K', 'Shell', 'Circle K', 'Circle K', 'Applegreen', 'Circle K', 'Unknown'][i]);
     const brands = await fetchRecentBrands('u1', 200);
     expect(brands).toEqual(['Applegreen', 'Circle K', 'Shell']);
+  });
+});
+
+describe('fetchLastBrand', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it('skips Unknown and empty brands and returns the most recent real trimmed brand', async () => {
+    makeLogs(4, i => ['Unknown', '   ', '  Circle K  ', 'Shell'][i]);
+    const brand = await fetchLastBrand('u1');
+    expect(brand).toBe('Circle K');
+    expect(vi.mocked(limit)).toHaveBeenCalledWith(25);
+  });
+
+  it('returns null when no recent log has a real brand', async () => {
+    makeLogs(3, i => ['Unknown', '', 'unknown'][i]);
+    const brand = await fetchLastBrand('u1');
+    expect(brand).toBeNull();
+  });
+
+  it('returns null when the user has no logs', async () => {
+    store.docs = [];
+    const brand = await fetchLastBrand('u1');
+    expect(brand).toBeNull();
   });
 });

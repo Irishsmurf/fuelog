@@ -8,6 +8,8 @@ export interface ReceiptData {
   purchaseDate: string | null; // ISO date "YYYY-MM-DD" as printed on the receipt
   purchaseTime: string | null; // 24-hour time "HH:MM" as printed on the receipt
   address: string | null;      // Station address/location, used to geocode a default map pin
+  currency?: string | null;    // 3-letter ISO 4217 currency code as printed on the receipt
+  unitPrice?: number | null;   // Price per litre as printed on the receipt
 }
 
 // Local `vercel dev` uses Express with a ~100KB body limit.

@@ -88,7 +88,8 @@
       "fillType": "給油",
       "fillType_full": "満タン",
       "fillType_partial": "部分給油",
-      "missedPrevious": "この前の給油を記録し忘れました"
+      "missedPrevious": "この前の給油を記録し忘れました",
+      "repeatLast": "前回を繰り返す: {{brand}}"
     },
     "sanityPreview": {
       "unitPrice": "{{symbol}}{{price}}/L",
@@ -133,6 +134,9 @@
       "none": "場所が未設定です。地図で設定してください。",
       "autoOnSave": "保存時にGPSで自動検出",
       "detectNow": "今すぐ検出"
+    },
+    "ai": {
+      "mismatchWarning": "注意：リットル × 単価 ({{computed}}) が合計 ({{total}}) と異なります。数値をもう一度ご確認ください。"
     },
     "viewInHistory": "履歴で見る"
   },
@@ -315,6 +319,13 @@
   },
   "profile": {
     "appPreferences": "アプリ設定",
+    "appearance": {
+      "label": "外観",
+      "desc": "ライト、ダーク、またはデバイスのテーマを選択します。",
+      "system": "システム",
+      "light": "ライト",
+      "dark": "ダーク"
+    },
     "homeCurrency": "ホーム通貨",
     "homeCurrencyDesc": "すべての燃料記録と分析のための主要通貨を設定します。",
     "monthlyBudget": "月間予算",
@@ -399,7 +410,9 @@
     "extractionFailed": "レシートからのデータ抽出に失敗しました。",
     "autoFilled": "レシートからフィールドが自動入力されました！",
     "date": "日付",
-    "location": "場所"
+    "location": "場所",
+    "currency": "通貨",
+    "unitPrice": "単価"
   },
   "import": {
     "title": "燃料記録をインポート",

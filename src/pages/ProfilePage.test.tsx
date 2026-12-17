@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { addVehicle, deleteVehicle, fetchVehicles, setDefaultVehicle, toggleArchiveVehicle } from '../data/vehicles';
 import type { DistanceUnit, EfficiencyUnit } from '@fuelog/core';
 import type { Vehicle } from '../utils/types';
+import type { ThemePreference } from '../context/ThemeContext';
 import ProfilePage from './ProfilePage';
 import { MemoryRouter } from 'react-router-dom';
 
@@ -27,6 +28,19 @@ let mockProfile: {
 
 vi.mock('../context/AuthContext', () => ({
   useAuth: () => ({ user: mockUser, profile: mockProfile, updateProfile: mockUpdateProfile }),
+}));
+
+let mockThemePreference: ThemePreference = 'system';
+const mockSetThemePreference = vi.fn();
+
+vi.mock('../context/ThemeContext', () => ({
+  useTheme: () => ({
+    theme: mockThemePreference === 'dark' ? 'dark' : 'light',
+    themePreference: mockThemePreference,
+    setThemePreference: mockSetThemePreference,
+    toggleTheme: vi.fn(),
+    setThemeExplicitly: vi.fn(),
+  }),
 }));
 
 let mockFCMState = { isEnabled: false, isLoading: false, permissionDenied: false };
@@ -59,6 +73,7 @@ const car = (over: Partial<Vehicle> = {}) =>
 beforeEach(() => {
   vi.clearAllMocks();
   mockProfile = { homeCurrency: 'EUR' };
+  mockThemePreference = 'system';
   mockFCMState = { isEnabled: false, isLoading: false, permissionDenied: false };
   vi.mocked(fetchVehicles).mockResolvedValue([]);
 });
@@ -241,5 +256,32 @@ describe('ProfilePage measurement units', () => {
 
     expect(effSelect.value).toBe('km/L');
     expect(distSelect.value).toBe('mi');
+  });
+});
+
+describe('ProfilePage appearance control', () => {
+  it('renders the 3-way Appearance segmented control and calls setThemePreference', async () => {
+    mockThemePreference = 'dark';
+    renderPage();
+
+    const group = await screen.findByRole('group', { name: 'profile.appearance.label' });
+    expect(group).toBeInTheDocument();
+
+    const systemBtn = screen.getByRole('button', { name: 'profile.appearance.system' });
+    const lightBtn = screen.getByRole('button', { name: 'profile.appearance.light' });
+    const darkBtn = screen.getByRole('button', { name: 'profile.appearance.dark' });
+
+    expect(systemBtn).toHaveAttribute('aria-pressed', 'false');
+    expect(lightBtn).toHaveAttribute('aria-pressed', 'false');
+    expect(darkBtn).toHaveAttribute('aria-pressed', 'true');
+
+    fireEvent.click(lightBtn);
+    expect(mockSetThemePreference).toHaveBeenCalledWith('light');
+
+    fireEvent.click(systemBtn);
+    expect(mockSetThemePreference).toHaveBeenCalledWith('system');
+
+    fireEvent.click(darkBtn);
+    expect(mockSetThemePreference).toHaveBeenCalledWith('dark');
   });
 });

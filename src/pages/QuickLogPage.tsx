@@ -69,13 +69,17 @@ function QuickLogPageInner({ initialVehicleId }: { initialVehicleId: string }): 
     return knownBrands.find((b) => normalizeBrandName(b) === normalizedRaw) ?? raw;
   }, [lastBrandQuery.data, knownBrands]);
   const fields = useQuickLogFields();
+  const [suppressAutoDistanceForOdo, setSuppressAutoDistanceForOdo] = useState<string | null>(null);
 
   // --- Odometer: closest earlier and later readings to derive distance & bracket readings ---
   const odometerQuery = useLastOdometerReading(uid, vehicleId, fields.loggedAtDate);
   const lastOdometerReading = vehicleId ? odometerQuery.data ?? null : null;
   const nextOdometerQuery = useNextOdometerReading(uid, vehicleId, fields.loggedAtDate);
   const nextOdometerReading = vehicleId ? nextOdometerQuery.data ?? null : null;
-  useOdometerDistance(fields, lastOdometerReading);
+  useOdometerDistance(fields, lastOdometerReading, {
+    suppressAutoDistanceForOdo,
+    clearSuppressAutoDistance: () => setSuppressAutoDistanceForOdo(null),
+  });
   // Report each failed lookup once (state adjusted during render, not in an effect).
   const [reportedOdometerError, setReportedOdometerError] = useState(0);
   const [reportedNextOdometerError, setReportedNextOdometerError] = useState(0);
@@ -125,12 +129,17 @@ function QuickLogPageInner({ initialVehicleId }: { initialVehicleId: string }): 
       fields.setFuelAmountLiters(parsed.fuelAmountLiters.toString());
       applied += 1;
     }
-    if (parsed.odometerKm != null) {
-      fields.setOdometerKm(parsed.odometerKm.toString());
+    const odoStr = parsed.odometerKm != null ? Math.round(parsed.odometerKm).toString() : null;
+    const distStr = parsed.distanceKm != null ? Number(parsed.distanceKm.toFixed(1)).toString() : null;
+    if (odoStr != null && distStr != null && odoStr !== fields.odometerKm) {
+      setSuppressAutoDistanceForOdo(odoStr);
+    }
+    if (odoStr != null) {
+      fields.setOdometerKm(odoStr);
       applied += 1;
     }
-    if (parsed.distanceKm != null) {
-      fields.setDistanceKm(parsed.distanceKm.toString());
+    if (distStr != null) {
+      fields.setDistanceKm(distStr);
       applied += 1;
     }
     if (parsed.brand != null) {

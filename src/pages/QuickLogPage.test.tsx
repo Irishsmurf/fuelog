@@ -1319,4 +1319,47 @@ describe('QuickLogPage', () => {
     expect(screen.getByRole('status')).toHaveTextContent('quickLog.quickParse.applied:4');
     expect(addLog).not.toHaveBeenCalled();
   });
+
+  it('preserves explicit QuickParseBar trip distance when prior odometer reading exists', async () => {
+    vi.mocked(getLastOdometerReading).mockResolvedValue(84000);
+
+    renderPage();
+
+    const parseInput = await screen.findByLabelText('quickLog.quickParse.label');
+    await waitFor(() => expect(getLastOdometerReading).toHaveBeenCalled());
+
+    fireEvent.change(parseInput, {
+      target: { value: 'Spent 58 euro at Circle K for 34.2L, trip 210 km, odo 84250' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'quickLog.quickParse.apply' }));
+
+    expect((document.getElementById('odometer') as HTMLInputElement).value).toBe('84250');
+    expect((document.getElementById('distance') as HTMLInputElement).value).toBe('210');
+    expect(await screen.findByText('quickLog.fields.odometerHintCalculating')).toBeInTheDocument();
+    expect((document.getElementById('distance') as HTMLInputElement).value).toBe('210');
+
+    // Subsequent manual odometer edits resume auto-calculating distance from lastOdometerReading.
+    fireEvent.change(document.getElementById('odometer') as HTMLInputElement, {
+      target: { value: '84300' },
+    });
+    expect((document.getElementById('distance') as HTMLInputElement).value).toBe('300.0');
+  });
+
+  it('rounds miles-converted odometer to an integer and distance to 1 decimal place in QuickParseBar', async () => {
+    renderPage();
+
+    const parseInput = await screen.findByLabelText('quickLog.quickParse.label');
+    fireEvent.change(parseInput, {
+      target: { value: '34L 210 miles odo 52000 mi' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'quickLog.quickParse.apply' }));
+
+    const odometerVal = (document.getElementById('odometer') as HTMLInputElement).value;
+    const distanceVal = (document.getElementById('distance') as HTMLInputElement).value;
+    expect(odometerVal).toBe('83686');
+    expect(distanceVal).toBe('338');
+    expect(Number.isInteger(Number(odometerVal))).toBe(true);
+    expect(distanceVal).toMatch(/^\d+(?:\.\d)?$/);
+    expect((document.getElementById('fuelAmount') as HTMLInputElement).value).toBe('34');
+  });
 });

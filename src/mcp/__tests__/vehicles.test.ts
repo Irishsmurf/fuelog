@@ -161,7 +161,9 @@ describe('MCP vehicle tools', () => {
     state.maintenanceLogCount = 0;
     const blockedByFuel = await tools.delete_vehicle.fn({ vehicleId: 'v1', confirm: true });
     expect(blockedByFuel.isError).toBe(true);
-    expect(blockedByFuel.content[0].text).toContain('2 fuel log(s) and 0 maintenance log(s)');
+    expect(blockedByFuel.content[0].text).toContain(
+      'Error: vehicle v1 still has 2 fuel log(s) and 0 maintenance log(s)',
+    );
     expect(state.deleted).toHaveLength(0);
     expect(state.countQueries).toEqual([
       { col: 'fuelLogs', filters: [['userId', 'u1'], ['vehicleId', 'v1']] },
@@ -172,7 +174,9 @@ describe('MCP vehicle tools', () => {
     state.maintenanceLogCount = 3;
     const blockedByMaintenance = await tools.delete_vehicle.fn({ vehicleId: 'v1', confirm: true });
     expect(blockedByMaintenance.isError).toBe(true);
-    expect(blockedByMaintenance.content[0].text).toContain('0 fuel log(s) and 3 maintenance log(s)');
+    expect(blockedByMaintenance.content[0].text).toContain(
+      'Error: vehicle v1 still has 0 fuel log(s) and 3 maintenance log(s)',
+    );
     expect(state.deleted).toHaveLength(0);
 
     state.fuelLogCount = 0;

@@ -143,7 +143,7 @@ export function registerVehicleTools(server: McpServer, userId: string, identity
       return {
         content: [{
           type: 'text' as const,
-          text: `Vehicle ${vehicleId} has ${fuelCount} fuel log(s) and ${maintenanceCount} maintenance log(s); archive it instead (update_vehicle with isArchived: true).`,
+          text: `Error: vehicle ${vehicleId} still has ${fuelCount} fuel log(s) and ${maintenanceCount} maintenance log(s); archive it instead (update_vehicle with isArchived: true).`,
         }],
         isError: true,
       };

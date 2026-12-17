@@ -87,6 +87,8 @@ export default function QuickParseBar({
   const [isListening, setIsListening] = useState<boolean>(false);
   const [status, setStatus] = useState<ParseStatus | null>(null);
   const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
+  const applyRawTextRef = useRef<(raw: string) => void>(() => {});
+  const isSavingRef = useRef<boolean>(isSaving);
 
   const speechCtor = getSpeechRecognitionCtor();
   const speechSupported = speechCtor !== null;
@@ -99,7 +101,11 @@ export default function QuickParseBar({
         recognition.onresult = null;
         recognition.onerror = null;
         recognition.onend = null;
-        recognition.abort?.();
+        try {
+          recognition.abort?.();
+        } catch {
+          // Ignore abort errors if recognition has already stopped.
+        }
       }
     };
   }, []);
@@ -125,6 +131,11 @@ export default function QuickParseBar({
     }
   };
 
+  useEffect(() => {
+    applyRawTextRef.current = applyRawText;
+    isSavingRef.current = isSaving;
+  });
+
   const handleApply = () => {
     if (isSaving) return;
     applyRawText(text);
@@ -133,7 +144,7 @@ export default function QuickParseBar({
   const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter') {
       e.preventDefault();
-      handleApply();
+      if (!e.nativeEvent.isComposing) handleApply();
     }
   };
 
@@ -172,8 +183,8 @@ export default function QuickParseBar({
 
       const transcript = extractTranscript(event);
       setText(transcript);
-      if (transcript) {
-        applyRawText(transcript);
+      if (transcript && !isSavingRef.current) {
+        applyRawTextRef.current(transcript);
       } else {
         setStatus((prev) => (prev?.tone === 'listening' ? null : prev));
       }

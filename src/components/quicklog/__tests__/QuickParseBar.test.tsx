@@ -361,4 +361,116 @@ describe('QuickParseBar', () => {
     unmount();
     expect(instances[0].abort).toHaveBeenCalledTimes(1);
   });
+
+  it('ignores Enter during IME composition (isComposing: true) without applying or submitting', () => {
+    const onApply = vi.fn(() => 2);
+    const onFormSubmit = vi.fn((e: React.FormEvent) => e.preventDefault());
+
+    render(
+      <form onSubmit={onFormSubmit}>
+        <QuickParseBar
+          knownBrands={[]}
+          homeCurrency="EUR"
+          isSaving={false}
+          onApply={onApply}
+        />
+      </form>,
+    );
+
+    const input = screen.getByLabelText('quickLog.quickParse.label');
+    fireEvent.change(input, { target: { value: '50 euro 30L' } });
+
+    const composingEnter = createEvent.keyDown(input, {
+      key: 'Enter',
+      code: 'Enter',
+      isComposing: true,
+    });
+    fireEvent(input, composingEnter);
+
+    expect(composingEnter.defaultPrevented).toBe(true);
+    expect(onApply).not.toHaveBeenCalled();
+    expect(onFormSubmit).not.toHaveBeenCalled();
+  });
+
+  it('uses latest props in speech onresult and skips apply when isSaving becomes true', () => {
+    const instances = installMockSpeechRecognition();
+    const initialOnApply = vi.fn(() => 1);
+    const updatedOnApply = vi.fn(() => 3);
+
+    const { rerender } = render(
+      <QuickParseBar
+        knownBrands={['Shell']}
+        homeCurrency="EUR"
+        isSaving={false}
+        onApply={initialOnApply}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'quickLog.quickParse.voiceStart' }));
+    expect(instances).toHaveLength(1);
+
+    rerender(
+      <QuickParseBar
+        knownBrands={['Circle K']}
+        homeCurrency="GBP"
+        isSaving={false}
+        onApply={updatedOnApply}
+      />,
+    );
+
+    act(() => {
+      instances[0].onresult?.({
+        results: [[{ transcript: 'circle-k 40L 60' }]],
+      });
+    });
+
+    expect(initialOnApply).not.toHaveBeenCalled();
+    expect(updatedOnApply).toHaveBeenCalledWith(
+      expect.objectContaining({
+        brand: 'Circle K',
+        fuelAmountLiters: 40,
+      }),
+    );
+
+    // Second recognition session where isSaving flips to true before onresult arrives.
+    fireEvent.click(screen.getByRole('button', { name: 'quickLog.quickParse.voiceStart' }));
+    expect(instances).toHaveLength(2);
+
+    rerender(
+      <QuickParseBar
+        knownBrands={['Circle K']}
+        homeCurrency="GBP"
+        isSaving={true}
+        onApply={updatedOnApply}
+      />,
+    );
+
+    act(() => {
+      instances[1].onresult?.({
+        results: [[{ transcript: '50 euro 30L' }]],
+      });
+    });
+
+    expect(updatedOnApply).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  it('ignores errors thrown by recognition.abort() during unmount', () => {
+    const instances = installMockSpeechRecognition();
+    const { unmount } = render(
+      <QuickParseBar
+        knownBrands={[]}
+        homeCurrency="EUR"
+        isSaving={false}
+        onApply={vi.fn(() => 0)}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'quickLog.quickParse.voiceStart' }));
+    instances[0].abort.mockImplementation(() => {
+      throw new Error('already stopped');
+    });
+
+    expect(() => unmount()).not.toThrow();
+  });
 });

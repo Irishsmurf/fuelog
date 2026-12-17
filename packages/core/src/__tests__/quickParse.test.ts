@@ -216,4 +216,180 @@ describe('parseQuickFuelText', () => {
     expect(parseQuickFuelText('odo 84210 min')).toMatchObject({ odometerKm: 84210, matchedCount: 1 });
     expect(parseQuickFuelText('odo 0')).toMatchObject({ odometerKm: 0, matchedCount: 1 });
   });
+
+  it('extracts cost and currency cleanly when preceded by trip/drove instead of hijacking distanceKm', () => {
+    expect(parseQuickFuelText('business trip 65 euro 40L')).toEqual({
+      cost: 65,
+      currency: 'EUR',
+      fuelAmountLiters: 40,
+      odometerKm: null,
+      distanceKm: null,
+      brand: null,
+      fillType: null,
+      purpose: 'business',
+      matchedCount: 4,
+    });
+
+    expect(parseQuickFuelText('drove 50 euros 30L')).toEqual({
+      cost: 50,
+      currency: 'EUR',
+      fuelAmountLiters: 30,
+      odometerKm: null,
+      distanceKm: null,
+      brand: null,
+      fillType: null,
+      purpose: null,
+      matchedCount: 3,
+    });
+
+    expect(parseQuickFuelText('trip 50€')).toEqual({
+      cost: 50,
+      currency: 'EUR',
+      fuelAmountLiters: null,
+      odometerKm: null,
+      distanceKm: null,
+      brand: null,
+      fillType: null,
+      purpose: null,
+      matchedCount: 2,
+    });
+
+    expect(parseQuickFuelText('€40 trip 50€')).toMatchObject({
+      cost: 40,
+      currency: 'EUR',
+      distanceKm: null,
+    });
+
+    expect(parseQuickFuelText('drove 200 spent 50')).toMatchObject({
+      distanceKm: 200,
+      cost: 50,
+      currency: null,
+    });
+  });
+
+  it('masks unit prices (/L and per litre) and km/L ratios before fuel, cost, or distance', () => {
+    expect(parseQuickFuelText('34.2L at 1.69€/L spent 57.80€ at Circle K')).toMatchObject({
+      cost: 57.8,
+      currency: 'EUR',
+      fuelAmountLiters: 34.2,
+      brand: 'Circle K',
+      distanceKm: null,
+    });
+
+    expect(parseQuickFuelText('34.2L @ €1.69/L total €57.80')).toMatchObject({
+      cost: 57.8,
+      currency: 'EUR',
+      fuelAmountLiters: 34.2,
+      brand: null,
+      distanceKm: null,
+    });
+
+    expect(parseQuickFuelText('34.2L at 1.69 euro per litre paid 57.80 euro')).toMatchObject({
+      cost: 57.8,
+      currency: 'EUR',
+      fuelAmountLiters: 34.2,
+    });
+
+    expect(parseQuickFuelText('40L 15 km/L €64')).toMatchObject({
+      cost: 64,
+      currency: 'EUR',
+      fuelAmountLiters: 40,
+      distanceKm: null,
+    });
+
+    expect(parseQuickFuelText('7.2 l/100km-ish 30L 50€')).toMatchObject({
+      fuelAmountLiters: 30,
+      cost: 50,
+      currency: 'EUR',
+      distanceKm: null,
+    });
+  });
+
+  it('rejects malformed multi-separator numbers and supports zł (PLN) and Fr. (CHF)', () => {
+    expect(parseQuickFuelText('12,34,56€').cost).toBeNull();
+    expect(parseQuickFuelText('12,34.56€').cost).toBeNull();
+    expect(parseQuickFuelText('€12,34,56').cost).toBeNull();
+    expect(parseQuickFuelText('€12,34.56').cost).toBeNull();
+
+    expect(parseQuickFuelText('250 zł 40L')).toMatchObject({
+      cost: 250,
+      currency: 'PLN',
+      fuelAmountLiters: 40,
+    });
+    expect(parseQuickFuelText('zł250 40L')).toMatchObject({
+      cost: 250,
+      currency: 'PLN',
+      fuelAmountLiters: 40,
+    });
+
+    expect(parseQuickFuelText('Fr. 80 40L')).toMatchObject({
+      cost: 80,
+      currency: 'CHF',
+      fuelAmountLiters: 40,
+    });
+    expect(parseQuickFuelText('80 Fr. 40L')).toMatchObject({
+      cost: 80,
+      currency: 'CHF',
+      fuelAmountLiters: 40,
+    });
+    expect(parseQuickFuelText('80 Fr. 210 km 40L')).toMatchObject({
+      cost: 80,
+      currency: 'CHF',
+      distanceKm: 210,
+      fuelAmountLiters: 40,
+    });
+  });
+
+  it('normalizes NFD input and disambiguates cost-verb stopword brands vs explicit @/at stations', () => {
+    expect(parseQuickFuelText('at E\u0301lan 34L 50€')).toMatchObject({
+      brand: 'Élan',
+      fuelAmountLiters: 34,
+      cost: 50,
+      currency: 'EUR',
+    });
+
+    expect(
+      parseQuickFuelText('Total 58 euro at Esso for 34.2L', {
+        knownBrands: ['Total', 'Esso'],
+      }),
+    ).toMatchObject({
+      brand: 'Esso',
+      cost: 58,
+      currency: 'EUR',
+      fuelAmountLiters: 34.2,
+    });
+
+    expect(
+      parseQuickFuelText('Total 58 euro @ Esso for 34.2L', {
+        knownBrands: ['Total', 'Esso'],
+      }),
+    ).toMatchObject({
+      brand: 'Esso',
+      cost: 58,
+      currency: 'EUR',
+      fuelAmountLiters: 34.2,
+    });
+
+    expect(
+      parseQuickFuelText('Total 58 euro 34.2L', {
+        knownBrands: ['Total', 'Esso'],
+      }),
+    ).toMatchObject({
+      brand: 'Total',
+      cost: 58,
+      currency: 'EUR',
+      fuelAmountLiters: 34.2,
+    });
+
+    expect(
+      parseQuickFuelText('at Total 58 euro 34.2L', {
+        knownBrands: ['Total', 'Esso'],
+      }),
+    ).toMatchObject({
+      brand: 'Total',
+      cost: 58,
+      currency: 'EUR',
+      fuelAmountLiters: 34.2,
+    });
+  });
 });

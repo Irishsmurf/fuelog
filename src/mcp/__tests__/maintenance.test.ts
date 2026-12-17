@@ -10,6 +10,8 @@ const state = vi.hoisted(() => ({
   addedMaintenance: [] as Record<string, unknown>[],
   minimalQueryStub: false,
   lastLimit: undefined as number | undefined,
+  maintenanceGetCount: 0,
+  fuelQueries: [] as [string, string, unknown][][],
 }));
 
 vi.mock('../firebase-admin.js', () => ({
@@ -20,6 +22,8 @@ vi.mock('../firebase-admin.js', () => ({
       limitVal?: number,
     ) => {
       const getResult = async () => {
+        if (col === 'maintenanceLogs') state.maintenanceGetCount += 1;
+        if (col === 'fuelLogs') state.fuelQueries.push(filters);
         const source =
           col === 'maintenanceLogs'
             ? state.maintenanceLogs
@@ -98,6 +102,13 @@ vi.mock('../firebase-admin.js', () => ({
 
 import { registerMaintenanceTools } from '../tools/maintenance.js';
 import { createMcpServer } from '../server.js';
+import {
+  fetchLatestOdometerByVehicle,
+  fetchMaintenanceRecords,
+  isValidDocId,
+  parseOptionalTimestamp,
+} from '../maintenanceData.js';
+import { getAdminDb } from '../firebase-admin.js';
 
 type ToolDef = {
   inputSchema: Record<string, { safeParse: (v: unknown) => { success: boolean } }>;
@@ -139,6 +150,8 @@ describe('MCP maintenance tools', () => {
     state.addedMaintenance = [];
     state.minimalQueryStub = false;
     state.lastLimit = undefined;
+    state.maintenanceGetCount = 0;
+    state.fuelQueries = [];
   });
 
   afterEach(() => {
@@ -399,5 +412,117 @@ describe('MCP maintenance tools', () => {
         'get_maintenance_reminders',
       ]),
     );
+  });
+
+  it('rejects whitespace-padded, reserved __*__, and traversal doc IDs via isValidDocId', () => {
+    expect(isValidDocId('v1')).toBe(true);
+    expect(isValidDocId('__not_closed')).toBe(true);
+    for (const bad of ['', '   ', ' v1 ', 'a/b', '.', '..', '__name__', '__reserved__']) {
+      expect(isValidDocId(bad)).toBe(false);
+    }
+  });
+
+  it('handles fractional limit < 1 safely without truncating to 0', async () => {
+    state.maintenanceLogs = {
+      m1: {
+        userId: 'u1',
+        vehicleId: 'v1',
+        category: 'oil_change',
+        title: 'Oil & Filter',
+        cost: 90,
+        timestamp: ts('2026-11-01T10:00:00Z'),
+      },
+    };
+    const tools = captureMaintenanceTools(['read:vehicles']);
+
+    const res = await tools.list_maintenance.fn({ limit: 0.5 });
+    expect(res.isError).toBeUndefined();
+    expect(state.lastLimit).toBe(100);
+    expect(JSON.parse(res.content[0].text)).toHaveLength(1);
+
+    state.lastLimit = undefined;
+    const direct = await fetchMaintenanceRecords(getAdminDb(), 'u1', { limit: 0.5 });
+    expect(state.lastLimit).toBeUndefined();
+    expect(direct.serialized).toHaveLength(1);
+  });
+
+  it('rejects out-of-range ISO dates and __reserved__ vehicleId in log_maintenance', async () => {
+    expect(parseOptionalTimestamp('10000-01-01T00:00:00Z')).toBeNull();
+    expect(parseOptionalTimestamp('+010000-01-01T00:00:00Z')).toBeNull();
+    expect(parseOptionalTimestamp('0000-12-31T23:59:59Z')).toBeNull();
+    expect(parseOptionalTimestamp('0001-01-01T00:00:00Z')).not.toBeNull();
+    expect(parseOptionalTimestamp('9999-12-31T23:59:59.999Z')).not.toBeNull();
+
+    const tools = captureMaintenanceTools(['write:vehicles']);
+    for (const badDate of ['10000-01-01T00:00:00Z', '+010000-01-01T00:00:00Z', '0000-12-31T23:59:59Z']) {
+      const badTsRes = await tools.log_maintenance.fn({
+        vehicleId: 'v1',
+        category: 'oil_change',
+        title: 'Oil',
+        cost: 70,
+        timestamp: badDate,
+      });
+      expect(badTsRes.isError).toBe(true);
+
+      const badDueRes = await tools.log_maintenance.fn({
+        vehicleId: 'v1',
+        category: 'oil_change',
+        title: 'Oil',
+        cost: 70,
+        nextDueDate: badDate,
+      });
+      expect(badDueRes.isError).toBe(true);
+    }
+
+    const reservedRes = await tools.log_maintenance.fn({
+      vehicleId: '__reserved__',
+      category: 'oil_change',
+      title: 'Oil',
+      cost: 70,
+    });
+    expect(reservedRes.isError).toBe(true);
+    expect(state.addedMaintenance).toHaveLength(0);
+  });
+
+  it('reads maintenanceLogs only once and scopes fuelLogs by vehicleId in get_maintenance_reminders', async () => {
+    state.fuelLogs = {
+      f1: { userId: 'u1', vehicleId: 'v1', odometerKm: 40000, timestamp: ts('2026-12-01T10:00:00Z') },
+    };
+    state.maintenanceLogs = {
+      m1: {
+        userId: 'u1',
+        vehicleId: 'v1',
+        category: 'oil_change',
+        title: 'Oil',
+        cost: 80,
+        nextDueOdometerKm: 50000,
+        timestamp: ts('2026-11-01T10:00:00Z'),
+      },
+    };
+    const tools = captureMaintenanceTools(['read:vehicles']);
+
+    const res = await tools.get_maintenance_reminders.fn({ vehicleId: 'v1' });
+    expect(res.isError).toBeUndefined();
+    expect(state.maintenanceGetCount).toBe(1);
+    expect(state.fuelQueries).toHaveLength(1);
+    expect(state.fuelQueries[0]).toContainEqual(['vehicleId', '==', 'v1']);
+
+    // Direct call without preloadedMaintenanceDocs scopes both collections & guards client-side
+    state.maintenanceGetCount = 0;
+    state.fuelQueries = [];
+    const odoScoped = await fetchLatestOdometerByVehicle(getAdminDb(), 'u1', { vehicleId: 'v1' });
+    expect(odoScoped).toEqual({ v1: 40000 });
+    expect(state.maintenanceGetCount).toBe(1);
+    expect(state.fuelQueries[0]).toContainEqual(['vehicleId', '==', 'v1']);
+
+    const odoPreloaded = await fetchLatestOdometerByVehicle(getAdminDb(), 'u1', {
+      vehicleId: 'v1',
+      preloadedMaintenanceDocs: [
+        { vehicleId: 'v1', odometerKm: 42000 },
+        { vehicleId: 'v2', odometerKm: 99999 },
+      ],
+    });
+    expect(odoPreloaded).toEqual({ v1: 42000 });
+    expect(state.maintenanceGetCount).toBe(1);
   });
 });

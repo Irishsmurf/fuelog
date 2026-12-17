@@ -7,7 +7,7 @@ import {
   type RulesTestEnvironment,
 } from '@firebase/rules-unit-testing';
 import {
-  doc, getDoc, setDoc, updateDoc, deleteDoc, Timestamp, increment,
+  doc, getDoc, setDoc, updateDoc, deleteDoc, deleteField, Timestamp, increment,
 } from 'firebase/firestore';
 import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
 
@@ -358,5 +358,27 @@ describe('maintenanceLogs', () => {
     await seed('maintenanceLogs/m1', validMaintenance(ALICE));
     await assertFails(updateDoc(doc(db, 'maintenanceLogs/m1'), { nextDueDate: '2027-01-01' }));
     await assertFails(updateDoc(doc(db, 'maintenanceLogs/m1'), { category: 'magic' }));
+  });
+
+  it('enforces vehicleId/provider/notes length caps and prevents deleting timestamp on update', async () => {
+    const db = asUser(ALICE);
+    await assertFails(setDoc(doc(db, 'maintenanceLogs/longVeh'), { ...validMaintenance(ALICE), vehicleId: 'v'.repeat(129) }));
+    await assertFails(setDoc(doc(db, 'maintenanceLogs/longProvider'), { ...validMaintenance(ALICE), provider: 'p'.repeat(201) }));
+    await assertFails(setDoc(doc(db, 'maintenanceLogs/badProvider'), { ...validMaintenance(ALICE), provider: 123 }));
+    await assertFails(setDoc(doc(db, 'maintenanceLogs/longNotes'), { ...validMaintenance(ALICE), notes: 'n'.repeat(2001) }));
+    await assertFails(setDoc(doc(db, 'maintenanceLogs/badNotes'), { ...validMaintenance(ALICE), notes: 123 }));
+
+    await assertSucceeds(setDoc(doc(db, 'maintenanceLogs/maxBounds'), {
+      ...validMaintenance(ALICE),
+      vehicleId: 'v'.repeat(128),
+      provider: 'p'.repeat(200),
+      notes: 'n'.repeat(2000),
+    }));
+
+    await seed('maintenanceLogs/m1', validMaintenance(ALICE));
+    await assertFails(updateDoc(doc(db, 'maintenanceLogs/m1'), { vehicleId: 'v'.repeat(129) }));
+    await assertFails(updateDoc(doc(db, 'maintenanceLogs/m1'), { provider: 'p'.repeat(201) }));
+    await assertFails(updateDoc(doc(db, 'maintenanceLogs/m1'), { notes: 'n'.repeat(2001) }));
+    await assertFails(updateDoc(doc(db, 'maintenanceLogs/m1'), { timestamp: deleteField() }));
   });
 });

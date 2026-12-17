@@ -57,7 +57,7 @@ service cloud.firestore {
     // Shape checks applied to every write of a maintenance log (create and update).
     function validMaintenanceFields(d) {
       return d.userId is string
-        && d.vehicleId is string && d.vehicleId.size() > 0
+        && d.vehicleId is string && d.vehicleId.size() > 0 && d.vehicleId.size() <= 128
         && d.title is string && d.title.size() > 0 && d.title.size() <= 200
         && d.category in ['oil_change', 'tyres', 'brakes', 'service', 'inspection', 'battery', 'insurance', 'tax', 'repair', 'other']
         && d.cost is number && d.cost >= 0
@@ -66,10 +66,13 @@ service cloud.firestore {
         && (!d.keys().hasAny(['nextDueDate']) || d.nextDueDate is timestamp)
         && (!d.keys().hasAny(['originalCost']) || (d.originalCost is number && d.originalCost >= 0))
         && (!d.keys().hasAny(['exchangeRate']) || (d.exchangeRate is number && d.exchangeRate > 0))
-        && optString(d, 'currency') && optString(d, 'homeCurrency') && optString(d, 'provider') && optString(d, 'notes') && optString(d, 'receiptUrl') && optString(d, 'receiptThumbUrl')
+        && optString(d, 'currency') && optString(d, 'homeCurrency')
+        && (!d.keys().hasAny(['provider']) || (d.provider is string && d.provider.size() <= 200))
+        && (!d.keys().hasAny(['notes']) || (d.notes is string && d.notes.size() <= 2000))
+        && optString(d, 'receiptUrl') && optString(d, 'receiptThumbUrl')
         && (!d.keys().hasAny(['source']) || d.source in ['app', 'import', 'api', 'mcp'])
         && optNumber(d, 'schemaVersion')
-        && (!d.keys().hasAny(['timestamp']) || d.timestamp is timestamp);
+        && d.timestamp is timestamp;
     }
 
     function validUserProfileFields(d) {

@@ -15,7 +15,7 @@ import {
 } from '../src/mcp/insightsData.js';
 import {
   definedOnly, fetchLatestOdometerByVehicle, fetchMaintenanceRecords,
-  isValidDocId, verifyVehicleOwned,
+  fetchUserHomeCurrency, isValidDocId, parseOptionalTimestamp, verifyVehicleOwned,
 } from '../src/mcp/maintenanceData.js';
 import type { ServerLog, ServerVehicle } from '../src/mcp/types.js';
 import type { z } from 'zod';
@@ -367,11 +367,23 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
              return sendResponse(res, 404, { error: 'Vehicle not found' });
            }
            // Deleting a vehicle that still has logs would orphan them.
-           const logCount = (await db.collection('fuelLogs')
-             .where('userId', '==', userId).where('vehicleId', '==', id)
-             .count().get()).data().count;
-           if (logCount > 0) {
-             return sendResponse(res, 409, { error: `Vehicle has ${logCount} fuel logs; archive it instead (PUT isArchived: true)` });
+           const [fuelLogSnap, maintLogSnap] = await Promise.all([
+             db.collection('fuelLogs')
+               .where('userId', '==', userId).where('vehicleId', '==', id)
+               .count().get(),
+             db.collection('maintenanceLogs')
+               .where('userId', '==', userId).where('vehicleId', '==', id)
+               .count().get(),
+           ]);
+           const fuelLogCount = fuelLogSnap.data().count;
+           const maintLogCount = maintLogSnap.data().count;
+           if (fuelLogCount > 0 || maintLogCount > 0) {
+             const parts: string[] = [];
+             if (fuelLogCount > 0) parts.push(`${fuelLogCount} fuel log${fuelLogCount === 1 ? '' : 's'}`);
+             if (maintLogCount > 0) parts.push(`${maintLogCount} maintenance log${maintLogCount === 1 ? '' : 's'}`);
+             return sendResponse(res, 409, {
+               error: `Vehicle has ${parts.join(' and ')}; archive it instead (PUT isArchived: true)`,
+             });
            }
            await docRef.delete();
            return sendResponse(res, 200, { success: true });
@@ -487,18 +499,24 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
         const parsed = await readValidBody(req, maintenanceCreateSchema);
         if (!parsed.ok) return sendResponse(res, parsed.status, { error: parsed.error });
         const { timestamp, nextDueDate, ...fields } = parsed.data;
+        const parsedTs = parseOptionalTimestamp(timestamp);
+        if (parsedTs === null) {
+          return sendResponse(res, 400, { error: 'Invalid timestamp' });
+        }
+        const parsedNextDueDate = parseOptionalTimestamp(nextDueDate);
+        if (parsedNextDueDate === null) {
+          return sendResponse(res, 400, { error: 'Invalid nextDueDate' });
+        }
         const vehicleErr = await verifyVehicleOwnership(db, userId, fields.vehicleId);
         if (vehicleErr) return sendResponse(res, 400, { error: vehicleErr });
 
-        const profileDoc = await db.collection('userProfiles').doc(userId).get();
-        const { homeCurrency } = readProfilePrefs(profileDoc);
-        const ts = timestamp ? Timestamp.fromDate(new Date(timestamp)) : Timestamp.now();
+        const homeCurrency = await fetchUserHomeCurrency(db, userId);
         const data = {
           ...definedOnly(fields),
           userId,
           homeCurrency,
-          timestamp: ts,
-          ...(nextDueDate ? { nextDueDate: Timestamp.fromDate(new Date(nextDueDate)) } : {}),
+          timestamp: parsedTs ?? Timestamp.now(),
+          ...(parsedNextDueDate ? { nextDueDate: parsedNextDueDate } : {}),
           source: 'api',
           schemaVersion: CURRENT_SCHEMA_VERSION,
         };
@@ -518,9 +536,19 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
         }
 
         const { timestamp, nextDueDate, ...fields } = parsed.data;
-        const updates: Record<string, unknown> = definedOnly(fields);
-        if (timestamp) updates.timestamp = Timestamp.fromDate(new Date(timestamp));
-        if (nextDueDate) updates.nextDueDate = Timestamp.fromDate(new Date(nextDueDate));
+        const parsedTs = parseOptionalTimestamp(timestamp);
+        if (parsedTs === null) {
+          return sendResponse(res, 400, { error: 'Invalid timestamp' });
+        }
+        const parsedNextDueDate = parseOptionalTimestamp(nextDueDate);
+        if (parsedNextDueDate === null) {
+          return sendResponse(res, 400, { error: 'Invalid nextDueDate' });
+        }
+        const updates: Record<string, unknown> = definedOnly({
+          ...fields,
+          timestamp: parsedTs,
+          nextDueDate: parsedNextDueDate,
+        });
         if (Object.keys(updates).length === 0) {
           return sendResponse(res, 400, { error: 'No updatable fields provided' });
         }
@@ -549,11 +577,12 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
           return sendResponse(res, 403, { error: 'Missing read:vehicles scope' });
         }
         const vehicleId = url.searchParams.get('vehicleId')?.trim() || undefined;
-        const [{ inputs }, latestOdo] = await Promise.all([
-          fetchMaintenanceRecords(db, userId, { vehicleId }),
-          fetchLatestOdometerByVehicle(db, userId),
-        ]);
-        const allReminders = evaluateMaintenanceReminders(inputs, latestOdo, Date.now());
+        const fetched = await fetchMaintenanceRecords(db, userId, { vehicleId });
+        const latestOdo = await fetchLatestOdometerByVehicle(db, userId, {
+          vehicleId,
+          preloadedMaintenanceDocs: fetched.rawDocs,
+        });
+        const allReminders = evaluateMaintenanceReminders(fetched.inputs, latestOdo, Date.now());
         const reminders = vehicleId
           ? allReminders.filter((r) => r.vehicleId === vehicleId)
           : allReminders;

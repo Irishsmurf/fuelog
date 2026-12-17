@@ -1,6 +1,6 @@
 # Fuelog REST API
 
-The Fuelog REST API allows you to interact with your fuel logs, vehicles, and analytics programmatically. It is a serverless API hosted on Vercel at `/api/rest`.
+The Fuelog REST API allows you to interact with your fuel logs, vehicles, maintenance logs, analytics, and driver insights programmatically. It is a serverless API hosted on Vercel at `/api/rest`.
 
 ## Authentication
 
@@ -236,7 +236,7 @@ Update details for an existing vehicle.
     ```
 
 ### Delete Vehicle
-Delete a vehicle from your account. The API does not check for logs that reference the vehicle; those logs keep the stale `vehicleId`. (The app refuses to delete a vehicle with logs and suggests archiving instead, e.g. `PUT` with `{"isArchived": true}`.)
+Delete a vehicle from your account. Returns `409 Conflict` if the vehicle still has any fuel or maintenance logs; archive it instead via `PUT` with `{"isArchived": true}`.
 
 *   **URL:** `/api/rest?type=vehicles&id=<vehicle_id>`
 *   **Method:** `DELETE`
@@ -558,4 +558,5 @@ Retrieve evaluated maintenance reminders sorted by urgency (`overdue`, `due_soon
 *   `401 Unauthorized`: Missing or invalid `Authorization` header. Token might be revoked.
 *   `403 Forbidden`: Token does not have the required scope for the action.
 *   `404 Not Found`: The requested log, maintenance record, or vehicle does not exist, or does not belong to the user.
+*   `409 Conflict`: The vehicle still has fuel or maintenance logs and cannot be deleted (archive it instead).
 *   `500 Internal Server Error`: An unexpected error occurred on the server.

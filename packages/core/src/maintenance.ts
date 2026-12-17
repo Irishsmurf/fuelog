@@ -85,7 +85,7 @@ const lookupLatestOdometer = (
     latestOdometerByVehicle instanceof Map
       ? latestOdometerByVehicle.get(vehicleId)
       : (latestOdometerByVehicle as Readonly<Record<string, number | undefined>>)[vehicleId];
-  return typeof reading === 'number' && Number.isFinite(reading) ? reading : null;
+  return isFiniteNonNegative(reading) ? reading : null;
 };
 
 const selectLatestByVehicleCategory = (
@@ -96,6 +96,7 @@ const selectLatestByVehicleCategory = (
   for (const record of records) {
     const vehicleId = typeof record.vehicleId === 'string' ? record.vehicleId.trim() : '';
     if (!vehicleId || !Number.isFinite(record.timestampMs)) continue;
+    if (!VALID_MAINTENANCE_CATEGORIES.has(record.category)) continue;
 
     const key = `${vehicleId}\0${record.category}`;
     const existing = latestByGroup.get(key);
@@ -166,8 +167,7 @@ const compareRankedReminders = (a: RankedReminder, b: RankedReminder): number =>
   const statusDiff = STATUS_PRIORITY[a.reminder.status] - STATUS_PRIORITY[b.reminder.status];
   if (statusDiff !== 0) return statusDiff;
 
-  const urgencyDiff = a.urgency - b.urgency;
-  if (urgencyDiff !== 0) return urgencyDiff;
+  if (a.urgency !== b.urgency) return a.urgency < b.urgency ? -1 : 1;
 
   const daysDiff = compareNullableAsc(a.reminder.daysRemaining, b.reminder.daysRemaining);
   if (daysDiff !== 0) return daysDiff;

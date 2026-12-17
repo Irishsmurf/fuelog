@@ -48,7 +48,7 @@ export function registerMaintenanceTools(
       const db = getAdminDb();
       const normalizedVehicleId = vehicleId?.trim() || undefined;
       const safeLimit =
-        typeof limit === 'number' && Number.isFinite(limit) && limit > 0
+        typeof limit === 'number' && Number.isFinite(limit) && limit >= 1
           ? Math.min(Math.floor(limit), 500)
           : 100;
       const { serialized } = await fetchMaintenanceRecords(db, userId, {
@@ -196,11 +196,12 @@ export function registerMaintenanceTools(
       if (!hasScope(identity, 'read:vehicles')) return UNAUTHORIZED;
       const db = getAdminDb();
       const normalizedVehicleId = vehicleId?.trim() || undefined;
-      const [{ inputs }, latestOdo] = await Promise.all([
-        fetchMaintenanceRecords(db, userId, { vehicleId: normalizedVehicleId }),
-        fetchLatestOdometerByVehicle(db, userId),
-      ]);
-      const allReminders = evaluateMaintenanceReminders(inputs, latestOdo, Date.now());
+      const fetched = await fetchMaintenanceRecords(db, userId, { vehicleId: normalizedVehicleId });
+      const latestOdo = await fetchLatestOdometerByVehicle(db, userId, {
+        vehicleId: normalizedVehicleId,
+        preloadedMaintenanceDocs: fetched.rawDocs,
+      });
+      const allReminders = evaluateMaintenanceReminders(fetched.inputs, latestOdo, Date.now());
       const reminders = normalizedVehicleId
         ? allReminders.filter((r) => r.vehicleId === normalizedVehicleId)
         : allReminders;

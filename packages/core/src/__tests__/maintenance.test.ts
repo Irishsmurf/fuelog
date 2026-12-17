@@ -387,6 +387,55 @@ describe('evaluateMaintenanceReminders', () => {
     );
     expect(zeroOptionReminders[0]?.status).toBe('due_soon');
   });
+
+  it('sorts multiple odometer-only reminders with no odometer readings deterministically without NaN corruption', () => {
+    const records: MaintenanceRecordInput[] = [
+      makeRecord({ id: 'rec-b-tyres', vehicleId: 'veh-b', category: 'tyres', nextDueOdometerKm: 60000 }),
+      makeRecord({ id: 'rec-a-tyres', vehicleId: 'veh-a', category: 'tyres', nextDueOdometerKm: 60000 }),
+      makeRecord({ id: 'rec-a-oil', vehicleId: 'veh-a', category: 'oil_change', nextDueOdometerKm: 55000 }),
+      makeRecord({ id: 'rec-c-known', vehicleId: 'veh-c', category: 'brakes', nextDueOdometerKm: 55000 }),
+    ];
+
+    const mixed = evaluateMaintenanceReminders(records, { 'veh-c': 50000 }, NOW_MS);
+    expect(mixed.map((r) => r.recordId)).toEqual([
+      'rec-c-known',
+      'rec-a-oil',
+      'rec-a-tyres',
+      'rec-b-tyres',
+    ]);
+    expect(mixed.slice(1).every((r) => r.kmRemaining === null && r.status === 'upcoming')).toBe(true);
+
+    const noOdoOnly = evaluateMaintenanceReminders(records.slice(0, 3), {}, NOW_MS);
+    expect(noOdoOnly.map((r) => r.recordId)).toEqual([
+      'rec-a-oil',
+      'rec-a-tyres',
+      'rec-b-tyres',
+    ]);
+  });
+
+  it('ignores negative odometer readings and invalid runtime maintenance categories', () => {
+    const records: MaintenanceRecordInput[] = [
+      makeRecord({ id: 'valid-rec', vehicleId: 'veh-1', category: 'oil_change', nextDueOdometerKm: 55000 }),
+      makeRecord({
+        id: 'bad-cat-rec',
+        vehicleId: 'veh-1',
+        category: 'bogus_category' as MaintenanceRecordInput['category'],
+        nextDueDateMs: NOW_MS - DAY_MS,
+      }),
+    ];
+
+    const fromObj = evaluateMaintenanceReminders(records, { 'veh-1': -100 }, NOW_MS);
+    expect(fromObj).toHaveLength(1);
+    expect(fromObj[0]).toMatchObject({
+      recordId: 'valid-rec',
+      status: 'upcoming',
+      kmRemaining: null,
+    });
+
+    const fromMap = evaluateMaintenanceReminders(records, new Map([['veh-1', -1]]), NOW_MS);
+    expect(fromMap).toHaveLength(1);
+    expect(fromMap[0].kmRemaining).toBeNull();
+  });
 });
 
 describe('computeTotalCostOfOwnership', () => {

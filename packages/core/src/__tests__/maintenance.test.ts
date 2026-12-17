@@ -2,11 +2,14 @@ import { describe, it, expect } from 'vitest';
 import { z } from 'zod';
 import {
   DAY_MS,
+  DAYS_PER_MONTH,
+  DAYS_PER_YEAR,
   KM_PER_MILE,
   MAINTENANCE_CATEGORIES,
   createMaintenanceLogSchema,
   evaluateMaintenanceReminders,
   computeTotalCostOfOwnership,
+  computeOwnershipSpendByPeriod,
   isValidHttpUrl,
   type MaintenanceRecordInput,
 } from '../index.js';
@@ -569,6 +572,12 @@ describe('computeTotalCostOfOwnership', () => {
       totalDistanceKm: 0,
       costPerKm: null,
       costPerMile: null,
+      earliestTimestampMs: null,
+      trackingSpanDays: null,
+      trackingSpanMonths: null,
+      costPerMonth: null,
+      costPerQuarter: null,
+      costPerYear: null,
       fuelSharePct: 0,
       maintenanceSharePct: 0,
       byCategory: {},
@@ -599,5 +608,107 @@ describe('computeTotalCostOfOwnership', () => {
     expect(summary.byCategory).toEqual({ battery: 40, inspection: 0 });
     expect(summary.fuelLogCount).toBe(1);
     expect(summary.maintenanceLogCount).toBe(2);
+    expect(summary.costPerYear).toBeNull();
+  });
+
+  it('computes monthly, quarterly, and yearly ownership rates across a multi-year span', () => {
+    const startMs = NOW_MS - 3 * DAYS_PER_YEAR * DAY_MS;
+    const summary = computeTotalCostOfOwnership(
+      [{ cost: 3000, distanceKm: 20000, timestampMs: startMs, vehicleId: 'veh-1' }],
+      [{ cost: 3000, category: 'service', timestampMs: NOW_MS - DAYS_PER_YEAR * DAY_MS, vehicleId: 'veh-1' }],
+      'veh-1',
+      { nowMs: NOW_MS },
+    );
+
+    expect(summary.earliestTimestampMs).toBe(startMs);
+    expect(summary.trackingSpanDays).toBeCloseTo(3 * DAYS_PER_YEAR, 4);
+    expect(summary.trackingSpanMonths).toBeCloseTo((3 * DAYS_PER_YEAR) / DAYS_PER_MONTH, 4);
+    expect(summary.costPerMonth).toBeCloseTo(6000 / 36, 2);
+    expect(summary.costPerQuarter).toBeCloseTo((6000 / 36) * 3, 2);
+    expect(summary.costPerYear).toBeCloseTo(2000, 2);
+  });
+
+  it('enforces a 1-month minimum floor on short tracking spans while reporting true trackingSpanDays', () => {
+    const startMs = NOW_MS - 2 * DAY_MS;
+    const summary = computeTotalCostOfOwnership(
+      [{ cost: 100, distanceKm: 400, timestampMs: startMs, vehicleId: 'veh-1' }],
+      [{ cost: 50, category: 'upkeep', timestampMs: NOW_MS - DAY_MS, vehicleId: 'veh-1' }],
+      undefined,
+      { nowMs: NOW_MS },
+    );
+
+    expect(summary.trackingSpanDays).toBeCloseTo(2, 4);
+    expect(summary.costPerMonth).toBeCloseTo(150, 2);
+    expect(summary.costPerQuarter).toBeCloseTo(450, 2);
+    expect(summary.costPerYear).toBeCloseTo(1800, 2);
+  });
+
+  it('uses options.earliestTimestampMs when older than in-memory window logs', () => {
+    const twoYearsAgo = NOW_MS - 2 * DAYS_PER_YEAR * DAY_MS;
+    const recentMonth = NOW_MS - 15 * DAY_MS;
+    const summary = computeTotalCostOfOwnership(
+      [{ cost: 1200, distanceKm: 5000, timestampMs: recentMonth, vehicleId: 'veh-1' }],
+      [{ cost: 1200, category: 'insurance', timestampMs: recentMonth, vehicleId: 'veh-1' }],
+      'veh-1',
+      { nowMs: NOW_MS, earliestTimestampMs: twoYearsAgo },
+    );
+
+    expect(summary.earliestTimestampMs).toBe(twoYearsAgo);
+    expect(summary.trackingSpanMonths).toBeCloseTo(24, 4);
+    expect(summary.costPerYear).toBeCloseTo(1200, 2);
+  });
+});
+
+describe('computeOwnershipSpendByPeriod', () => {
+  const fuel = [
+    { cost: 100, timestampMs: new Date(2024, 0, 15, 12).getTime(), vehicleId: 'v1' },
+    { cost: 200, timestampMs: new Date(2025, 3, 10, 12).getTime(), vehicleId: 'v1' },
+    { cost: 999, timestampMs: new Date(2025, 3, 11, 12).getTime(), vehicleId: 'v2' },
+    { cost: -50, timestampMs: new Date(2025, 4, 1, 12).getTime(), vehicleId: 'v1' },
+  ];
+  const maint = [
+    { cost: 924.37, timestampMs: new Date(2024, 0, 1, 12).getTime(), category: 'insurance' as const, vehicleId: 'v1' },
+    { cost: 50, timestampMs: new Date(2025, 3, 20, 12).getTime(), category: 'tyres' as const, vehicleId: 'v1' },
+    { cost: 300, timestampMs: new Date(2025, 8, 5, 12).getTime(), category: 'service' as const, vehicleId: 'v1' },
+  ];
+
+  it('aggregates by year newest-first and filters by vehicleId', () => {
+    const years = computeOwnershipSpendByPeriod(fuel, maint, 'year', 'v1');
+    expect(years).toEqual([
+      {
+        key: '2025',
+        year: 2025,
+        fuelTotal: 200,
+        maintenanceTotal: 350,
+        combinedTotal: 550,
+        fuelSharePct: 36.4,
+        maintenanceSharePct: 63.6,
+      },
+      {
+        key: '2024',
+        year: 2024,
+        fuelTotal: 100,
+        maintenanceTotal: 924.37,
+        combinedTotal: 1024.37,
+        fuelSharePct: 9.8,
+        maintenanceSharePct: 90.2,
+      },
+    ]);
+  });
+
+  it('aggregates by quarter and month newest-first', () => {
+    const quarters = computeOwnershipSpendByPeriod(fuel, maint, 'quarter', 'v1');
+    expect(quarters.map((q) => q.key)).toEqual(['2025-Q3', '2025-Q2', '2024-Q1']);
+    expect(quarters[1]).toMatchObject({
+      year: 2025,
+      quarter: 2,
+      fuelTotal: 200,
+      maintenanceTotal: 50,
+      combinedTotal: 250,
+    });
+
+    const months = computeOwnershipSpendByPeriod(fuel, maint, 'month', 'v1');
+    expect(months.map((m) => m.key)).toEqual(['2025-09', '2025-04', '2024-01']);
+    expect(months[1]).toMatchObject({ year: 2025, month: 4, combinedTotal: 250 });
   });
 });

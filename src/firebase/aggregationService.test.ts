@@ -1,5 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { collection, query, where, getAggregateFromServer } from 'firebase/firestore';
+import {
+    collection,
+    query,
+    where,
+    orderBy,
+    limitToLast,
+    getDocs,
+    getAggregateFromServer,
+} from 'firebase/firestore';
 import { getLifetimeStats } from './aggregationService';
 
 vi.mock('firebase/firestore', async (importOriginal) => {
@@ -9,6 +17,9 @@ vi.mock('firebase/firestore', async (importOriginal) => {
         collection: vi.fn(),
         query: vi.fn(),
         where: vi.fn(),
+        orderBy: vi.fn(),
+        limitToLast: vi.fn(),
+        getDocs: vi.fn(),
         getAggregateFromServer: vi.fn(),
     };
 });
@@ -100,5 +111,32 @@ describe('aggregationService', () => {
 
         expect(after.logCount).toBe(2);
         expect(after.totalCost).toBeLessThan(before.totalCost);
+    });
+
+    it('includes earliestTimestampMs from the oldest fuel log when available and fails open otherwise', async () => {
+        const earliestMs = Date.UTC(2024, 0, 15, 12, 0, 0);
+        vi.mocked(getAggregateFromServer).mockResolvedValue({
+            data: () => ({
+                totalCost: 3493.86,
+                totalLitres: 2011.47,
+                totalDistanceKm: 29850.9,
+                logCount: 64,
+            }),
+        } as never);
+        vi.mocked(getDocs).mockResolvedValue({
+            docs: [{ data: () => ({ timestamp: { toMillis: () => earliestMs } }) }],
+        } as never);
+
+        const result = await getLifetimeStats(mockUserId, 'elune-1');
+
+        expect(orderBy).toHaveBeenCalledWith('timestamp', 'desc');
+        expect(limitToLast).toHaveBeenCalledWith(1);
+        expect(result.earliestTimestampMs).toBe(earliestMs);
+
+        // Fails open cleanly if the oldest-log query throws
+        vi.mocked(getDocs).mockRejectedValueOnce(new Error('index missing'));
+        const fallback = await getLifetimeStats(mockUserId);
+        expect(fallback.earliestTimestampMs).toBeUndefined();
+        expect(fallback.totalCost).toBe(3493.86);
     });
 });

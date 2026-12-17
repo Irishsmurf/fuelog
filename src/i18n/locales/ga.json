@@ -644,14 +644,19 @@
       "fuelShare": "Breosla",
       "maintenanceShare": "Cothabháil",
       "combinedTotal": "Caiteachas comhcheangailte",
-      "costPerDistance": "{{amount}} / {{unit}}",
       "openMaintenance": "Féach ar sheirbhís",
       "urgentBannerOverdue_one": "1 mheabhrúchán seirbhíse thar téarma",
       "urgentBannerOverdue_other": "{{count}} meabhrúchán seirbhíse thar téarma",
       "urgentBannerDueSoon_one": "1 mheabhrúchán seirbhíse dlite go luath",
       "urgentBannerDueSoon_other": "{{count}} meabhrúchán seirbhíse dlite go luath",
       "viewReminders": "Féach ar mheabhrúcháin",
-      "logService": "Logáil seirbhís"
+      "logService": "Logáil seirbhís",
+      "perMonth": "Sa mhí",
+      "perQuarter": "Sa ráithe",
+      "perYear": "Sa bhliain",
+      "avgSpanMonths": "Meán thar {{count}} mhí",
+      "avgSpanYears": "Meán thar {{years}} bl.",
+      "avgSpanUnderMonth": "Faoi < 1 mhí (bonn 1 mhí)"
     }
   },
   "installPrompt": {
@@ -746,7 +751,17 @@
       "fuel": "Breosla",
       "maintenance": "Cothabháil",
       "combined": "Comhcheangailte",
-      "costPerUnit": "Costas / {{unit}}"
+      "perYear": "Sa bhliain",
+      "perMonth": "Sa mhí",
+      "perQuarter": "Sa ráithe",
+      "perMonthShort": "{{amount}} / mí",
+      "overTimeTitle": "Costas thar am",
+      "periodYear": "Bliain",
+      "periodQuarter": "Ráithe",
+      "periodMonth": "Mí",
+      "quarterLabel": "R{{quarter}} {{year}}",
+      "showAllPeriods": "Taispeáin uile ({{count}})",
+      "showLessPeriods": "Taispeáin níos lú"
     },
     "categories": {
       "oil_change": "Athrú Ola",

@@ -644,14 +644,19 @@
       "fuelShare": "Bränsle",
       "maintenanceShare": "Underhåll",
       "combinedTotal": "Totala utgifter",
-      "costPerDistance": "{{amount}} / {{unit}}",
       "openMaintenance": "Visa service",
       "urgentBannerOverdue_one": "1 försenad servicepåminnelse",
       "urgentBannerOverdue_other": "{{count}} försenade servicepåminnelser",
       "urgentBannerDueSoon_one": "1 servicepåminnelse snart förfallen",
       "urgentBannerDueSoon_other": "{{count}} servicepåminnelser snart förfallna",
       "viewReminders": "Visa påminnelser",
-      "logService": "Logga service"
+      "logService": "Logga service",
+      "perMonth": "Per månad",
+      "perQuarter": "Per kvartal",
+      "perYear": "Per år",
+      "avgSpanMonths": "Snitt över {{count}} mån",
+      "avgSpanYears": "Snitt över {{years}} år",
+      "avgSpanUnderMonth": "Spårat < 1 mån (1-mån bas)"
     }
   },
   "installPrompt": {
@@ -746,7 +751,17 @@
       "fuel": "Bränsle",
       "maintenance": "Underhåll",
       "combined": "Sammanlagt",
-      "costPerUnit": "Kostnad / {{unit}}"
+      "perYear": "Per år",
+      "perMonth": "Per månad",
+      "perQuarter": "Per kvartal",
+      "perMonthShort": "{{amount}} / mån",
+      "overTimeTitle": "Kostnad över tid",
+      "periodYear": "År",
+      "periodQuarter": "Kvartal",
+      "periodMonth": "Månad",
+      "quarterLabel": "Q{{quarter}} {{year}}",
+      "showAllPeriods": "Visa alla ({{count}})",
+      "showLessPeriods": "Visa mindre"
     },
     "categories": {
       "oil_change": "Oljebyte",

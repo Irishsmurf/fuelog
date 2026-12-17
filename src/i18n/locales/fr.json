@@ -644,14 +644,19 @@
       "fuelShare": "Carburant",
       "maintenanceShare": "Entretien",
       "combinedTotal": "Dépenses combinées",
-      "costPerDistance": "{{amount}} / {{unit}}",
       "openMaintenance": "Voir l'entretien",
       "urgentBannerOverdue_one": "1 rappel d’entretien en retard",
       "urgentBannerOverdue_other": "{{count}} rappels d’entretien en retard",
       "urgentBannerDueSoon_one": "1 rappel d’entretien à venir",
       "urgentBannerDueSoon_other": "{{count}} rappels d’entretien à venir",
       "viewReminders": "Voir les rappels",
-      "logService": "Saisir un entretien"
+      "logService": "Saisir un entretien",
+      "perMonth": "Par mois",
+      "perQuarter": "Par trimestre",
+      "perYear": "Par an",
+      "avgSpanMonths": "Moy. sur {{count}} mois",
+      "avgSpanYears": "Moy. sur {{years}} ans",
+      "avgSpanUnderMonth": "Suivi < 1 mois (base 1 mois)"
     }
   },
   "installPrompt": {
@@ -746,7 +751,17 @@
       "fuel": "Carburant",
       "maintenance": "Entretien",
       "combined": "Combiné",
-      "costPerUnit": "Coût / {{unit}}"
+      "perYear": "Par an",
+      "perMonth": "Par mois",
+      "perQuarter": "Par trimestre",
+      "perMonthShort": "{{amount}} / mois",
+      "overTimeTitle": "Coûts dans le temps",
+      "periodYear": "Année",
+      "periodQuarter": "Trim.",
+      "periodMonth": "Mois",
+      "quarterLabel": "T{{quarter}} {{year}}",
+      "showAllPeriods": "Tout afficher ({{count}})",
+      "showLessPeriods": "Réduire"
     },
     "categories": {
       "oil_change": "Vidange",

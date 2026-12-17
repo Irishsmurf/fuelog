@@ -2,6 +2,8 @@ import { MAINTENANCE_CATEGORIES, type MaintenanceCategory } from './schema.js';
 import { KM_PER_MILE } from './units.js';
 
 export const DAY_MS = 86_400_000;
+export const DAYS_PER_YEAR = 365.25;
+export const DAYS_PER_MONTH = DAYS_PER_YEAR / 12;
 
 const DEFAULT_DUE_SOON_KM = 1000;
 const DEFAULT_DUE_SOON_DAYS = 30;
@@ -51,6 +53,26 @@ export interface MaintenanceReminderOptions {
   dateComparison?: 'timestamp' | 'calendar';
 }
 
+export interface TotalCostOfOwnershipOptions {
+  nowMs?: number;
+  /** Earliest known fuel/maintenance timestamp in ms (e.g. from server-side lifetime stats). */
+  earliestTimestampMs?: number | null;
+}
+
+export type OwnershipPeriodGranularity = 'year' | 'quarter' | 'month';
+
+export interface OwnershipPeriodBucket {
+  key: string;
+  year: number;
+  quarter?: number;
+  month?: number;
+  fuelTotal: number;
+  maintenanceTotal: number;
+  combinedTotal: number;
+  fuelSharePct: number;
+  maintenanceSharePct: number;
+}
+
 export interface TotalCostOfOwnershipSummary {
   fuelTotal: number;
   maintenanceTotal: number;
@@ -58,6 +80,12 @@ export interface TotalCostOfOwnershipSummary {
   totalDistanceKm: number;
   costPerKm: number | null;
   costPerMile: number | null;
+  earliestTimestampMs: number | null;
+  trackingSpanDays: number | null;
+  trackingSpanMonths: number | null;
+  costPerMonth: number | null;
+  costPerQuarter: number | null;
+  costPerYear: number | null;
   fuelSharePct: number;
   maintenanceSharePct: number;
   byCategory: Partial<Record<MaintenanceCategory, number>>;
@@ -329,15 +357,37 @@ export function evaluateMaintenanceReminders(
  * Non-finite or negative numeric inputs are ignored.
  */
 export function computeTotalCostOfOwnership(
-  fuelLogs: ReadonlyArray<{ cost?: number; distanceKm?: number; vehicleId?: string }>,
+  fuelLogs: ReadonlyArray<{
+    cost?: number;
+    distanceKm?: number;
+    timestampMs?: number;
+    vehicleId?: string;
+  }>,
   maintenanceLogs: ReadonlyArray<{
     cost?: number;
     category: MaintenanceCategory;
+    timestampMs?: number;
     vehicleId?: string;
   }>,
   vehicleId?: string,
+  options?: TotalCostOfOwnershipOptions,
 ): TotalCostOfOwnershipSummary {
   const targetVehicleId = vehicleId?.trim() || undefined;
+
+  let minTs: number | null = null;
+  let maxTs: number | null = null;
+  const trackTs = (ts: unknown) => {
+    if (typeof ts !== 'number' || !Number.isFinite(ts)) return;
+    minTs = minTs === null ? ts : Math.min(minTs, ts);
+    maxTs = maxTs === null ? ts : Math.max(maxTs, ts);
+  };
+
+  if (
+    typeof options?.earliestTimestampMs === 'number' &&
+    Number.isFinite(options.earliestTimestampMs)
+  ) {
+    trackTs(options.earliestTimestampMs);
+  }
 
   let fuelTotal = 0;
   let totalDistanceKm = 0;
@@ -352,6 +402,7 @@ export function computeTotalCostOfOwnership(
 
     if (hasValidCost) fuelTotal += log.cost!;
     if (hasValidDistance) totalDistanceKm += log.distanceKm!;
+    trackTs(log.timestampMs);
     fuelLogCount += 1;
   }
 
@@ -367,11 +418,37 @@ export function computeTotalCostOfOwnership(
     maintenanceTotal += log.cost;
     maintenanceLogCount += 1;
     byCategory[log.category] = (byCategory[log.category] ?? 0) + log.cost;
+    trackTs(log.timestampMs);
   }
 
   const combinedTotal = fuelTotal + maintenanceTotal;
   const costPerKm = totalDistanceKm > 0 ? combinedTotal / totalDistanceKm : null;
   const costPerMile = costPerKm !== null ? costPerKm * KM_PER_MILE : null;
+
+  let earliestTimestampMs: number | null = null;
+  let trackingSpanDays: number | null = null;
+  let trackingSpanMonths: number | null = null;
+  let costPerMonth: number | null = null;
+  let costPerQuarter: number | null = null;
+  let costPerYear: number | null = null;
+
+  if (combinedTotal > 0 && minTs !== null) {
+    earliestTimestampMs = minTs;
+    const safeNow =
+      typeof options?.nowMs === 'number' && Number.isFinite(options.nowMs)
+        ? options.nowMs
+        : Date.now();
+    const endMs = Math.max(safeNow, maxTs ?? minTs);
+    const rawSpanDays = Math.max(0, (endMs - minTs) / DAY_MS);
+    const effectiveSpanMonths = Math.max(rawSpanDays, DAYS_PER_MONTH) / DAYS_PER_MONTH;
+
+    trackingSpanDays = normalizeZero(rawSpanDays);
+    trackingSpanMonths = normalizeZero(rawSpanDays / DAYS_PER_MONTH);
+    costPerMonth = combinedTotal / effectiveSpanMonths;
+    costPerQuarter = costPerMonth * 3;
+    costPerYear = costPerMonth * 12;
+  }
+
   const fuelSharePct =
     combinedTotal > 0 ? normalizeZero(Math.round((fuelTotal / combinedTotal) * 1000) / 10) : 0;
   const maintenanceSharePct =
@@ -384,10 +461,120 @@ export function computeTotalCostOfOwnership(
     totalDistanceKm,
     costPerKm,
     costPerMile,
+    earliestTimestampMs,
+    trackingSpanDays,
+    trackingSpanMonths,
+    costPerMonth,
+    costPerQuarter,
+    costPerYear,
     fuelSharePct,
     maintenanceSharePct,
     byCategory,
     fuelLogCount,
     maintenanceLogCount,
   };
+}
+
+/**
+ * Groups fuel and maintenance spend into local-calendar year, quarter, or month
+ * buckets (newest first), optionally scoped to a single `vehicleId`.
+ */
+export function computeOwnershipSpendByPeriod(
+  fuelLogs: ReadonlyArray<{ cost?: number; timestampMs?: number; vehicleId?: string }>,
+  maintenanceLogs: ReadonlyArray<{
+    cost?: number;
+    timestampMs?: number;
+    category?: MaintenanceCategory;
+    vehicleId?: string;
+  }>,
+  granularity: OwnershipPeriodGranularity,
+  vehicleId?: string,
+): OwnershipPeriodBucket[] {
+  const targetVehicleId = vehicleId?.trim() || undefined;
+  const buckets = new Map<
+    string,
+    { year: number; quarter?: number; month?: number; fuelTotal: number; maintenanceTotal: number }
+  >();
+
+  const ensureBucket = (timestampMs: number) => {
+    const d = new Date(timestampMs);
+    if (Number.isNaN(d.getTime())) return null;
+    const year = d.getFullYear();
+    const zeroBasedMonth = d.getMonth();
+
+    let key: string;
+    let quarter: number | undefined;
+    let month: number | undefined;
+
+    if (granularity === 'year') {
+      key = String(year);
+    } else if (granularity === 'quarter') {
+      quarter = Math.floor(zeroBasedMonth / 3) + 1;
+      key = `${year}-Q${quarter}`;
+    } else {
+      month = zeroBasedMonth + 1;
+      key = `${year}-${String(month).padStart(2, '0')}`;
+    }
+
+    let bucket = buckets.get(key);
+    if (!bucket) {
+      bucket = {
+        year,
+        ...(quarter !== undefined ? { quarter } : {}),
+        ...(month !== undefined ? { month } : {}),
+        fuelTotal: 0,
+        maintenanceTotal: 0,
+      };
+      buckets.set(key, bucket);
+    }
+    return bucket;
+  };
+
+  for (const log of fuelLogs) {
+    if (targetVehicleId && log.vehicleId?.trim() !== targetVehicleId) continue;
+    if (!isFiniteNonNegative(log.cost)) continue;
+    if (typeof log.timestampMs !== 'number' || !Number.isFinite(log.timestampMs)) continue;
+    const bucket = ensureBucket(log.timestampMs);
+    if (bucket) bucket.fuelTotal += log.cost;
+  }
+
+  for (const log of maintenanceLogs) {
+    if (targetVehicleId && log.vehicleId?.trim() !== targetVehicleId) continue;
+    if (!isFiniteNonNegative(log.cost)) continue;
+    if (typeof log.timestampMs !== 'number' || !Number.isFinite(log.timestampMs)) continue;
+    if (log.category !== undefined && !VALID_MAINTENANCE_CATEGORIES.has(log.category)) continue;
+    const bucket = ensureBucket(log.timestampMs);
+    if (bucket) bucket.maintenanceTotal += log.cost;
+  }
+
+  const results: OwnershipPeriodBucket[] = [];
+  for (const [key, bucket] of buckets.entries()) {
+    const combinedTotal = bucket.fuelTotal + bucket.maintenanceTotal;
+    const fuelSharePct =
+      combinedTotal > 0
+        ? normalizeZero(Math.round((bucket.fuelTotal / combinedTotal) * 1000) / 10)
+        : 0;
+    const maintenanceSharePct =
+      combinedTotal > 0 ? normalizeZero(Math.round((100 - fuelSharePct) * 10) / 10) : 0;
+
+    results.push({
+      key,
+      year: bucket.year,
+      ...(bucket.quarter !== undefined ? { quarter: bucket.quarter } : {}),
+      ...(bucket.month !== undefined ? { month: bucket.month } : {}),
+      fuelTotal: bucket.fuelTotal,
+      maintenanceTotal: bucket.maintenanceTotal,
+      combinedTotal,
+      fuelSharePct,
+      maintenanceSharePct,
+    });
+  }
+
+  results.sort(
+    (a, b) =>
+      b.year - a.year ||
+      (b.quarter ?? 0) - (a.quarter ?? 0) ||
+      (b.month ?? 0) - (a.month ?? 0),
+  );
+  return results;
 }

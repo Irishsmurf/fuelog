@@ -644,14 +644,19 @@
       "fuelShare": "Fuel",
       "maintenanceShare": "Maintenance",
       "combinedTotal": "Combined spend",
-      "costPerDistance": "{{amount}} / {{unit}}",
       "openMaintenance": "View service",
       "urgentBannerOverdue_one": "1 overdue service reminder",
       "urgentBannerOverdue_other": "{{count}} overdue service reminders",
       "urgentBannerDueSoon_one": "1 service reminder due soon",
       "urgentBannerDueSoon_other": "{{count}} service reminders due soon",
       "viewReminders": "View reminders",
-      "logService": "Log service"
+      "logService": "Log service",
+      "perMonth": "Per month",
+      "perQuarter": "Per quarter",
+      "perYear": "Per year",
+      "avgSpanMonths": "Avg over {{count}} mo",
+      "avgSpanYears": "Avg over {{years}} yr",
+      "avgSpanUnderMonth": "Tracked < 1 mo (1-mo baseline)"
     }
   },
   "map": {
@@ -746,7 +751,17 @@
       "fuel": "Fuel",
       "maintenance": "Maintenance",
       "combined": "Combined",
-      "costPerUnit": "Cost / {{unit}}"
+      "perYear": "Per year",
+      "perMonth": "Per month",
+      "perQuarter": "Per quarter",
+      "perMonthShort": "{{amount}} / mo",
+      "overTimeTitle": "Cost over time",
+      "periodYear": "Year",
+      "periodQuarter": "Quarter",
+      "periodMonth": "Month",
+      "quarterLabel": "Q{{quarter}} {{year}}",
+      "showAllPeriods": "Show all ({{count}})",
+      "showLessPeriods": "Show less"
     },
     "categories": {
       "oil_change": "Oil Change",

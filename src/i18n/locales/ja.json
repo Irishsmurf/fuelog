@@ -644,14 +644,19 @@
       "fuelShare": "燃料",
       "maintenanceShare": "メンテナンス",
       "combinedTotal": "合計支出",
-      "costPerDistance": "{{amount}} / {{unit}}",
       "openMaintenance": "整備を見る",
       "urgentBannerOverdue_one": "期限切れの整備リマインダーが1件あります",
       "urgentBannerOverdue_other": "期限切れの整備リマインダーが{{count}}件あります",
       "urgentBannerDueSoon_one": "まもなく期限の整備リマインダーが1件あります",
       "urgentBannerDueSoon_other": "まもなく期限の整備リマインダーが{{count}}件あります",
       "viewReminders": "リマインダーを見る",
-      "logService": "整備を記録"
+      "logService": "整備を記録",
+      "perMonth": "月あたり",
+      "perQuarter": "四半期あたり",
+      "perYear": "年あたり",
+      "avgSpanMonths": "{{count}}か月平均",
+      "avgSpanYears": "{{years}}年平均",
+      "avgSpanUnderMonth": "記録1か月未満（1か月基準）"
     }
   },
   "installPrompt": {
@@ -746,7 +751,17 @@
       "fuel": "燃料",
       "maintenance": "メンテナンス",
       "combined": "合計",
-      "costPerUnit": "コスト / {{unit}}"
+      "perYear": "年あたり",
+      "perMonth": "月あたり",
+      "perQuarter": "四半期あたり",
+      "perMonthShort": "{{amount}} / 月",
+      "overTimeTitle": "期間別の支出",
+      "periodYear": "年",
+      "periodQuarter": "四半期",
+      "periodMonth": "月",
+      "quarterLabel": "{{year}}年 Q{{quarter}}",
+      "showAllPeriods": "すべて表示（{{count}}）",
+      "showLessPeriods": "折りたたむ"
     },
     "categories": {
       "oil_change": "オイル交換",
